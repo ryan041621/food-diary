@@ -15,6 +15,9 @@ class _HostedVisitsState extends State<HostedVisits> {
   final password = TextEditingController();
   final amount = TextEditingController();
   final visitId = TextEditingController();
+  final name = TextEditingController();
+  final address = TextEditingController();
+  bool registering = false;
   final query = TextEditingController();
   List<Json>? stores;
   Json? selected;
@@ -29,7 +32,7 @@ class _HostedVisitsState extends State<HostedVisits> {
 
   @override
   void dispose() {
-    for (final controller in [email, password, amount, visitId, query]) {
+    for (final controller in [email, password, amount, visitId, query, name, address]) {
       controller.dispose();
     }
     super.dispose();
@@ -55,6 +58,9 @@ class _HostedVisitsState extends State<HostedVisits> {
     widget.api.signOut();
     signedIn = false;
     query.clear();
+    registering = false;
+    name.clear();
+    address.clear();
     selected = null;
     stores = null;
     pendingStore = null;
@@ -80,9 +86,27 @@ class _HostedVisitsState extends State<HostedVisits> {
     if (mounted) recent = objects(result['items']);
   }
 
+  Future<void> register() async {
+    if (name.text.trim().isEmpty || address.text.trim().isEmpty) {
+      message = '식당 이름과 주소를 입력해 주세요.';
+      return;
+    }
+    final store = await widget.api.post('/stores', {
+      'name': name.text.trim(), 'address': address.text.trim(),
+    }, requestKey());
+    if (!mounted) return;
+    selected = store;
+    query.text = store['name'] as String;
+    stores = null;
+    registering = false;
+  }
+
   Future<void> search() async {
     final result = await widget.api.get('/search?q=${Uri.encodeQueryComponent(query.text.trim())}');
-    if (mounted) stores = objects(result['stores']);
+    if (mounted) {
+      stores = objects(result['stores']);
+      registering = false;
+    }
   }
 
   Future<void> save() async {
@@ -145,13 +169,26 @@ class _HostedVisitsState extends State<HostedVisits> {
         ] else ...[
           TextField(controller: query, enabled: !busy, maxLength: 120,
             decoration: const InputDecoration(labelText: '식당 이름 또는 주소'),
-            onChanged: (_) => setState(() { stores = null; selected = null; }),
+            onChanged: (_) => setState(() { stores = null; selected = null; registering = false; }),
             onSubmitted: (_) => run(search)),
           OutlinedButton(onPressed: busy ? null : () => run(search), child: const Text('등록된 식당 검색')),
-          if (stores?.isEmpty == true) const Text('검색된 식당이 없어요. 다른 이름이나 주소를 입력해 주세요.'),
+          if (stores?.isEmpty == true) const Text('검색된 식당이 없어요.'),
+          if (stores != null && !registering)
+            TextButton(onPressed: busy ? null : () => setState(() {
+              registering = true;
+              name.text = query.text.trim();
+              address.clear();
+            }), child: const Text('새 식당 등록')),
+          if (registering) ...[
+            TextField(controller: name, enabled: !busy, maxLength: 120,
+              decoration: const InputDecoration(labelText: '식당 이름')),
+            TextField(controller: address, enabled: !busy, maxLength: 240,
+              decoration: const InputDecoration(labelText: '식당 주소')),
+            FilledButton(onPressed: busy ? null : () => run(register), child: const Text('등록하고 선택')),
+          ],
           for (final store in stores ?? <Json>[])
             ListTile(title: Text(store['name'] as String), subtitle: Text(store['address'] as String),
-              onTap: busy ? null : () => setState(() { selected = store; stores = null; })),
+              onTap: busy ? null : () => setState(() { selected = store; stores = null; registering = false; })),
           if (selected != null) Text("선택한 식당 · ${selected!['name']}"),
           TextField(controller: amount, enabled: !busy, keyboardType: TextInputType.number,
             decoration: const InputDecoration(labelText: '결제액 (원, 선택)')),

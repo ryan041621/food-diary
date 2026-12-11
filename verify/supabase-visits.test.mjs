@@ -8,7 +8,7 @@ test('Supabase visit RPC scopes reads and idempotent writes to the authenticated
   t.after(() => db.close());
   await db.exec(`create role anon; create role authenticated; create schema auth;
     create function auth.uid() returns uuid language sql as $$select current_setting('test.subject')::uuid$$;`);
-  for (const name of ['core','supabase-visits']) {
+  for (const name of ['core','supabase-visits','register-store']) {
     await db.exec(await readFile(new URL('../db/' + name + '.sql',import.meta.url),'utf8'));
   }
   const {rows:[store]} = await db.query("insert into food_diary.stores(name,address,origin) values ('테스트','서울','admin_observed') returning id");
@@ -20,6 +20,11 @@ test('Supabase visit RPC scopes reads and idempotent writes to the authenticated
   await db.exec('set role authenticated');
   const subject = () => db.query("select set_config('test.subject',$1,false)",[crypto.randomUUID()]);
   await subject();
+  const register = (name,address) => db.query('select public.food_diary_register_store($1,$2) as store',[name,address]);
+  const registered = await register(' Cafe ', 'Busan');
+  assert.deepEqual((await register('CAFE',' Busan ')).rows, registered.rows);
+  assert.equal((await register('테스트','서울')).rows[0].store.id, store.id);
+  await assert.rejects(register(' ','Busan'), {code:'PT400'});
   const {rows:[first]} = await db.query(sql,[store.id,5000]);
   assert.equal((await recent()).rows[0].visits.items[0].id, first.visit.id);
   const search = await db.query('select public.food_diary_search_stores($1) as result', ['서울']);

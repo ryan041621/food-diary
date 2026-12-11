@@ -15,6 +15,7 @@ export default {
       if (!env.SUPABASE_PUBLISHABLE_KEY?.startsWith('sb_publishable_')) return new Response(null, {status:503});
       return Response.json({project:new URL(env.SUPABASE_URL).origin, key:env.SUPABASE_PUBLISHABLE_KEY});
     }
+    const register = request.method === 'POST' && path === '/v1/stores';
     const search = request.method === 'GET' && path === '/v1/search';
     const list = request.method === 'GET' && path === '/v1/visits';
     const create = request.method === 'POST' && path === '/v1/visits';
@@ -22,10 +23,19 @@ export default {
     const read = request.method === 'GET' && path === '/v1/visits/' + id && uuid.test(id);
     const requestId = crypto.randomUUID();
     const error = (status, code, message) => Response.json({code, message, requestId}, {status});
-    if (!create && !search && !list && !read) return error(404, 'NOT_FOUND', '경로를 확인해 주세요.');
+    if (!register && !create && !search && !list && !read) return error(404, 'NOT_FOUND', '경로를 확인해 주세요.');
     const authorization = request.headers.get('authorization');
     if (!/^Bearer \S+$/i.test(authorization ?? '')) return error(401, 'UNAUTHORIZED', '로그인이 필요합니다.');
     let payload = list ? {} : {visit_id: id};
+    if (register) {
+      const data = await request.json().catch(() => null);
+      const name = typeof data?.name === 'string' && data.name.trim();
+      const address = typeof data?.address === 'string' && data.address.trim();
+      if (!name || !address || name.length > 120 || address.length > 240) {
+        return error(400, 'VALIDATION_ERROR', '식당 이름과 주소를 확인해 주세요.');
+      }
+      payload = {name_input:name, address_input:address};
+    }
     if (search) {
       const query = new URL(request.url).searchParams.get('q') ?? '';
       if (query.length > 120) return error(400, 'VALIDATION_ERROR', '검색어를 120자 이내로 입력해 주세요.');
@@ -43,7 +53,7 @@ export default {
     try {
       const project = new URL(env.SUPABASE_URL);
       if (project.protocol !== 'https:' || !env.SUPABASE_PUBLISHABLE_KEY) throw Error();
-      const rpc = search ? 'food_diary_search_stores' : create ? 'food_diary_create_visit' : list ? 'food_diary_recent_visits' : 'food_diary_visit';
+      const rpc = register ? 'food_diary_register_store' : search ? 'food_diary_search_stores' : create ? 'food_diary_create_visit' : list ? 'food_diary_recent_visits' : 'food_diary_visit';
       const response = await fetch(new URL('/rest/v1/rpc/' + rpc, project.origin), {
         method:'POST', redirect:'manual',
         headers:{authorization, apikey:env.SUPABASE_PUBLISHABLE_KEY, 'content-type':'application/json'},
