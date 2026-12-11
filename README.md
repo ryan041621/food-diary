@@ -14,6 +14,21 @@
 
 `prototype.html`은 브라우저에서 바로 열 수 있습니다. 테스트용 음식 사진을 선택하면 현재 탭에서 기록 흐름을 체험할 수 있습니다.
 
+## 로컬 Worker
+
+Node.js 24와 npm으로 설치하고 실행합니다.
+
+```sh
+npm ci
+npm run dev
+```
+
+터미널에 표시된 `/prototype.html`을 열고, 음식 사진과 별점을 입력해 기록을 저장합니다. 다이어리에서 저장한 리뷰를 확인할 수 있습니다. 같은 방문에 리뷰를 추가하려면 기록 화면에서 이전 방문을 선택합니다. 방문 XP와 결제액은 방문당 한 번 집계됩니다.
+
+Miniflare로 Worker를 실행하며, 방문·리뷰·사진은 `.food-diary-local/`의 PGlite 데이터베이스에 보관됩니다. 이 데이터는 개발용입니다. 기본 포트는 8787이며, 다른 포트가 필요하면 `FOOD_DIARY_PORT=8788 npm run dev`로 실행할 수 있습니다.
+
+이 단계는 음식 사진 업로드, 일반 방문, 리뷰 생성, 개인 월간 다이어리를 다룹니다. 로컬 테스트 계정으로 실행하며 Supabase 로그인, R2, 공개 리뷰 조회는 후속 연동 범위입니다.
+
 ## 로컬 검증
 
-Node.js 24와 npm이 설치된 환경에서 `npm install`을 한 번 실행하고 `npm test`를 실행합니다. SQL 검증은 메모리에서 실행하며, 실제 서비스 계정이나 비밀키를 사용하지 않습니다. npm이 없는 경우 `FOOD_DIARY_PGLITE`에 PGlite 0.6.3의 `dist/index.js` 경로를 지정한 뒤 `node --test verify/core.test.mjs`를 실행할 수 있습니다.
+`npm test`로 SQL·OpenAPI와 Worker의 저장·조회 흐름을 검증합니다. Worker 테스트는 임시 데이터베이스를 사용하고, 검증 후 삭제합니다. npm이 없는 경우 `FOOD_DIARY_PGLITE`에 PGlite 0.6.3의 `dist/index.js` 경로를 지정한 뒤 `node --test verify/core.test.mjs`로 SQL과 OpenAPI를 검증할 수 있습니다.

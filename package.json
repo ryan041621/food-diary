@@ -1,6 +1,13 @@
 {
   "name": "food-diary-development-prep",
   "private": true,
-  "scripts": {"test": "node --test verify/*.test.mjs"},
-  "devDependencies": {"@electric-sql/pglite": "0.6.3"}
+  "scripts": {
+    "test": "node --test verify/*.test.mjs",
+    "dev": "node worker/dev.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
+    "miniflare": "4.20260730.0",
+    "wrangler": "4.173.1"
+  }
 }
