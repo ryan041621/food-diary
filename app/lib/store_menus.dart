@@ -71,6 +71,12 @@ class _StoreMenusState extends State<StoreMenus> {
         FilledButton(onPressed: busy ? null : () => load(submit: true), child: const Text('메뉴 제안')),
         if (objects(data['submitted']).isNotEmpty) const Text('내가 제안한 메뉴 · 검토 대기'),
         for (final menu in objects(data['submitted'])) ListTile(title: Text(menu['name'] as String)),
+        if (data['reviewed'] case final List reviewed when reviewed.isNotEmpty) ...[
+          const Text('내 메뉴 제안 검토 결과'),
+          for (final menu in objects(reviewed))
+            ListTile(title: Text(menu['name'] as String),
+              subtitle: Text(menu['approved'] == true ? '승인됨' : '반려됨')),
+        ],
       ],
     ]),
   );

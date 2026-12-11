@@ -15,7 +15,8 @@ void main() {
         expect(jsonDecode(request.body)['name'], 'Soup');
         submitted.add({'id': 'm1', 'name': 'Soup'});
       }
-      return http.Response(jsonEncode({'menus': [], 'submitted': submitted}), 200);
+      return http.Response(jsonEncode({'menus': [], 'submitted': submitted,
+        'reviewed': [{'name': 'Toast', 'approved': false}]}), 200);
     }));
     await tester.pumpWidget(MaterialApp(home: StoreMenus(api: api, store: {'id': 'store-one', 'name': 'Cafe'})));
     await tester.pumpAndSettle();
@@ -24,6 +25,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('내가 제안한 메뉴 · 검토 대기'), findsOneWidget);
     expect(find.text('Soup'), findsOneWidget);
+    expect(find.text('Toast'), findsOneWidget);
+    expect(find.text('반려됨'), findsOneWidget);
     expect(find.text('아직 등록된 메뉴가 없어요.'), findsOneWidget);
   });
 }

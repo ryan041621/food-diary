@@ -22,7 +22,18 @@ npx --no-install wrangler deploy --dry-run --config .wrangler/hosted-ui/wrangler
 
 월별 결제액 집계는 방문 날짜와 한국 시간 기준으로 처리합니다. 이번 달 합계는 운영 화면에서 확인했습니다. 이전 달 집계는 같은 조회 함수의 `previousMonths` 필드로 제공하며, DB 적용 후 앱의 ‘이전 달 지출 보기’에서 확인할 수 있습니다.
 
-방문 상세 조회를 운영에 배포했습니다. 식당 메뉴 조회·제안 코드는 `db/menu-candidates.sql`을 사용합니다. 제안자는 자신의 대기 목록을 볼 수 있으며, 승인 전에는 공개 메뉴 목록에 들어가지 않습니다. 메뉴 가격 이력, 승인·교차 검증, 리뷰와 사진 업로드의 운영 연결은 후속 작업입니다.
+방문 상세 조회를 운영에 배포했습니다. 식당 메뉴 조회·제안 코드는 `db/menu-candidates.sql`을 사용합니다. 제안자는 자신의 대기 목록을 볼 수 있으며, 승인 전에는 공개 메뉴 목록에 들어가지 않습니다. 메뉴 조회와 제안은 운영에 배포했습니다. 검토용 SQL은 같은 파일의 최신 버전에 포함되어 있습니다. 운영자는 적용 후 SQL Editor에서 다음 조회로 제안을 식별합니다.
+
+```sql
+select c.id, s.name as restaurant, s.address, c.name as proposed_menu
+from food_diary.menu_candidates c
+join food_diary.stores s on s.id = c.store_id
+left join food_diary.menu_decisions d on d.candidate_id = c.id
+where d.candidate_id is null
+order by c.created_at, c.id;
+```
+
+실제 제안을 검토한 뒤 SQL Editor에서 `select food_diary.review_menu_candidate('검토한 UUID', true);`를 실행하면 승인합니다. 반려는 두 번째 인수를 `false`로 지정합니다. 각 결정은 DB 역할, 시각, 결과를 기록하며 같은 결정을 재실행할 수 있습니다. 메뉴 가격 이력과 교차 검증, 리뷰와 사진 업로드의 운영 연결은 후속 작업입니다.
 
 ## 초기 개발 준비 기록
 
