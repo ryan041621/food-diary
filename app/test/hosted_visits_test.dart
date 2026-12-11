@@ -28,7 +28,9 @@ void main() {
         case '/v1/visits':
           expect(r.headers['Authorization'], 'Bearer test-token');
           if (r.method == 'GET') {
-            return http.Response(jsonEncode({'items': saved ? [
+            return http.Response(jsonEncode({'previousMonths': saved ? [
+              {'month': previousMonth.substring(0, 7), 'paidKrw': 1000, 'visitCount': 1, 'withAmount': 1}
+            ] : [], 'items': saved ? [
               {'id': id, 'storeName': 'Meal Cafe', 'recordedDate': previousMonth, 'paidKrw': 1000}
             ] : []}), 200);
           }
@@ -76,5 +78,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('$previousMonth · 1000원'), 200, scrollable: find.byType(Scrollable).first);
     expect(find.text('$previousMonth · 1000원'), findsOneWidget);
+    await tester.ensureVisible(find.text('이전 달 지출 보기'));
+    await tester.tap(find.text('이전 달 지출 보기'));
+    await tester.pumpAndSettle();
+    expect(find.text("${previousMonth.substring(0, 7)} · 1000원"), findsOneWidget);
   });
 }
