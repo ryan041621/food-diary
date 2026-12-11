@@ -8,7 +8,7 @@ test('Supabase visit RPC scopes reads and idempotent writes to the authenticated
   t.after(() => db.close());
   await db.exec(`create role anon; create role authenticated; create schema auth;
     create function auth.uid() returns uuid language sql as $$select current_setting('test.subject')::uuid$$;`);
-  for (const name of ['core','supabase-visits','register-store']) {
+  for (const name of ['core','supabase-visits','register-store','menu-candidates']) {
     await db.exec(await readFile(new URL('../db/' + name + '.sql',import.meta.url),'utf8'));
   }
   const {rows:[store]} = await db.query("insert into food_diary.stores(name,address,origin) values ('테스트','서울','admin_observed') returning id");
@@ -21,6 +21,12 @@ test('Supabase visit RPC scopes reads and idempotent writes to the authenticated
   const subject = () => db.query("select set_config('test.subject',$1,false)",[crypto.randomUUID()]);
   await subject();
   const register = (name,address) => db.query('select public.food_diary_register_store($1,$2) as store',[name,address]);
+  const propose = name => db.query('select public.food_diary_propose_menu($1,$2) as catalog',[store.id,name]);
+  const catalog = await propose('Soup');
+  assert.equal(catalog.rows[0].catalog.submitted[0].name,'Soup');
+  assert.deepEqual(catalog.rows[0].catalog.menus, []);
+  assert.deepEqual((await propose(' soup ')).rows, catalog.rows);
+  await assert.rejects(propose(' '), {code:'PT400'});
   const registered = await register(' Cafe ', 'Busan');
   assert.deepEqual((await register('CAFE',' Busan ')).rows, registered.rows);
   assert.equal((await register('테스트','서울')).rows[0].store.id, store.id);
@@ -51,6 +57,7 @@ test('Supabase visit RPC scopes reads and idempotent writes to the authenticated
     {month:'1901-12', paidKrw:19, visitCount:1, withAmount:1}
   ]);
   await subject();
+  assert.deepEqual((await db.query('select public.food_diary_store_menus($1) as catalog',[store.id])).rows[0].catalog.submitted, []);
   assert.deepEqual((await recent()).rows[0].visits.previousMonths, []);
   assert.equal((await recent()).rows[0].visits.monthSummary.visitCount, 0);
   assert.deepEqual((await recent()).rows[0].visits.items, []);

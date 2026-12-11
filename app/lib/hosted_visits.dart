@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
+import 'store_menus.dart';
 
 class HostedVisits extends StatefulWidget {
   const HostedVisits({super.key, required this.api});
@@ -230,6 +231,10 @@ class _HostedVisitsState extends State<HostedVisits> {
             ListTile(title: Text(store['name'] as String), subtitle: Text(store['address'] as String),
               onTap: busy ? null : () => setState(() { selected = store; stores = null; registering = false; })),
           if (selected != null) Text("선택한 식당 · ${selected!['name']}"),
+          if (selected case final store?)
+            TextButton(onPressed: busy ? null : () => Navigator.push(context,
+              MaterialPageRoute<void>(builder: (_) => StoreMenus(api: widget.api, store: store))),
+              child: const Text('식당 메뉴 보기')),
           OutlinedButton(onPressed: busy ? null : chooseDate, child: Text('방문 날짜 · $recordedDate')),
           TextField(controller: amount, enabled: !busy, keyboardType: TextInputType.number,
             decoration: const InputDecoration(labelText: '결제액 (원, 선택)')),

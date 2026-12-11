@@ -15,6 +15,8 @@ export default {
       if (!env.SUPABASE_PUBLISHABLE_KEY?.startsWith('sb_publishable_')) return new Response(null, {status:503});
       return Response.json({project:new URL(env.SUPABASE_URL).origin, key:env.SUPABASE_PUBLISHABLE_KEY});
     }
+    const menuRoute = /^\/v1\/stores\/([^/]+)\/menus$/.exec(path);
+    const menus = menuRoute && uuid.test(menuRoute[1]) && ['POST', 'GET'].includes(request.method);
     const register = request.method === 'POST' && path === '/v1/stores';
     const search = request.method === 'GET' && path === '/v1/search';
     const list = request.method === 'GET' && path === '/v1/visits';
@@ -23,10 +25,22 @@ export default {
     const read = request.method === 'GET' && path === '/v1/visits/' + id && uuid.test(id);
     const requestId = crypto.randomUUID();
     const error = (status, code, message) => Response.json({code, message, requestId}, {status});
-    if (!register && !create && !search && !list && !read) return error(404, 'NOT_FOUND', '경로를 확인해 주세요.');
+    if (!menus && !register && !create && !search && !list && !read) return error(404, 'NOT_FOUND', '경로를 확인해 주세요.');
     const authorization = request.headers.get('authorization');
     if (!/^Bearer \S+$/i.test(authorization ?? '')) return error(401, 'UNAUTHORIZED', '로그인이 필요합니다.');
     let payload = list ? {} : {visit_id: id};
+    let menuRpc;
+    if (menus) {
+      payload = {store_input:menuRoute[1]};
+      menuRpc = 'food_diary_store_menus';
+      if (request.method === 'POST') {
+        const data = await request.json().catch(() => null);
+        if (typeof data?.name !== 'string' || !data.name.trim() || data.name.length > 120)
+          return error(400, 'VALIDATION_ERROR', '메뉴 이름을 확인해 주세요.');
+        payload.name_input = data.name.trim();
+        menuRpc = 'food_diary_propose_menu';
+      }
+    }
     if (register) {
       const data = await request.json().catch(() => null);
       const name = typeof data?.name === 'string' && data.name.trim();
@@ -53,7 +67,7 @@ export default {
     try {
       const project = new URL(env.SUPABASE_URL);
       if (project.protocol !== 'https:' || !env.SUPABASE_PUBLISHABLE_KEY) throw Error();
-      const rpc = register ? 'food_diary_register_store' : search ? 'food_diary_search_stores' : create ? 'food_diary_create_visit' : list ? 'food_diary_recent_visits' : 'food_diary_visit';
+      const rpc = menuRpc ?? (register ? 'food_diary_register_store' : search ? 'food_diary_search_stores' : create ? 'food_diary_create_visit' : list ? 'food_diary_recent_visits' : 'food_diary_visit');
       const response = await fetch(new URL('/rest/v1/rpc/' + rpc, project.origin), {
         method:'POST', redirect:'manual',
         headers:{authorization, apikey:env.SUPABASE_PUBLISHABLE_KEY, 'content-type':'application/json'},
