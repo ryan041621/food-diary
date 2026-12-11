@@ -10,6 +10,17 @@ http.Response jsonResponse(Json data, [int status = 200]) =>
     http.Response.bytes(utf8.encode(jsonEncode(data)), status);
 
 void main() {
+  test('unconfirmed email prompts the user to verify their address', () async {
+    final api = DiaryApi(Uri.parse('https://worker.example'), MockClient((request) async {
+      if (request.url.path == '/visit-check/config') {
+        return jsonResponse({'project': 'https://project.supabase.co', 'key': 'sb_publishable_test'});
+      }
+      return jsonResponse({'error_code': 'email_not_confirmed'}, 400);
+    }));
+    await expectLater(api.loginWithPassword('test@example.org', 'example'),
+        throwsA(isA<ApiFailure>().having((e) => e.message, 'message', contains('인증 링크'))));
+  });
+
   test(
     'losing every write response resumes each step with the same input',
     () async {

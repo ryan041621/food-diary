@@ -41,7 +41,23 @@ class DiaryApi {
     final auth = await client.send(request).then(http.Response.fromStream)
         .timeout(const Duration(seconds: 30));
     if (auth.statusCode != 200) {
-      throw ApiFailure(auth.statusCode, 'LOGIN_FAILED', '로그인에 실패했습니다. 계정 정보를 확인해 주세요.');
+      String? code;
+      try {
+        final body = jsonDecode(auth.body);
+        if (body is Map && body['error_code'] is String) {
+          code = body['error_code'] as String;
+        }
+      } on FormatException {
+        // A gateway may return plain text.
+      }
+      final message = switch (code) {
+        'invalid_credentials' => '음식일기 계정의 이메일과 비밀번호를 다시 확인해 주세요.',
+        'email_not_confirmed' => '가입 이메일로 받은 인증 링크를 누른 뒤 로그인해 주세요.',
+        'user_banned' => '이 계정의 로그인이 제한되어 있어요. 관리자에게 문의해 주세요.',
+        _ when auth.statusCode == 429 => '로그인 시도가 많아요. 잠시 후 다시 시도해 주세요.',
+        _ => '로그인 요청을 처리하지 못했어요. 오류 코드 ${code ?? auth.statusCode}',
+      };
+      throw ApiFailure(auth.statusCode, code ?? 'LOGIN_FAILED', message);
     }
     _token = (jsonDecode(utf8.decode(auth.bodyBytes)) as Json)['access_token'] as String;
   }
