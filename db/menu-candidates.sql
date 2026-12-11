@@ -7,8 +7,12 @@ create table if not exists food_diary.menu_candidates (
   name text not null check (length(trim(name)) between 1 and 120),
   created_at timestamptz not null default now()
 );
-create unique index if not exists menu_candidates_contributor_name
-  on food_diary.menu_candidates(store_id, contributor_id, lower(trim(name)));
+alter table food_diary.menu_candidates add column if not exists price_krw integer check (price_krw >= 0);
+alter table food_diary.menu_candidates add column if not exists request_key text;
+create unique index if not exists menu_candidate_request on food_diary.menu_candidates(contributor_id, request_key);
+create unique index if not exists menu_candidates_unpriced_name
+  on food_diary.menu_candidates(store_id, contributor_id, lower(trim(name))) where price_krw is null;
+drop index if exists food_diary.menu_candidates_contributor_name;
 alter table food_diary.menu_candidates enable row level security;
 revoke all on food_diary.menu_candidates from public, anon, authenticated;
 
@@ -48,8 +52,8 @@ begin
         returning id into menu_result;
     end if;
   end if;
-  insert into food_diary.menu_decisions(candidate_id, approved, menu_id, reviewer)
-    values(candidate.id, approve_input, menu_result, current_user);
+  insert into food_diary.menu_decisions(candidate_id, approved, menu_id, reviewer, reviewed_at)
+    values(candidate.id, approve_input, menu_result, current_user, clock_timestamp());
   return menu_result;
 end
 $$;
@@ -58,12 +62,18 @@ revoke all on function food_diary.review_menu_candidate(uuid,boolean) from publi
 create or replace function public.food_diary_store_menus(store_input uuid)
 returns jsonb language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
-    'menus', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'name', name) order by name, id)
-      from food_diary.menus where store_id = store_input), '[]'::jsonb),
-    'submitted', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'name', name) order by created_at desc, id)
+    'priceProposalsEnabled', true,
+    'menus', coalesce((select jsonb_agg(jsonb_build_object('id', m.id, 'name', m.name, 'prices',
+        coalesce((select jsonb_agg(jsonb_build_object('krw', c.price_krw, 'approvedAt', d.reviewed_at)
+          order by d.reviewed_at desc, d.candidate_id)
+          from food_diary.menu_decisions d join food_diary.menu_candidates c on c.id = d.candidate_id
+          where d.menu_id = m.id and d.approved and c.price_krw is not null), '[]'::jsonb))
+        order by m.name, m.id)
+      from food_diary.menus m where store_id = store_input), '[]'::jsonb),
+    'submitted', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'name', name, 'priceKrw', price_krw) order by created_at desc, id)
       from food_diary.menu_candidates c where store_id = store_input and contributor_id = auth.uid()
         and not exists(select 1 from food_diary.menu_decisions d where d.candidate_id = c.id)), '[]'::jsonb)
-    , 'reviewed', coalesce((select jsonb_agg(jsonb_build_object('name', c.name, 'approved', d.approved)
+    , 'reviewed', coalesce((select jsonb_agg(jsonb_build_object('name', c.name, 'approved', d.approved, 'priceKrw', c.price_krw)
         order by d.reviewed_at desc, c.id)
       from food_diary.menu_candidates c join food_diary.menu_decisions d on d.candidate_id = c.id
       where c.store_id = store_input and c.contributor_id = auth.uid()), '[]'::jsonb)
@@ -85,6 +95,39 @@ begin
   return public.food_diary_store_menus(store_input);
 end
 $$;
+
+create or replace function public.food_diary_propose_menu_price(
+  store_input uuid, name_input text, price_input integer, key_input text
+) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  prior food_diary.menu_candidates;
+begin
+  if auth.uid() is null then raise sqlstate 'PT401' using message = 'Login required'; end if;
+  if coalesce(length(trim(name_input)),0) not between 1 and 120 or price_input is null or price_input < 0
+    or coalesce(length(key_input),0) not between 16 and 128
+    or not exists(select 1 from food_diary.stores where id = store_input) then
+    raise sqlstate 'PT400' using message = 'Invalid price proposal';
+  end if;
+  perform pg_advisory_xact_lock(hashtext(auth.uid()::text), hashtext(key_input));
+  select * into prior from food_diary.menu_candidates where contributor_id = auth.uid() and request_key = key_input;
+  if found then
+    if (prior.store_id, prior.name, prior.price_krw) is distinct from (store_input, trim(name_input), price_input) then
+      raise sqlstate 'PT409' using message = 'Idempotency conflict';
+    end if;
+  else
+    perform pg_advisory_xact_lock(hashtext(store_input::text), hashtext(lower(trim(name_input))));
+    if not exists(select 1 from food_diary.menu_candidates c where c.store_id = store_input
+      and c.contributor_id = auth.uid() and lower(trim(c.name)) = lower(trim(name_input)) and c.price_krw = price_input
+      and not exists(select 1 from food_diary.menu_decisions d where d.candidate_id = c.id)) then
+      insert into food_diary.menu_candidates(store_id, contributor_id, name, price_krw, request_key)
+        values(store_input, auth.uid(), trim(name_input), price_input, key_input);
+    end if;
+  end if;
+  return public.food_diary_store_menus(store_input);
+end
+$$;
+revoke all on function public.food_diary_propose_menu_price(uuid,text,integer,text) from public, anon;
+grant execute on function public.food_diary_propose_menu_price(uuid,text,integer,text) to authenticated;
 
 revoke all on function public.food_diary_store_menus(uuid), public.food_diary_propose_menu(uuid,text) from public, anon;
 grant execute on function public.food_diary_store_menus(uuid), public.food_diary_propose_menu(uuid,text) to authenticated;

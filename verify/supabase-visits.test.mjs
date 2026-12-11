@@ -40,7 +40,20 @@ test('Supabase visit RPC scopes reads and idempotent writes to the authenticated
   const reviewed = (await propose('Soup')).rows[0].catalog;
   assert.deepEqual(reviewed.submitted, []);
   assert.equal(reviewed.reviewed.length, 2);
-  assert.deepEqual(reviewed.menus, [{id:approved.rows[0].id, name:'Soup'}]);
+  assert.deepEqual(reviewed.menus, [{id:approved.rows[0].id, name:'Soup', prices:[]}]);
+  const proposePrice = (amount, key) => db.query('select public.food_diary_propose_menu_price($1,$2,$3,$4) as catalog',[store.id,'Soup',amount,key]);
+  for (const amount of [5000,6500]) {
+    const key = 'price-proposal-key-' + amount;
+    const result = await proposePrice(amount, key);
+    assert.deepEqual((await proposePrice(amount,key)).rows, result.rows);
+    await assert.rejects(proposePrice(amount + 1,key), {code:'PT409'});
+    assert.equal(result.rows[0].catalog.submitted[0].priceKrw, amount);
+    await db.exec('reset role');
+    await review(result.rows[0].catalog.submitted[0].id,true);
+    await db.exec('set role authenticated');
+  }
+  const prices = (await propose('Soup')).rows[0].catalog.menus[0].prices;
+  assert.deepEqual(prices.map(entry => entry.krw), [6500,5000]);
   const registered = await register(' Cafe ', 'Busan');
   assert.deepEqual((await register('CAFE',' Busan ')).rows, registered.rows);
   assert.equal((await register('테스트','서울')).rows[0].store.id, store.id);

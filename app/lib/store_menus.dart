@@ -12,6 +12,8 @@ class StoreMenus extends StatefulWidget {
 
 class _StoreMenusState extends State<StoreMenus> {
   final name = TextEditingController();
+  final price = TextEditingController();
+  String proposalKey = requestKey();
   Json? catalog;
   bool busy = false;
   String message = '';
@@ -25,6 +27,7 @@ class _StoreMenusState extends State<StoreMenus> {
   @override
   void dispose() {
     name.dispose();
+    price.dispose();
     super.dispose();
   }
 
@@ -35,15 +38,25 @@ class _StoreMenusState extends State<StoreMenus> {
       setState(() => message = '메뉴 이름을 입력해 주세요.');
       return;
     }
+    final priceText = price.text.trim();
+    final krw = int.tryParse(priceText);
+    if (submit && priceText.isNotEmpty && (krw == null || krw < 0 || krw > 2147483647)) {
+      setState(() => message = '가격을 0원 이상의 정수로 입력해 주세요.');
+      return;
+    }
     setState(() { busy = true; message = ''; });
     final path = "/stores/${widget.store['id']}/menus";
     try {
       final result = submit
-          ? await widget.api.post(path, {'name': input}, requestKey())
+          ? await widget.api.post(path, {'name': input, if (krw != null) 'priceKrw': krw}, proposalKey)
           : await widget.api.get(path);
       if (!mounted) return;
       catalog = result;
-      if (submit) name.clear();
+      if (submit) {
+        name.clear();
+        price.clear();
+        proposalKey = requestKey();
+      }
     } on ApiFailure catch (error) {
       if (mounted) message = error.message;
     } catch (_) {
@@ -64,13 +77,27 @@ class _StoreMenusState extends State<StoreMenus> {
       if (catalog case final data?) ...[
         const Text('등록된 메뉴'),
         if (objects(data['menus']).isEmpty) const Text('아직 등록된 메뉴가 없어요.'),
-        for (final menu in objects(data['menus'])) ListTile(title: Text(menu['name'] as String)),
+        for (final menu in objects(data['menus']))
+          if (menu['prices'] case final List prices when prices.isNotEmpty)
+            ExpansionTile(title: Text(menu['name'] as String), subtitle: Text("최근 승인 가격 · ${prices.first['krw']}원"),
+              children: [
+                for (final entry in objects(prices))
+                  ListTile(title: Text("${entry['krw']}원"), subtitle: Text(koreanDate(DateTime.parse(entry['approvedAt'] as String)))),
+              ])
+          else
+            ListTile(title: Text(menu['name'] as String)),
         const Divider(),
         TextField(controller: name, maxLength: 120, enabled: !busy,
+          onChanged: (_) => proposalKey = requestKey(),
           decoration: const InputDecoration(labelText: '제안할 메뉴 이름')),
+        if (data['priceProposalsEnabled'] == true)
+          TextField(controller: price, enabled: !busy, keyboardType: TextInputType.number,
+          onChanged: (_) => proposalKey = requestKey(),
+          decoration: const InputDecoration(labelText: '메뉴 가격 (원, 선택)')),
         FilledButton(onPressed: busy ? null : () => load(submit: true), child: const Text('메뉴 제안')),
         if (objects(data['submitted']).isNotEmpty) const Text('내가 제안한 메뉴 · 검토 대기'),
-        for (final menu in objects(data['submitted'])) ListTile(title: Text(menu['name'] as String)),
+        for (final menu in objects(data['submitted'])) ListTile(title: Text(menu['name'] as String),
+          subtitle: menu['priceKrw'] == null ? null : Text("${menu['priceKrw']}원")),
         if (data['reviewed'] case final List reviewed when reviewed.isNotEmpty) ...[
           const Text('내 메뉴 제안 검토 결과'),
           for (final menu in objects(reviewed))

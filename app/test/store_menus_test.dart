@@ -13,14 +13,16 @@ void main() {
       final submitted = <Json>[];
       if (request.method == 'POST') {
         expect(jsonDecode(request.body)['name'], 'Soup');
-        submitted.add({'id': 'm1', 'name': 'Soup'});
+        expect(jsonDecode(request.body)['priceKrw'], 7000);
+        submitted.add({'id': 'm1', 'name': 'Soup', 'priceKrw': 7000});
       }
-      return http.Response(jsonEncode({'menus': [], 'submitted': submitted,
+      return http.Response(jsonEncode({'priceProposalsEnabled': true, 'menus': [], 'submitted': submitted,
         'reviewed': [{'name': 'Toast', 'approved': false}]}), 200);
     }));
     await tester.pumpWidget(MaterialApp(home: StoreMenus(api: api, store: {'id': 'store-one', 'name': 'Cafe'})));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'Soup');
+    await tester.enterText(find.byType(TextField).first, 'Soup');
+    await tester.enterText(find.byType(TextField).last, '7000');
     await tester.tap(find.text('메뉴 제안'));
     await tester.pumpAndSettle();
     expect(find.text('내가 제안한 메뉴 · 검토 대기'), findsOneWidget);

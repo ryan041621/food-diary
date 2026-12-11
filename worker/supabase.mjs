@@ -39,6 +39,14 @@ export default {
           return error(400, 'VALIDATION_ERROR', '메뉴 이름을 확인해 주세요.');
         payload.name_input = data.name.trim();
         menuRpc = 'food_diary_propose_menu';
+        if (data.priceKrw != null) {
+          const key = request.headers.get('Idempotency-Key');
+          if (!Number.isInteger(data.priceKrw) || data.priceKrw < 0 || data.priceKrw > 2147483647 ||
+              !key || key.length < 16 || key.length > 128) return error(400, 'VALIDATION_ERROR', '메뉴 가격을 확인해 주세요.');
+          menuRpc = 'food_diary_propose_menu_price';
+          payload.price_input = data.priceKrw;
+          payload.key_input = key;
+        }
       }
     }
     if (register) {

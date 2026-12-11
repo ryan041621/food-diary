@@ -2,7 +2,7 @@
 
 ## 진행 보고
 
-진행 보고에 Codex 사용량 상태를 함께 표시합니다. 계정 한도나 남은 시간이 제공되지 않으면 조회 불가로 표시하고, 한도 경고가 보이면 복구 시각과 마지막으로 저장한 커밋을 확인 가능한 범위에서 알립니다.
+사용량은 사용자가 직접 확인합니다. 진행 보고에는 개발 결과와 사용자 조치가 필요한 사항을 남깁니다.
 
 ## 다른 PC에서 이어서 작업하기
 
@@ -29,7 +29,7 @@ npx --no-install wrangler deploy --dry-run --config .wrangler/hosted-ui/wrangler
 방문 상세 조회를 운영에 배포했습니다. 식당 메뉴 조회·제안 코드는 `db/menu-candidates.sql`을 사용합니다. 제안자는 자신의 대기 목록을 볼 수 있으며, 승인 전에는 공개 메뉴 목록에 들어가지 않습니다. 메뉴 조회와 제안은 운영에 배포했습니다. 검토용 SQL은 같은 파일의 최신 버전에 포함되어 있습니다. 운영자는 적용 후 SQL Editor에서 다음 조회로 제안을 식별합니다.
 
 ```sql
-select c.id, s.name as restaurant, s.address, c.name as proposed_menu
+select c.id, s.name as restaurant, s.address, c.name as proposed_menu, c.price_krw
 from food_diary.menu_candidates c
 join food_diary.stores s on s.id = c.store_id
 left join food_diary.menu_decisions d on d.candidate_id = c.id
@@ -37,7 +37,7 @@ where d.candidate_id is null
 order by c.created_at, c.id;
 ```
 
-실제 제안을 검토한 뒤 SQL Editor에서 `select food_diary.review_menu_candidate('검토한 UUID', true);`를 실행하면 승인합니다. 반려는 두 번째 인수를 `false`로 지정합니다. 각 결정은 DB 역할, 시각, 결과를 기록하며 같은 결정을 재실행할 수 있습니다. 메뉴 가격 이력과 교차 검증, 리뷰와 사진 업로드의 운영 연결은 후속 작업입니다.
+실제 제안을 검토한 뒤 SQL Editor에서 `select food_diary.review_menu_candidate('검토한 UUID', true);`를 실행하면 승인합니다. 반려는 두 번째 인수를 `false`로 지정합니다. 각 결정은 DB 역할, 시각, 결과를 기록하며 같은 결정을 재실행할 수 있습니다. 승인한 가격은 결정 시점과 함께 메뉴에 표시합니다. 교차 검증, 리뷰와 사진 업로드의 운영 연결은 후속 작업입니다.
 
 ## 초기 개발 준비 기록
 
