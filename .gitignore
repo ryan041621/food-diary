@@ -4,3 +4,7 @@ node_modules/
 !.env.example
 
 .food-diary-local/
+app/.dart_tool/
+app/build/
+app/.flutter-plugins-dependencies
+.wrangler/

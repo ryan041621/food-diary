@@ -1,0 +1,49 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:food_diary/diary_api.dart';
+import 'package:food_diary/hosted_visits.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
+
+void main() {
+  testWidgets('login, save and read a hosted visit', (tester) async {
+    const id = '11111111-1111-4111-8111-111111111111';
+    var saved = false;
+    final api = DiaryApi(Uri.parse('https://worker.example'), MockClient((r) async {
+      switch (r.url.path) {
+        case '/visit-check/config':
+          return http.Response('{"project":"https://project.supabase.co","key":"sb_publishable_test"}', 200);
+        case '/auth/v1/token':
+          expect(r.url.host, 'project.supabase.co');
+          expect(r.url.queryParameters['grant_type'], 'password');
+          expect(jsonDecode(r.body)['email'], 'test@example.org');
+          return http.Response('{"access_token":"test-token"}', 200);
+        case '/v1/visits':
+          expect(r.headers['Authorization'], 'Bearer test-token');
+          expect(r.headers['Idempotency-Key'], isNotEmpty);
+          expect(jsonDecode(r.body)['paidKrw'], 1000);
+          saved = true;
+          return http.Response('{"id":"$id"}', 201);
+        case '/v1/visits/$id':
+          expect(saved, isTrue);
+          expect(r.headers['Authorization'], 'Bearer test-token');
+          return http.Response('{"id":"$id","paidKrw":1000,"recordedDate":"2026-12-11"}', 200);
+        default:
+          throw StateError('Unexpected path ${r.url.path}');
+      }
+    }));
+    await tester.pumpWidget(MaterialApp(home: HostedVisits(api: api)));
+    await tester.enterText(find.byType(TextField).at(0), 'test@example.org');
+    await tester.enterText(find.byType(TextField).at(1), 'test-password');
+    await tester.tap(find.text('로그인'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(0), '1000');
+    await tester.tap(find.text('새 방문 저장'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('방문 조회'));
+    await tester.pumpAndSettle();
+    expect(find.text('2026-12-11 · 1000원'), findsOneWidget);
+  });
+}

@@ -48,3 +48,21 @@ Node.js 24에서 `npm ci` 후 프로젝트의 `SUPABASE_URL`과 `SUPABASE_PUBLIS
 - `GET /v1/visits/{id}`는 본인의 방문을 조회합니다. 다른 사용자의 방문은 404를 반환합니다.
 
 이 Worker는 Supabase 방문 API를 제공합니다. 사진·리뷰 흐름을 포함한 로컬 시안은 `npm run dev`로 실행합니다.
+
+## Flutter 웹에서 Supabase 방문 기록
+
+Flutter 앱은 `codex/first-visit-flow`의 앱을 기반으로 합니다. 기본 빌드는 이메일 로그인, 테스트 식당의 방문 저장, 방문 ID로 다시 조회하기를 제공합니다. Supabase 공개 설정과 방문 API는 웹 앱과 같은 Worker 주소를 사용합니다. 사용자의 세션은 메모리에 보관합니다.
+
+Flutter 3.50 및 Node.js 24 환경에서 다음 순서로 검증하고 웹 빌드를 생성합니다.
+
+```sh
+cd app
+flutter pub get --enforce-lockfile
+flutter analyze
+flutter test
+flutter build web --no-web-resources-cdn
+cd ..
+npx wrangler deploy --dry-run -c wrangler.flutter.jsonc
+```
+
+배포할 때는 `wrangler.flutter.jsonc`로 웹 빌드와 Worker를 함께 업로드합니다. 루트 경로가 Flutter 앱을 제공하고 `/visit-check`는 기존 웹 검증 화면을 제공합니다. 서버에 설정된 SUPABASE_URL과 SUPABASE_PUBLISHABLE_KEY를 사용합니다.
