@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>푸드 다이어리 · 핵심 화면 시안</title>
+<style>
+:root{font-family:"Malgun Gothic",system-ui,sans-serif;color:#182e24;background:#e8efe8;--green:#245e42;--muted:#4a6657}
+*{box-sizing:border-box}body{margin:0}button,input,select,textarea{font:inherit}button{cursor:pointer}
+.app{width:min(100%,530px);margin:auto;min-height:100vh;background:#f7f9f5;box-shadow:0 12px 55px #24453216;display:flex;flex-direction:column}
+header,main,nav{padding:20px 24px}header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #dbe5da}
+header strong{font-size:18px}header small{color:var(--muted)}main{flex:1}h1{font-size:30px;line-height:1.25;margin:8px 0 20px}h2{font-size:19px;margin:0 0 8px}p{line-height:1.55}
+.hero{padding:24px;border-radius:24px;background:#173b2b;color:#f5f9f3}.hero h1{margin-bottom:6px}
+.hero p{margin:0 0 18px;color:#e1eee0}.hero progress{width:100%;accent-color:#9bd49a}
+.card,fieldset{padding:16px 18px;background:white;border:1px solid #d8e3d8;border-radius:16px;margin:16px 0;min-width:0}
+.card p{margin:6px 0;color:var(--muted)}label{display:block;margin:12px 0 5px;font-weight:bold}
+input:not([type=radio]),select,textarea{max-width:100%;width:100%;padding:10px;border:1px solid #a9bcb0;border-radius:8px;background:white;color:#182e24}
+input[type=file]{font-size:14px}.primary{border:0;border-radius:12px;background:var(--green);color:white;padding:12px 18px;width:100%;min-height:44px;font-weight:bold}
+nav{position:sticky;bottom:0;background:#f7f9f5;border-top:1px solid #dbe5da;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+nav button{min-height:44px;border:0;border-radius:8px;background:transparent;color:#244632}nav button[aria-current=page]{background:#e0eddf;font-weight:bold}
+.stars{display:flex;gap:5px}.stars button{min-width:44px;min-height:44px;padding:0;border:1px solid #b2c0b3;border-radius:8px;background:white;color:#465d4e;font-size:24px}
+.stars button.filled{background:#e4f1e2;color:#245e42;border-color:#245e42}
+.actions{display:grid;gap:10px}small{line-height:1.5}.record{display:grid;grid-template-columns:68px 1fr;gap:12px;align-items:center}
+.record img{width:68px;height:68px;object-fit:cover;border-radius:10px}details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:bold}
+:focus-visible{outline:3px solid #388553;outline-offset:3px}#feedback{color:#a03726;min-height:24px;padding:3px 0}#confirmation{font-weight:bold;color:var(--green)}
+</style>
+</head>
+<body>
+<div class="app">
+<header><strong>푸드 다이어리</strong><small>화면 시안 · 가상 데이터</small></header>
+<main>
+<section id="home">
+<div class="hero">
+  <small>나의 성장</small><h1>Lv. 7 맛집 탐험가</h1><p id="xpLine">2,300 XP · 다음 레벨까지 322 XP</p>
+  <progress id="xpProgress" aria-label="다음 레벨 진행도" max="714" value="392"></progress>
+</div>
+<div class="card"><h2>오늘의 방문 XP</h2><p id="slotLine">2 / 5회 인정</p></div>
+<div class="card"><h2>독산동 주간 랭킹</h2><p>내 순위 12위</p></div>
+<div class="card"><h2>오늘의 미션</h2><p>음식 기록 1회 · 완료하면 10 XP</p></div>
+<button class="primary" data-target="write">한 끼 기록하기</button>
+</section>
+<section id="write" hidden>
+<h1 tabindex="-1">한 끼 기록</h1>
+<form id="reviewForm" novalidate>
+<div class="card">
+  <label for="visit">방문 · 독산동 대륭식당</label>
+  <select id="visit"><option value="new">이번 점심 방문 · 일반 기록</option><option value="existing">오늘 아침 방문 · 이미 XP 받음</option></select>
+  <label for="menu">대표 메뉴</label>
+  <select id="menu"><option>제육볶음</option><option>순두부찌개</option><option>김치찌개</option></select>
+</div>
+<div class="card">
+  <label for="food">음식 사진 1장 · 필수</label><input id="food" type="file" accept="image/jpeg,image/png,image/webp" required>
+  <label id="starLabel">별점 · 필수</label>
+  <div class="stars" role="group" aria-labelledby="starLabel">
+    <button type="button" data-stars="1" aria-label="별점 1점" aria-pressed="false">☆</button>
+    <button type="button" data-stars="2" aria-label="별점 2점" aria-pressed="false">☆</button>
+    <button type="button" data-stars="3" aria-label="별점 3점" aria-pressed="false">☆</button>
+    <button type="button" data-stars="4" aria-label="별점 4점" aria-pressed="false">☆</button>
+    <button type="button" data-stars="5" aria-label="별점 5점" aria-pressed="false">☆</button>
+  </div>
+  <label for="notes">메모 · 선택</label><textarea id="notes" rows="2" maxlength="1000"></textarea>
+</div>
+<details class="card"><summary>메뉴판 · 영수증 · 결제액</summary>
+  <label for="menuPhotos">메뉴판 사진 · 복수 가능</label><input id="menuPhotos" type="file" accept="image/*" multiple>
+  <label for="receipt">영수증 · 나만 보기</label><input id="receipt" type="file" accept="image/*">
+  <label for="price">방문 결제액 · 선택</label><input id="price" type="number" min="0" step="1" inputmode="numeric" placeholder="원">
+</details>
+<fieldset><legend>리뷰 공개 범위</legend>
+  <label><input type="radio" name="visibility" value="private" checked> 나만 보기</label>
+  <label><input type="radio" name="visibility" value="public"> 공개</label>
+</fieldset>
+<div id="feedback" role="alert"></div><button type="submit" class="primary">기록 저장</button>
+</form>
+</section>
+<section id="diary" hidden>
+<h1 tabindex="-1">다이어리</h1><p id="confirmation" role="status"></p>
+<div class="card"><h2>12월 기록</h2><p id="total">기록한 결제 금액 없음</p></div>
+<div id="records"><p id="empty">아직 저장한 기록이 없습니다.</p></div>
+<button class="primary" data-target="write">한 끼 더 기록하기</button>
+</section>
+</main>
+<nav aria-label="주 메뉴"><button data-target="home" aria-current="page">홈</button><button data-target="write">기록</button><button data-target="diary">다이어리</button></nav>
+</div>
+<script>
+const get=id=>document.getElementById(id);
+const navButtons=[...document.querySelectorAll("nav button")];
+const starButtons=[...document.querySelectorAll("[data-stars]")];
+let stars=0;
+let xp=2300;
+let slots=2;
+const paidByVisit=new Map();
+const rewarded=new Set(["existing"]);
+function show(screen){
+  for(const section of document.querySelectorAll("main > section")) section.hidden=section.id!==screen;
+  for(const button of navButtons) {
+    if(button.dataset.target===screen) button.setAttribute("aria-current","page");
+    else button.removeAttribute("aria-current");
+  }
+  get(screen).querySelector("h1").setAttribute("tabindex","-1");
+  get(screen).querySelector("h1").focus();
+}
+function setStars(value){
+  stars=value;
+  for(const button of starButtons){
+    const score=Number(button.dataset.stars);
+    button.classList.toggle("filled",score<=value);
+    button.setAttribute("aria-pressed",String(score===value));
+    button.textContent=score<=value?"★":"☆";
+  }
+}
+for(const button of document.querySelectorAll("[data-target]")) button.addEventListener("click",()=>show(button.dataset.target));
+for(const button of starButtons) button.addEventListener("click",()=>setStars(Number(button.dataset.stars)));
+const number=new Intl.NumberFormat("ko-KR");
+get("reviewForm").addEventListener("submit",event=>{
+  event.preventDefault();
+  get("feedback").textContent="";
+  const file=get("food").files[0];
+  const visit=get("visit").value;
+  const price=get("price");
+  if(!file || !["image/jpeg","image/png","image/webp"].includes(file.type) || file.size>10485760){
+    get("feedback").textContent="10MB 이하 JPG, PNG, WebP 음식 사진을 한 장 선택해 주세요.";
+    get("food").focus();
+    return;
+  }
+  if(stars===0){
+    get("feedback").textContent="별점 1~5점 중 하나를 선택해 주세요.";
+    starButtons[0].focus();
+    return;
+  }
+  if(!price.validity.valid){
+    get("feedback").textContent="결제 금액은 0원 이상의 정수로 입력해 주세요.";
+    price.focus();
+    return;
+  }
+  const entry=document.createElement("article");
+  entry.className="card record";
+  const photo=document.createElement("img");
+  photo.src=URL.createObjectURL(file);
+  photo.alt=get("menu").value+" 음식 사진";
+  const text=document.createElement("div");
+  const title=document.createElement("h2");
+  title.textContent=get("menu").value;
+  const detail=document.createElement("p");
+  const visibility=new FormData(event.currentTarget).get("visibility");
+  detail.textContent=stars+" / 5점 · "+(visibility==="public"?"공개":"나만 보기");
+  text.append(title,detail);
+  entry.append(photo,text);
+  get("records").prepend(entry);
+  get("empty").hidden=true;
+  if(price.value!=="") paidByVisit.set(visit,Number(price.value));
+  if(paidByVisit.size){
+    const total=[...paidByVisit.values()].reduce((sum,amount)=>sum+amount,0);
+    get("total").textContent="기록한 결제 금액 "+number.format(total)+"원";
+  }
+  let result="이 방문의 XP는 이미 받았습니다.";
+  if(!rewarded.has(visit)){
+    rewarded.add(visit);
+    slots+=1;
+    xp+=40;
+    result="+40 XP";
+  }
+  get("slotLine").textContent=slots+" / 5회 인정";
+  get("xpLine").textContent=number.format(xp)+" XP · 다음 레벨까지 "+(2622-xp)+" XP";
+  get("xpProgress").value=xp-1908;
+  get("confirmation").textContent="기록을 저장했습니다. "+result;
+  event.currentTarget.reset();
+  setStars(0);
+  show("diary");
+});
+</script>
+</body>
+</html>
