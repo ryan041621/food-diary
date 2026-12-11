@@ -27,6 +27,7 @@ class _HostedVisitsState extends State<HostedVisits> {
   bool busy = false;
   String message = '';
   String key = requestKey();
+  String recordedDate = koreanDate(DateTime.now());
   String? pendingDate;
   int? pendingAmount;
 
@@ -78,6 +79,7 @@ class _HostedVisitsState extends State<HostedVisits> {
     await widget.api.loginWithPassword(email.text, secret);
     if (!mounted) return;
     signedIn = true;
+    recordedDate = koreanDate(DateTime.now());
     await loadRecent();
   }
 
@@ -109,6 +111,22 @@ class _HostedVisitsState extends State<HostedVisits> {
     }
   }
 
+  Future<void> chooseDate() async {
+    final today = DateTime.parse(koreanDate(DateTime.now()));
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: DateTime.parse(recordedDate),
+      firstDate: DateTime(1900),
+      lastDate: today,
+      helpText: '방문 날짜 선택',
+      cancelText: '취소',
+      confirmText: '선택',
+    );
+    if (mounted && picked != null) {
+      setState(() => recordedDate = picked.toIso8601String().substring(0, 10));
+    }
+  }
+
   Future<void> save() async {
     final storeId = selected?['id'];
     if (storeId == null) return;
@@ -118,9 +136,9 @@ class _HostedVisitsState extends State<HostedVisits> {
       message = '결제액을 0원 이상의 정수로 입력해 주세요.';
       return;
     }
-    if (storeId != pendingStore || paid != pendingAmount || pendingDate == null) {
+    if (storeId != pendingStore || paid != pendingAmount || pendingDate != recordedDate) {
       key = requestKey();
-      pendingDate = koreanDate(DateTime.now());
+      pendingDate = recordedDate;
       pendingAmount = paid;
       pendingStore = storeId;
     }
@@ -190,6 +208,7 @@ class _HostedVisitsState extends State<HostedVisits> {
             ListTile(title: Text(store['name'] as String), subtitle: Text(store['address'] as String),
               onTap: busy ? null : () => setState(() { selected = store; stores = null; registering = false; })),
           if (selected != null) Text("선택한 식당 · ${selected!['name']}"),
+          OutlinedButton(onPressed: busy ? null : chooseDate, child: Text('방문 날짜 · $recordedDate')),
           TextField(controller: amount, enabled: !busy, keyboardType: TextInputType.number,
             decoration: const InputDecoration(labelText: '결제액 (원, 선택)')),
           FilledButton(onPressed: busy || selected == null ? null : () => run(save), child: const Text('새 방문 저장')),
