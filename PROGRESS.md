@@ -1,6 +1,28 @@
 # 푸드 다이어리 진행 현황
 
-2026-12-11 기준. 직전 프로젝트 진행 보고와 비교합니다.
+## 다른 PC에서 이어서 작업하기
+
+같은 Codex 계정과 워크스페이스에서 food-diary 환경을 선택하고 GitHub 브랜치 `codex/local-worker`를 사용합니다. 현재 단계는 ⑤ 실제 개발입니다. 운영 앱에서 로그인, 식당 검색·등록·중복 방지, 날짜별 방문 저장과 최근 방문 조회를 확인했습니다. 운영 주소는 https://food-diary-visits.le850828.workers.dev/ 입니다.
+
+새 체크아웃에서는 Python 3, Node.js 22 이상, Flutter 3.50.3 환경에서 아래 명령으로 테스트하고 운영용 패키지를 재생성합니다. Cloudflare 인증은 기존 환경의 CLOUDFLARE_API_TOKEN과 해당 계정 설정을 사용합니다. Supabase URL과 publishable key는 기존 Worker 바인딩을 유지합니다.
+
+```sh
+npm ci
+npm test
+cd app
+flutter pub get --enforce-lockfile
+flutter test --no-pub
+flutter build web --no-pub
+cd ..
+python3 scripts/package_hosted_web.py
+npx --no-install wrangler deploy --dry-run --config .wrangler/hosted-ui/wrangler.json
+```
+
+실제 배포 시 마지막 명령에서 `--dry-run`을 빼고 실행합니다. 기존 Supabase 프로젝트에는 방문 및 식당 등록 SQL이 적용되어 있습니다. 로그인 계정과 방문 기록은 이 프로젝트에 보관됩니다.
+
+## 초기 개발 준비 기록
+
+아래 표는 제품 개발 착수 전 시점의 기록입니다.
 
 | 항목 | 직전 | 현재 |
 |---|---|---|
