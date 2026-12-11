@@ -52,7 +52,9 @@ void main() {
     await tester.tap(find.text('로그인'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, 'meal');
-    await tester.tap(find.text('등록된 식당 검색'));
+    expect(find.text('새 방문 저장'), findsNothing);
+    await tester.ensureVisible(find.text('방문한 식당 선택'));
+    await tester.tap(find.text('방문한 식당 선택'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Meal Cafe'));
     await tester.pumpAndSettle();

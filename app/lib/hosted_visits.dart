@@ -11,6 +11,7 @@ class HostedVisits extends StatefulWidget {
 }
 
 class _HostedVisitsState extends State<HostedVisits> {
+  final pageScroll = ScrollController();
   final email = TextEditingController();
   final password = TextEditingController();
   final amount = TextEditingController();
@@ -36,6 +37,7 @@ class _HostedVisitsState extends State<HostedVisits> {
     for (final controller in [email, password, amount, visitId, query, name, address]) {
       controller.dispose();
     }
+    pageScroll.dispose();
     super.dispose();
   }
 
@@ -177,7 +179,7 @@ class _HostedVisitsState extends State<HostedVisits> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('푸드 다이어리')),
     body: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 480),
-      child: ListView(padding: const EdgeInsets.all(24), children: [
+      child: ListView(controller: pageScroll, padding: const EdgeInsets.all(24), children: [
         if (!signedIn) ...[
           TextField(controller: email, keyboardType: TextInputType.emailAddress,
             decoration: const InputDecoration(labelText: '이메일')),
@@ -204,6 +206,7 @@ class _HostedVisitsState extends State<HostedVisits> {
               decoration: const InputDecoration(labelText: '식당 주소')),
             FilledButton(onPressed: busy ? null : () => run(register), child: const Text('등록하고 선택')),
           ],
+          if (stores?.isNotEmpty == true) const Text('방문한 식당을 눌러 선택하세요.'),
           for (final store in stores ?? <Json>[])
             ListTile(title: Text(store['name'] as String), subtitle: Text(store['address'] as String),
               onTap: busy ? null : () => setState(() { selected = store; stores = null; registering = false; })),
@@ -211,7 +214,13 @@ class _HostedVisitsState extends State<HostedVisits> {
           OutlinedButton(onPressed: busy ? null : chooseDate, child: Text('방문 날짜 · $recordedDate')),
           TextField(controller: amount, enabled: !busy, keyboardType: TextInputType.number,
             decoration: const InputDecoration(labelText: '결제액 (원, 선택)')),
-          FilledButton(onPressed: busy || selected == null ? null : () => run(save), child: const Text('새 방문 저장')),
+          if (selected == null)
+            FilledButton(onPressed: busy ? null : () => run(() async {
+              pageScroll.jumpTo(0);
+              if (stores == null) await search();
+            }), child: const Text('방문한 식당 선택'))
+          else
+            FilledButton(onPressed: busy ? null : () => run(save), child: const Text('새 방문 저장')),
           TextField(controller: visitId, enabled: !busy, decoration: const InputDecoration(labelText: '방문 ID')),
           OutlinedButton(onPressed: busy ? null : () => run(read), child: const Text('방문 조회')),
           const Divider(),
