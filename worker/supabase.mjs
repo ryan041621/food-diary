@@ -1,8 +1,20 @@
+import checkPage from './visit-check.html';
+
 // PostgREST verifies the user's bearer token. Both RPCs scope access with auth.uid().
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export default {
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
+    if (request.method === 'GET' && path === '/visit-check') {
+      return new Response(checkPage, {headers:{
+        'content-type':'text/html; charset=utf-8', 'cache-control':'no-store',
+        'content-security-policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self' " + new URL(env.SUPABASE_URL).origin + "; form-action 'none'; frame-ancestors 'none'; base-uri 'none'",
+      }});
+    }
+    if (request.method === 'GET' && path === '/visit-check/config') {
+      if (!env.SUPABASE_PUBLISHABLE_KEY?.startsWith('sb_publishable_')) return new Response(null, {status:503});
+      return Response.json({project:new URL(env.SUPABASE_URL).origin, key:env.SUPABASE_PUBLISHABLE_KEY});
+    }
     const create = request.method === 'POST' && path === '/v1/visits';
     const id = path.split('/').at(-1);
     const read = request.method === 'GET' && path === '/v1/visits/' + id && uuid.test(id);

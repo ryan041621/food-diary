@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>푸드 다이어리 · 방문 확인</title>
+<style>body{font:1rem/1.6 system-ui;color:#173b2b;background:#f6faf7;max-width:28rem;margin:8vh auto;padding:1.5rem}label{display:block;margin:1rem 0}input,button{font:inherit;box-sizing:border-box;width:100%;padding:.65rem;border:1px solid #a7b9ae;border-radius:.5rem}button{background:#245e42;color:white}output{display:block;margin-top:1rem}</style>
+<h1>테스트 방문 저장·조회</h1>
+<form id="check" method="post">
+<label>테스트 계정 이메일<input id="email" type="email" required autocomplete="username"></label>
+<label>비밀번호<input id="password" type="password" required autocomplete="current-password"></label>
+<button disabled>로그인하고 방문 1건 확인</button>
+</form>
+<output role="status" id="status"></output>
+<script>
+const form = document.querySelector('#check');
+const button = form.querySelector('button');
+const statusLine = document.querySelector('#status');
+const storeId = '00000000-0000-4000-8000-000000000010';
+const recordedDate = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Seoul'}).format(new Date());
+form.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (button.disabled) return;
+  button.disabled = true;
+  const password = document.querySelector('#password');
+  try {
+    statusLine.textContent = '로그인 중…';
+    const configResponse = await fetch('/visit-check/config');
+    if (!configResponse.ok) throw Error('Worker 설정을 확인해 주세요.');
+    const {project, key} = await configResponse.json();
+    const auth = await fetch(project + '/auth/v1/token?grant_type=password', {
+      method:'POST', redirect:'error', headers:{apikey:key, 'Content-Type':'application/json'},
+      body:JSON.stringify({email:document.querySelector('#email').value.trim(), password:password.value}),
+    });
+    password.value = '';
+    if (!auth.ok) throw Error('로그인 실패. 이메일과 비밀번호, 계정 확인 상태를 확인해 주세요.');
+    const {access_token, user} = await auth.json();
+    const headers = {Authorization:'Bearer ' + access_token};
+    statusLine.textContent = '방문 저장 중…';
+    const created = await fetch('/v1/visits', {
+      method:'POST', headers:{...headers, 'Content-Type':'application/json', 'Idempotency-Key':'visit-check-' + user.id + '-' + recordedDate},
+      body:JSON.stringify({storeId, recordedDate, paidKrw:1000}),
+    });
+    if (!created.ok) throw Error('방문 저장 실패 (' + created.status + '). 테스트 식당 등록을 확인해 주세요.');
+    const {id} = await created.json();
+    const response = await fetch('/v1/visits/' + id, {headers, cache:'no-store'});
+    if (!response.ok) throw Error('방문 조회 실패 (' + response.status + ').');
+    const visit = await response.json();
+    if (visit.id !== id || visit.storeId !== storeId || visit.recordedDate !== recordedDate || visit.paidKrw !== 1000) throw Error('조회한 기록이 저장한 내용과 다릅니다.');
+    statusLine.textContent = '방문 저장·조회 성공 · ' + visit.recordedDate + ' · 1,000원';
+  } catch (error) {
+    statusLine.textContent = error.message;
+  } finally {
+    password.value = '';
+    button.disabled = false;
+  }
+});
+button.disabled = false;
+</script></html>
