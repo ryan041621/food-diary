@@ -1,0 +1,43 @@
+-- Apply after core.sql in the same Supabase test project.
+begin;
+alter table food_diary.visits add column if not exists request_key text;
+create unique index if not exists visits_member_request_key on food_diary.visits(member_id, request_key);
+
+create or replace function public.food_diary_visit(
+  visit_id uuid
+) returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('id', id, 'storeId', store_id, 'recordedDate', recorded_date,
+    'paidKrw', paid_krw, 'verification', verification)
+  from food_diary.visits where id = visit_id and member_id = auth.uid()
+$$;
+
+create or replace function public.food_diary_create_visit(
+  store_id_input uuid, recorded_date_input date, paid_krw_input integer, request_key_input text
+) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  actor uuid := auth.uid();
+  saved food_diary.visits;
+begin
+  if actor is null then raise sqlstate 'PT401' using message = 'Login required'; end if;
+  if request_key_input is null or length(request_key_input) not between 16 and 128
+    or recorded_date_input is null or not isfinite(recorded_date_input) or paid_krw_input < 0
+    or not exists (select 1 from food_diary.stores where id = store_id_input) then
+    raise sqlstate 'PT400' using message = 'Invalid visit';
+  end if;
+  insert into food_diary.members(id, nickname) values (actor, '회원') on conflict (id) do nothing;
+  insert into food_diary.visits(member_id, store_id, recorded_date, activity_date, paid_krw, request_key)
+    values (actor, store_id_input, recorded_date_input, recorded_date_input, paid_krw_input, request_key_input)
+    on conflict (member_id, request_key) do nothing returning * into saved;
+  if saved.id is null then
+    select * into strict saved from food_diary.visits where member_id = actor and request_key = request_key_input;
+    if (saved.store_id, saved.recorded_date, saved.paid_krw) is distinct from
+       (store_id_input, recorded_date_input, paid_krw_input) then
+      raise sqlstate 'PT409' using message = 'Idempotency conflict';
+    end if;
+  end if;
+  return public.food_diary_visit(saved.id);
+end
+$$;
+revoke all on function public.food_diary_visit(uuid), public.food_diary_create_visit(uuid,date,integer,text) from public, anon;
+grant execute on function public.food_diary_visit(uuid), public.food_diary_create_visit(uuid,date,integer,text) to authenticated;
+commit;

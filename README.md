@@ -32,3 +32,19 @@ Miniflare로 Worker를 실행하며, 방문·리뷰·사진은 `.food-diary-loca
 ## 로컬 검증
 
 `npm test`로 SQL·OpenAPI와 Worker의 저장·조회 흐름을 검증합니다. Worker 테스트는 임시 데이터베이스를 사용하고, 검증 후 삭제합니다. npm이 없는 경우 `FOOD_DIARY_PGLITE`에 PGlite 0.6.3의 `dist/index.js` 경로를 지정한 뒤 `node --test verify/core.test.mjs`로 SQL과 OpenAPI를 검증할 수 있습니다.
+
+## Supabase 테스트 프로젝트에서 방문 API 실행
+
+빈 테스트 DB의 SQL Editor에서 `db/core.sql`을 한 번 실행하고 `db/supabase-visits.sql`을 실행합니다. 기존에 핵심 스키마를 설치한 DB는 두 번째 파일부터 적용합니다. 테스트 식당은 다음 쿼리로 등록하고 반환된 ID를 사용합니다.
+
+```sql
+insert into food_diary.stores(name, address, origin)
+values ('방문 테스트 식당', '테스트 주소', 'admin_observed') returning id;
+```
+
+Node.js 24에서 `npm ci` 후 프로젝트의 `SUPABASE_URL`과 `SUPABASE_PUBLISHABLE_KEY`를 Wrangler의 개발 환경 변수로 설정합니다. 예를 들어 저장소에서 무시되는 `.env`에 두 값을 지정합니다. `npx wrangler dev -c wrangler.supabase.jsonc`로 방문 API를 시작합니다. 로그인한 테스트 사용자의 Supabase 액세스 토큰을 Authorization Bearer 헤더로 전달합니다.
+
+- `POST /v1/visits`에 16~128자 Idempotency-Key 헤더와 storeId, recordedDate(YYYY-MM-DD), 선택 필드 paidKrw를 JSON으로 전달합니다.
+- `GET /v1/visits/{id}`는 본인의 방문을 조회합니다. 다른 사용자의 방문은 404를 반환합니다.
+
+이 Worker는 Supabase 방문 API를 제공합니다. 사진·리뷰 흐름을 포함한 로컬 시안은 `npm run dev`로 실행합니다.
