@@ -22,6 +22,9 @@ test('Supabase visit RPC scopes reads and idempotent writes to the authenticated
   await subject();
   const {rows:[first]} = await db.query(sql,[store.id,5000]);
   assert.equal((await recent()).rows[0].visits.items[0].id, first.visit.id);
+  const search = await db.query('select public.food_diary_search_stores($1) as result', ['서울']);
+  assert.deepEqual(search.rows[0].result.stores, [{id:store.id, name:'테스트', address:'서울'}]);
+  assert.equal((await recent()).rows[0].visits.items[0].storeName, '테스트');
   assert.deepEqual((await db.query(sql,[store.id,5000])).rows[0], first);
   await assert.rejects(db.query(sql,[store.id,8000]), {code:'PT409'});
   await subject();

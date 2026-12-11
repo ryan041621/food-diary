@@ -15,6 +15,10 @@ class _HostedVisitsState extends State<HostedVisits> {
   final password = TextEditingController();
   final amount = TextEditingController();
   final visitId = TextEditingController();
+  final query = TextEditingController();
+  List<Json>? stores;
+  Json? selected;
+  String? pendingStore;
   List<Json>? recent;
   bool signedIn = false;
   bool busy = false;
@@ -25,7 +29,7 @@ class _HostedVisitsState extends State<HostedVisits> {
 
   @override
   void dispose() {
-    for (final controller in [email, password, amount, visitId]) {
+    for (final controller in [email, password, amount, visitId, query]) {
       controller.dispose();
     }
     super.dispose();
@@ -50,6 +54,10 @@ class _HostedVisitsState extends State<HostedVisits> {
   void logout() {
     widget.api.signOut();
     signedIn = false;
+    query.clear();
+    selected = null;
+    stores = null;
+    pendingStore = null;
     recent = null;
     visitId.clear();
     amount.clear();
@@ -72,20 +80,28 @@ class _HostedVisitsState extends State<HostedVisits> {
     if (mounted) recent = objects(result['items']);
   }
 
+  Future<void> search() async {
+    final result = await widget.api.get('/search?q=${Uri.encodeQueryComponent(query.text.trim())}');
+    if (mounted) stores = objects(result['stores']);
+  }
+
   Future<void> save() async {
+    final storeId = selected?['id'];
+    if (storeId == null) return;
     final text = amount.text.trim();
     final paid = int.tryParse(text);
     if (text.isNotEmpty && (paid == null || paid < 0 || paid > 2147483647)) {
       message = '결제액을 0원 이상의 정수로 입력해 주세요.';
       return;
     }
-    if (paid != pendingAmount || pendingDate == null) {
+    if (storeId != pendingStore || paid != pendingAmount || pendingDate == null) {
       key = requestKey();
       pendingDate = koreanDate(DateTime.now());
       pendingAmount = paid;
+      pendingStore = storeId;
     }
     final visit = await widget.api.post('/visits', {
-      'storeId': '00000000-0000-4000-8000-000000000010',
+      'storeId': storeId,
       'recordedDate': pendingDate,
       'paidKrw': paid,
     }, key);
@@ -127,10 +143,19 @@ class _HostedVisitsState extends State<HostedVisits> {
             decoration: const InputDecoration(labelText: '비밀번호')),
           FilledButton(onPressed: busy ? null : () => run(login), child: const Text('로그인')),
         ] else ...[
-          const Text('방문 테스트 식당'),
+          TextField(controller: query, enabled: !busy, maxLength: 120,
+            decoration: const InputDecoration(labelText: '식당 이름 또는 주소'),
+            onChanged: (_) => setState(() { stores = null; selected = null; }),
+            onSubmitted: (_) => run(search)),
+          OutlinedButton(onPressed: busy ? null : () => run(search), child: const Text('등록된 식당 검색')),
+          if (stores?.isEmpty == true) const Text('검색된 식당이 없어요. 다른 이름이나 주소를 입력해 주세요.'),
+          for (final store in stores ?? <Json>[])
+            ListTile(title: Text(store['name'] as String), subtitle: Text(store['address'] as String),
+              onTap: busy ? null : () => setState(() { selected = store; stores = null; })),
+          if (selected != null) Text("선택한 식당 · ${selected!['name']}"),
           TextField(controller: amount, enabled: !busy, keyboardType: TextInputType.number,
             decoration: const InputDecoration(labelText: '결제액 (원, 선택)')),
-          FilledButton(onPressed: busy ? null : () => run(save), child: const Text('새 방문 저장')),
+          FilledButton(onPressed: busy || selected == null ? null : () => run(save), child: const Text('새 방문 저장')),
           TextField(controller: visitId, enabled: !busy, decoration: const InputDecoration(labelText: '방문 ID')),
           OutlinedButton(onPressed: busy ? null : () => run(read), child: const Text('방문 조회')),
           const Divider(),
@@ -138,7 +163,7 @@ class _HostedVisitsState extends State<HostedVisits> {
           TextButton(onPressed: busy ? null : () => run(loadRecent), child: const Text('목록 새로고침')),
           if (recent?.isEmpty == true) const Text('아직 저장한 방문이 없어요.'),
           for (final visit in recent ?? <Json>[])
-            ListTile(title: Text(visit['recordedDate'] as String),
+            ListTile(title: Text("${visit['storeName'] ?? '식당'} · ${visit['recordedDate']}"),
               subtitle: Text(visit['paidKrw'] == null ? '결제액 미입력' : "${visit['paidKrw']}원"),
               onTap: busy ? null : () {
                 visitId.text = visit['id'] as String;

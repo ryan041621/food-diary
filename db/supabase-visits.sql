@@ -4,23 +4,37 @@ alter table food_diary.visits add column if not exists request_key text;
 alter table food_diary.visits add column if not exists created_at timestamptz default now();
 create unique index if not exists visits_member_request_key on food_diary.visits(member_id, request_key);
 
+create or replace function public.food_diary_search_stores(query_input text)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('stores', coalesce(jsonb_agg(to_jsonb(s) order by name, address, id), '[]'::jsonb))
+  from (
+    select id, name, address from food_diary.stores
+    where strpos(lower(name), lower(trim(query_input))) > 0
+       or strpos(lower(address), lower(trim(query_input))) > 0
+    order by name, address, id limit 20
+  ) s
+$$;
+revoke all on function public.food_diary_search_stores(text) from public, anon;
+grant execute on function public.food_diary_search_stores(text) to authenticated;
+
 create or replace function public.food_diary_visit(
   visit_id uuid
 ) returns jsonb language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('id', id, 'storeId', store_id, 'recordedDate', recorded_date,
+  select jsonb_build_object('id', v.id, 'storeId', store_id, 'storeName', s.name, 'recordedDate', recorded_date,
     'paidKrw', paid_krw, 'verification', verification)
-  from food_diary.visits where id = visit_id and member_id = auth.uid()
+  from food_diary.visits v join food_diary.stores s on s.id = v.store_id where v.id = visit_id and member_id = auth.uid()
 $$;
 
 create or replace function public.food_diary_recent_visits()
 returns jsonb language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('items', coalesce(jsonb_agg(
-    jsonb_build_object('id', id, 'recordedDate', recorded_date, 'paidKrw', paid_krw)
+    jsonb_build_object('id', id, 'storeName', name, 'recordedDate', recorded_date, 'paidKrw', paid_krw)
     order by recorded_date desc, created_at desc, id desc), '[]'::jsonb))
   from (
-    select id, recorded_date, paid_krw, created_at from food_diary.visits
+    select v.id, s.name, recorded_date, paid_krw, created_at from food_diary.visits v
+    join food_diary.stores s on s.id = v.store_id
     where member_id = auth.uid()
-    order by recorded_date desc, created_at desc, id desc limit 20
+    order by recorded_date desc, created_at desc, v.id desc limit 20
   ) recent
 $$;
 revoke all on function public.food_diary_recent_visits() from public, anon;

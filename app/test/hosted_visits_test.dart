@@ -20,15 +20,19 @@ void main() {
           expect(r.url.queryParameters['grant_type'], 'password');
           expect(jsonDecode(r.body)['email'], 'test@example.org');
           return http.Response('{"access_token":"test-token"}', 200);
+        case '/v1/search':
+          expect(r.url.queryParameters['q'], 'meal');
+          return http.Response('{"stores":[{"id":"$id","name":"Meal Cafe","address":"Seoul"}]}', 200);
         case '/v1/visits':
           expect(r.headers['Authorization'], 'Bearer test-token');
           if (r.method == 'GET') {
             return http.Response(jsonEncode({'items': saved ? [
-              {'id': id, 'recordedDate': '2026-12-11', 'paidKrw': 1000}
+              {'id': id, 'storeName': 'Meal Cafe', 'recordedDate': '2026-12-11', 'paidKrw': 1000}
             ] : []}), 200);
           }
           expect(r.headers['Idempotency-Key'], isNotEmpty);
           expect(jsonDecode(r.body)['paidKrw'], 1000);
+          expect(jsonDecode(r.body)['storeId'], id);
           saved = true;
           return http.Response('{"id":"$id"}', 201);
         case '/v1/visits/$id':
@@ -44,12 +48,20 @@ void main() {
     await tester.enterText(find.byType(TextField).at(1), 'test-password');
     await tester.tap(find.text('로그인'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).at(0), '1000');
+    await tester.enterText(find.byType(TextField).first, 'meal');
+    await tester.tap(find.text('등록된 식당 검색'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Meal Cafe'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(1), '1000');
     await tester.tap(find.text('새 방문 저장'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Meal Cafe · 2026-12-11'));
     expect(find.text('1000원'), findsOneWidget);
+    await tester.ensureVisible(find.text('방문 조회'));
     await tester.tap(find.text('방문 조회'));
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('2026-12-11 · 1000원'), 200, scrollable: find.byType(Scrollable).first);
     expect(find.text('2026-12-11 · 1000원'), findsOneWidget);
   });
 }
