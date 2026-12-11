@@ -1,0 +1,191 @@
+import 'dart:convert';
+import 'dart:math';
+import 'dart:typed_data';
+
+import 'package:http/http.dart' as http;
+
+typedef Json = Map<String, dynamic>;
+List<Json> objects(Object? value) => (value as List<dynamic>).cast<Json>();
+String koreanDate(DateTime now) => now
+    .toUtc()
+    .add(const Duration(hours: 9))
+    .toIso8601String()
+    .substring(0, 10);
+
+class ApiFailure implements Exception {
+  const ApiFailure(this.status, this.code, this.message);
+  final int status;
+  final String code;
+  final String message;
+}
+
+class DiaryApi {
+  DiaryApi(this.origin, this.client);
+  final Uri origin;
+  final http.Client client;
+  String? _token;
+
+  Future<Json> signIn(String token) {
+    _token = token;
+    return get('/me');
+  }
+
+  Future<Json> get(String path) => _json('GET', path);
+
+  Future<Json> post(String path, Json data, String key) =>
+      _json('POST', path, data: data, key: key);
+
+  Future<Json> complete(String id) => _json('PUT', '/uploads/$id/completion');
+
+  Future<Json> _json(
+    String method,
+    String path, {
+    Json? data,
+    String? key,
+  }) async {
+    final response = await _request(
+      method,
+      origin.resolve('/v1$path'),
+      bytes: data == null ? null : utf8.encode(jsonEncode(data)),
+      headers: {
+        if (data != null) 'Content-Type': 'application/json',
+        if (key != null) 'Idempotency-Key': key,
+      },
+    );
+    return jsonDecode(utf8.decode(response.bodyBytes)) as Json;
+  }
+
+  Future<void> upload(Json slot, Uint8List bytes) async {
+    await _request(
+      'PUT',
+      Uri.parse(slot['url'] as String),
+      bytes: bytes,
+      headers: (slot['headers'] as Json).cast<String, String>(),
+    );
+  }
+
+  Future<Uint8List> photo(String url) async =>
+      (await _request('GET', Uri.parse(url))).bodyBytes;
+
+  Future<http.Response> _request(
+    String method,
+    Uri url, {
+    List<int>? bytes,
+    Map<String, String> headers = const {},
+  }) async {
+    if (url.origin != origin.origin) {
+      throw const ApiFailure(400, 'INVALID_ORIGIN', '요청 주소를 확인해 주세요.');
+    }
+    final request = http.Request(method, url)..followRedirects = false;
+    request.headers.addAll(headers);
+    final token = _token;
+    if (token != null) request.headers['Authorization'] = 'Bearer $token';
+    if (bytes != null) request.bodyBytes = bytes;
+    final response = await client
+        .send(request)
+        .then(http.Response.fromStream)
+        .timeout(const Duration(seconds: 30));
+    if (response.statusCode >= 200 && response.statusCode < 300) {
+      return response;
+    }
+    Json error = {};
+    try {
+      error = jsonDecode(utf8.decode(response.bodyBytes)) as Json;
+    } catch (_) {
+      // A local network or gateway error may return a non-JSON response.
+    }
+    throw ApiFailure(
+      response.statusCode,
+      error['code'] as String? ?? 'REQUEST_FAILED',
+      error['message'] as String? ?? '다시 시도해 주세요.',
+    );
+  }
+}
+
+class MealPhoto {
+  const MealPhoto(this.name, this.contentType, this.bytes);
+  final String name;
+  final String contentType;
+  final Uint8List bytes;
+}
+
+String _requestKey() {
+  final random = Random.secure();
+  return List.generate(
+    24,
+    (_) => random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+  ).join();
+}
+
+class SaveMeal {
+  SaveMeal({
+    required this.storeId,
+    required this.menuId,
+    required this.recordedDate,
+    required this.paidKrw,
+    required this.stars,
+    required MealPhoto photo,
+    String? visitId,
+  }) : _photo = photo,
+       _visitId = visitId;
+
+  final String storeId;
+  final String menuId;
+  final String recordedDate;
+  final int? paidKrw;
+  final int stars;
+  final String _visitKey = _requestKey();
+  final String _reviewKey = _requestKey();
+  String _uploadKey = _requestKey();
+  MealPhoto _photo;
+  String? _visitId;
+  Json? _slot;
+  bool _staged = false;
+  bool _ready = false;
+
+  void replaceUnsubmittedPhoto(MealPhoto photo) {
+    _photo = photo;
+    _uploadKey = _requestKey();
+    _slot = null;
+    _staged = false;
+    _ready = false;
+  }
+
+  Future<Json> submit(DiaryApi api) async {
+    _visitId ??=
+        (await api.post('/visits', {
+              'storeId': storeId,
+              'recordedDate': recordedDate,
+              'paidKrw': paidKrw,
+            }, _visitKey))['id']
+            as String;
+    if (!_ready) {
+      _slot ??= await api.post('/uploads', {
+        'kind': 'food',
+        'contentType': _photo.contentType,
+        'byteLength': _photo.bytes.length,
+      }, _uploadKey);
+      final slot = _slot!;
+      if (!_staged) {
+        await api.upload(slot, _photo.bytes);
+        _staged = true;
+      }
+      final status = await api.complete(slot['id'] as String);
+      if (status['status'] != 'ready') {
+        throw const ApiFailure(
+          409,
+          'UPLOAD_PROCESSING',
+          '사진 확인 중입니다. 다시 시도해 주세요.',
+        );
+      }
+      _ready = true;
+    }
+    return api.post('/reviews', {
+      'visitId': _visitId,
+      'menuId': menuId,
+      'foodUploadId': _slot!['id'],
+      'stars': stars,
+      'visibility': 'private',
+    }, _reviewKey);
+  }
+}

@@ -1,0 +1,15 @@
+name: food_diary
+description: Food Diary first-visit local client
+publish_to: none
+version: 0.1.0+1
+environment:
+  sdk: ^3.13.0
+dependencies:
+  flutter:
+    sdk: flutter
+  file_selector: ^1.1.0
+  http: ^1.6.0
+  material_ui: ^1.13.0
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

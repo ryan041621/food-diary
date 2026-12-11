@@ -2,3 +2,6 @@ node_modules/
 .env
 .env.*
 !.env.example
+app/.dart_tool/
+app/.flutter-plugins-dependencies
+app/build/
