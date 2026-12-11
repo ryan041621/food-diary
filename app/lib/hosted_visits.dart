@@ -25,6 +25,7 @@ class _HostedVisitsState extends State<HostedVisits> {
   String? pendingStore;
   List<Json>? recent;
   Json? monthSummary;
+  List<Json>? previousMonths;
   bool signedIn = false;
   bool busy = false;
   String message = '';
@@ -70,6 +71,7 @@ class _HostedVisitsState extends State<HostedVisits> {
     pendingStore = null;
     recent = null;
     monthSummary = null;
+    previousMonths = null;
     visitId.clear();
     amount.clear();
     key = requestKey();
@@ -92,6 +94,7 @@ class _HostedVisitsState extends State<HostedVisits> {
     if (!mounted) return;
     recent = objects(result['items']);
     monthSummary = result['monthSummary'] as Json?;
+    previousMonths = result['previousMonths'] == null ? null : objects(result['previousMonths']);
   }
 
   Future<void> register() async {
@@ -233,6 +236,13 @@ class _HostedVisitsState extends State<HostedVisits> {
             Text("방문 ${summary['visitCount']}건 중 결제액 입력 ${summary['withAmount']}건"),
             const Divider(),
           ],
+          if (previousMonths case final months?)
+            ExpansionTile(title: const Text('이전 달 지출 보기'), children: [
+              if (months.isEmpty) const ListTile(title: Text('이전 달 방문 기록이 없어요.')),
+              for (final month in months)
+                ListTile(title: Text("${month['month']} · ${month['paidKrw']}원"),
+                  subtitle: Text("방문 ${month['visitCount']}건 중 결제액 입력 ${month['withAmount']}건")),
+            ]),
           const Text('최근 방문 20건'),
           TextButton(onPressed: busy ? null : () => run(loadRecent), child: const Text('목록 새로고침')),
           if (recent?.isEmpty == true) const Text('아직 저장한 방문이 없어요.'),

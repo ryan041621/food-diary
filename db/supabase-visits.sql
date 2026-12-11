@@ -37,6 +37,16 @@ returns jsonb language sql stable security definer set search_path = '' as $$
     from period p left join food_diary.visits v on v.member_id = auth.uid()
       and v.recorded_date >= p.start_date and v.recorded_date < p.start_date + interval '1 month'
     group by p.start_date
+  ), 'previousMonths', (
+    select coalesce(jsonb_agg(to_jsonb(m) order by m.month desc), '[]'::jsonb)
+    from (
+      select to_char(v.recorded_date, 'YYYY-MM') as month,
+        coalesce(sum(v.paid_krw), 0) as "paidKrw", count(*) as "visitCount",
+        count(v.paid_krw) as "withAmount"
+      from food_diary.visits v cross join period p
+      where v.member_id = auth.uid() and v.recorded_date < p.start_date
+      group by to_char(v.recorded_date, 'YYYY-MM')
+    ) m
   ), 'items', coalesce(jsonb_agg(
     jsonb_build_object('id', id, 'storeName', name, 'recordedDate', recorded_date, 'paidKrw', paid_krw)
     order by recorded_date desc, created_at desc, id desc), '[]'::jsonb))

@@ -41,7 +41,17 @@ test('Supabase visit RPC scopes reads and idempotent writes to the authenticated
   assert.equal(after.monthSummary.paidKrw, before.paidKrw + 210);
   assert.equal(after.monthSummary.visitCount, before.visitCount + 22);
   assert.equal(after.monthSummary.withAmount, before.withAmount + 21);
+  for (const [key, date, amount] of [['a','1901-12-31',19],['b','1902-01-01',null],['c','1902-01-31',25]]) {
+    await db.query('select public.food_diary_create_visit($1,$2,$3,$4)',
+      [store.id,date,amount,'history-test-key-' + key]);
+  }
+  const history = (await recent()).rows[0].visits.previousMonths;
+  assert.deepEqual(history.slice(-2), [
+    {month:'1902-01', paidKrw:25, visitCount:2, withAmount:1},
+    {month:'1901-12', paidKrw:19, visitCount:1, withAmount:1}
+  ]);
   await subject();
+  assert.deepEqual((await recent()).rows[0].visits.previousMonths, []);
   assert.equal((await recent()).rows[0].visits.monthSummary.visitCount, 0);
   assert.deepEqual((await recent()).rows[0].visits.items, []);
   assert.equal((await db.query('select public.food_diary_visit($1) as visit',[first.visit.id])).rows[0].visit,null);
