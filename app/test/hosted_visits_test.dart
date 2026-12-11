@@ -43,7 +43,7 @@ void main() {
         case '/v1/visits/$id':
           expect(saved, isTrue);
           expect(r.headers['Authorization'], 'Bearer test-token');
-          return http.Response('{"id":"$id","paidKrw":1000,"recordedDate":"$previousMonth"}', 200);
+          return http.Response('{"id":"$id","storeName":"Meal Cafe","paidKrw":1000,"recordedDate":"$previousMonth"}', 200);
         default:
           throw StateError('Unexpected path ${r.url.path}');
       }
@@ -73,11 +73,14 @@ void main() {
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Meal Cafe · $previousMonth'));
     expect(find.text('1000원'), findsOneWidget);
-    await tester.ensureVisible(find.text('방문 조회'));
-    await tester.tap(find.text('방문 조회'));
+    await tester.tap(find.text('Meal Cafe · $previousMonth'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('$previousMonth · 1000원'), 200, scrollable: find.byType(Scrollable).first);
-    expect(find.text('$previousMonth · 1000원'), findsOneWidget);
+    final detail = find.byType(AlertDialog);
+    for (final label in ['Meal Cafe', '방문 날짜 · $previousMonth', '결제액 · 1000원']) {
+      expect(find.descendant(of: detail, matching: find.text(label)), findsOneWidget);
+    }
+    await tester.tap(find.text('닫기'));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('이전 달 지출 보기'));
     await tester.tap(find.text('이전 달 지출 보기'));
     await tester.pumpAndSettle();

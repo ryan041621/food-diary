@@ -179,7 +179,19 @@ class _HostedVisitsState extends State<HostedVisits> {
     final visit = await widget.api.get('/visits/$id');
     if (!mounted) return;
     final paid = visit['paidKrw'];
-    message = "${visit['recordedDate']} · ${paid == null ? '결제액 미입력' : '${paid}원'}";
+    setState(() => busy = false);
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('방문 상세'),
+        content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(visit['storeName'] as String? ?? '식당'),
+          Text("방문 날짜 · ${visit['recordedDate']}"),
+          Text(paid == null ? '결제액 미입력' : '결제액 · ${paid}원'),
+        ]),
+        actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('닫기'))],
+      ),
+    );
   }
 
   @override
