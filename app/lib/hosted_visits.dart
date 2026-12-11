@@ -15,6 +15,7 @@ class _HostedVisitsState extends State<HostedVisits> {
   final password = TextEditingController();
   final amount = TextEditingController();
   final visitId = TextEditingController();
+  List<Json>? recent;
   bool signedIn = false;
   bool busy = false;
   String message = '';
@@ -49,6 +50,7 @@ class _HostedVisitsState extends State<HostedVisits> {
   void logout() {
     widget.api.signOut();
     signedIn = false;
+    recent = null;
     visitId.clear();
     amount.clear();
     key = requestKey();
@@ -60,7 +62,14 @@ class _HostedVisitsState extends State<HostedVisits> {
     final secret = password.text;
     password.clear();
     await widget.api.loginWithPassword(email.text, secret);
-    if (mounted) signedIn = true;
+    if (!mounted) return;
+    signedIn = true;
+    await loadRecent();
+  }
+
+  Future<void> loadRecent() async {
+    final result = await widget.api.get('/visits');
+    if (mounted) recent = objects(result['items']);
   }
 
   Future<void> save() async {
@@ -83,7 +92,15 @@ class _HostedVisitsState extends State<HostedVisits> {
     if (!mounted) return;
     visitId.text = visit['id'] as String;
     pendingDate = null;
-    message = '방문을 저장했습니다. 다시 조회해 보세요.';
+    message = '방문을 저장했습니다.';
+    try {
+      await loadRecent();
+    } on ApiFailure catch (error) {
+      if (error.status == 401) rethrow;
+      message = '방문을 저장했습니다. 목록을 새로고침해 주세요.';
+    } catch (_) {
+      message = '방문을 저장했습니다. 목록을 새로고침해 주세요.';
+    }
   }
 
   Future<void> read() async {
@@ -116,6 +133,17 @@ class _HostedVisitsState extends State<HostedVisits> {
           FilledButton(onPressed: busy ? null : () => run(save), child: const Text('새 방문 저장')),
           TextField(controller: visitId, enabled: !busy, decoration: const InputDecoration(labelText: '방문 ID')),
           OutlinedButton(onPressed: busy ? null : () => run(read), child: const Text('방문 조회')),
+          const Divider(),
+          const Text('최근 방문 20건'),
+          TextButton(onPressed: busy ? null : () => run(loadRecent), child: const Text('목록 새로고침')),
+          if (recent?.isEmpty == true) const Text('아직 저장한 방문이 없어요.'),
+          for (final visit in recent ?? <Json>[])
+            ListTile(title: Text(visit['recordedDate'] as String),
+              subtitle: Text(visit['paidKrw'] == null ? '결제액 미입력' : "${visit['paidKrw']}원"),
+              onTap: busy ? null : () {
+                visitId.text = visit['id'] as String;
+                run(read);
+              }),
           TextButton(onPressed: busy ? null : () => setState(() { logout(); message = ''; }), child: const Text('로그아웃')),
         ],
         if (busy) const LinearProgressIndicator(),

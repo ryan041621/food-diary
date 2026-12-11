@@ -13,15 +13,19 @@ test('Supabase visit RPC scopes reads and idempotent writes to the authenticated
   }
   const {rows:[store]} = await db.query("insert into food_diary.stores(name,address,origin) values ('테스트','서울','admin_observed') returning id");
   const sql = "select public.food_diary_create_visit($1,'2026-12-11',$2,'test-request-key-01') as visit";
+  const recent = () => db.query('select public.food_diary_recent_visits() as visits');
   await db.exec('set role anon');
+  await assert.rejects(recent(), {code:'42501'});
   await assert.rejects(db.query(sql,[store.id,5000]), {code:'42501'});
   await db.exec('set role authenticated');
   const subject = () => db.query("select set_config('test.subject',$1,false)",[crypto.randomUUID()]);
   await subject();
   const {rows:[first]} = await db.query(sql,[store.id,5000]);
+  assert.equal((await recent()).rows[0].visits.items[0].id, first.visit.id);
   assert.deepEqual((await db.query(sql,[store.id,5000])).rows[0], first);
   await assert.rejects(db.query(sql,[store.id,8000]), {code:'PT409'});
   await subject();
+  assert.deepEqual((await recent()).rows[0].visits.items, []);
   assert.equal((await db.query('select public.food_diary_visit($1) as visit',[first.visit.id])).rows[0].visit,null);
   assert.notEqual((await db.query(sql,[store.id,5000])).rows[0].visit.id,first.visit.id);
 });

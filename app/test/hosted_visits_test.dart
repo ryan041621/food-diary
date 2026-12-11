@@ -22,6 +22,11 @@ void main() {
           return http.Response('{"access_token":"test-token"}', 200);
         case '/v1/visits':
           expect(r.headers['Authorization'], 'Bearer test-token');
+          if (r.method == 'GET') {
+            return http.Response(jsonEncode({'items': saved ? [
+              {'id': id, 'recordedDate': '2026-12-11', 'paidKrw': 1000}
+            ] : []}), 200);
+          }
           expect(r.headers['Idempotency-Key'], isNotEmpty);
           expect(jsonDecode(r.body)['paidKrw'], 1000);
           saved = true;
@@ -42,6 +47,7 @@ void main() {
     await tester.enterText(find.byType(TextField).at(0), '1000');
     await tester.tap(find.text('새 방문 저장'));
     await tester.pumpAndSettle();
+    expect(find.text('1000원'), findsOneWidget);
     await tester.tap(find.text('방문 조회'));
     await tester.pumpAndSettle();
     expect(find.text('2026-12-11 · 1000원'), findsOneWidget);
