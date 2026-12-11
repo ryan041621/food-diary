@@ -38,7 +38,7 @@ export default {
       if (project.protocol !== 'https:' || !env.SUPABASE_PUBLISHABLE_KEY) throw Error();
       const rpc = create ? 'food_diary_create_visit' : 'food_diary_visit';
       const response = await fetch(new URL('/rest/v1/rpc/' + rpc, project.origin), {
-        method:'POST', redirect:'error',
+        method:'POST', redirect:'manual',
         headers:{authorization, apikey:env.SUPABASE_PUBLISHABLE_KEY, 'content-type':'application/json'},
         body:JSON.stringify(payload),
       });

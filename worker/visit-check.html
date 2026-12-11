@@ -39,7 +39,10 @@ form.addEventListener('submit', async event => {
       method:'POST', headers:{...headers, 'Content-Type':'application/json', 'Idempotency-Key':'visit-check-' + user.id + '-' + recordedDate},
       body:JSON.stringify({storeId, recordedDate, paidKrw:1000}),
     });
-    if (!created.ok) throw Error('방문 저장 실패 (' + created.status + '). 테스트 식당 등록을 확인해 주세요.');
+    if (!created.ok) {
+      const problem = await created.json().catch(() => ({}));
+      throw Error('방문 저장 실패 (' + created.status + '). ' + (problem.message || '다시 시도해 주세요.'));
+    }
     const {id} = await created.json();
     const response = await fetch('/v1/visits/' + id, {headers, cache:'no-store'});
     if (!response.ok) throw Error('방문 조회 실패 (' + response.status + ').');
