@@ -27,7 +27,17 @@ $$;
 
 create or replace function public.food_diary_recent_visits()
 returns jsonb language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('items', coalesce(jsonb_agg(
+  with period as (
+    select date_trunc('month', now() at time zone 'Asia/Seoul')::date as start_date
+  )
+  select jsonb_build_object('monthSummary', (
+    select jsonb_build_object('month', to_char(p.start_date, 'YYYY-MM'),
+      'paidKrw', coalesce(sum(v.paid_krw), 0), 'visitCount', count(v.id),
+      'withAmount', count(v.paid_krw))
+    from period p left join food_diary.visits v on v.member_id = auth.uid()
+      and v.recorded_date >= p.start_date and v.recorded_date < p.start_date + interval '1 month'
+    group by p.start_date
+  ), 'items', coalesce(jsonb_agg(
     jsonb_build_object('id', id, 'storeName', name, 'recordedDate', recorded_date, 'paidKrw', paid_krw)
     order by recorded_date desc, created_at desc, id desc), '[]'::jsonb))
   from (

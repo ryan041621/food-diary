@@ -32,7 +32,17 @@ test('Supabase visit RPC scopes reads and idempotent writes to the authenticated
   assert.equal((await recent()).rows[0].visits.items[0].storeName, '테스트');
   assert.deepEqual((await db.query(sql,[store.id,5000])).rows[0], first);
   await assert.rejects(db.query(sql,[store.id,8000]), {code:'PT409'});
+  const today = "(now() at time zone 'Asia/Seoul')::date";
+  const before = (await recent()).rows[0].visits.monthSummary;
+  await db.query(`select public.food_diary_create_visit($1,${today},case when n = 1 then null else 10 end,
+    'summary-request-key-' || n) from generate_series(1,22) n`, [store.id]);
+  const after = (await recent()).rows[0].visits;
+  assert.equal(after.items.length, 20);
+  assert.equal(after.monthSummary.paidKrw, before.paidKrw + 210);
+  assert.equal(after.monthSummary.visitCount, before.visitCount + 22);
+  assert.equal(after.monthSummary.withAmount, before.withAmount + 21);
   await subject();
+  assert.equal((await recent()).rows[0].visits.monthSummary.visitCount, 0);
   assert.deepEqual((await recent()).rows[0].visits.items, []);
   assert.equal((await db.query('select public.food_diary_visit($1) as visit',[first.visit.id])).rows[0].visit,null);
   assert.notEqual((await db.query(sql,[store.id,5000])).rows[0].visit.id,first.visit.id);

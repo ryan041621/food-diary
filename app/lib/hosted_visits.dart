@@ -24,6 +24,7 @@ class _HostedVisitsState extends State<HostedVisits> {
   Json? selected;
   String? pendingStore;
   List<Json>? recent;
+  Json? monthSummary;
   bool signedIn = false;
   bool busy = false;
   String message = '';
@@ -68,6 +69,7 @@ class _HostedVisitsState extends State<HostedVisits> {
     stores = null;
     pendingStore = null;
     recent = null;
+    monthSummary = null;
     visitId.clear();
     amount.clear();
     key = requestKey();
@@ -87,7 +89,9 @@ class _HostedVisitsState extends State<HostedVisits> {
 
   Future<void> loadRecent() async {
     final result = await widget.api.get('/visits');
-    if (mounted) recent = objects(result['items']);
+    if (!mounted) return;
+    recent = objects(result['items']);
+    monthSummary = result['monthSummary'] as Json?;
   }
 
   Future<void> register() async {
@@ -224,6 +228,11 @@ class _HostedVisitsState extends State<HostedVisits> {
           TextField(controller: visitId, enabled: !busy, decoration: const InputDecoration(labelText: '방문 ID')),
           OutlinedButton(onPressed: busy ? null : () => run(read), child: const Text('방문 조회')),
           const Divider(),
+          if (monthSummary case final summary?) ...[
+            Text("${summary['month']} 방문 결제액 합계 · ${summary['paidKrw']}원"),
+            Text("방문 ${summary['visitCount']}건 중 결제액 입력 ${summary['withAmount']}건"),
+            const Divider(),
+          ],
           const Text('최근 방문 20건'),
           TextButton(onPressed: busy ? null : () => run(loadRecent), child: const Text('목록 새로고침')),
           if (recent?.isEmpty == true) const Text('아직 저장한 방문이 없어요.'),
