@@ -29,16 +29,27 @@ export default {
     const authorization = request.headers.get('authorization');
     if (!/^Bearer \S+$/i.test(authorization ?? '')) return error(401, 'UNAUTHORIZED', '로그인이 필요합니다.');
     let payload = list ? {} : {visit_id: id};
-    let menuRpc;
+    let rpc;
+    if (list) {
+      const month = new URL(request.url).searchParams.get('month');
+      if (month !== null) {
+        if (!/^[1-9][0-9]{3}-(0[1-9]|1[0-2])$/.test(month))
+          return error(400, 'VALIDATION_ERROR', '조회할 연도와 월을 확인해 주세요.');
+        payload = {month_input:month};
+        rpc = 'food_diary_calendar';
+      } else {
+        rpc = 'food_diary_recent_visits';
+      }
+    }
     if (menus) {
       payload = {store_input:menuRoute[1]};
-      menuRpc = 'food_diary_store_menus';
+      rpc = 'food_diary_store_menus';
       if (menuRoute[2]) {
         const vote = await request.json().catch(() => null);
         if (!uuid.test(vote?.candidateId) || typeof vote?.agrees !== 'boolean') {
           return error(400, 'VALIDATION_ERROR', '확인할 메뉴와 의견을 확인해 주세요.');
         }
-        menuRpc = 'food_diary_vote_menu';
+        rpc = 'food_diary_vote_menu';
         payload.candidate_input = vote.candidateId;
         payload.agrees_input = vote.agrees;
       } else if (request.method === 'POST') {
@@ -46,18 +57,19 @@ export default {
         if (typeof data?.name !== 'string' || !data.name.trim() || data.name.length > 120)
           return error(400, 'VALIDATION_ERROR', '메뉴 이름을 확인해 주세요.');
         payload.name_input = data.name.trim();
-        menuRpc = 'food_diary_propose_menu';
+        rpc = 'food_diary_propose_menu';
         if (data.priceKrw != null) {
           const key = request.headers.get('Idempotency-Key');
           if (!Number.isInteger(data.priceKrw) || data.priceKrw < 0 || data.priceKrw > 2147483647 ||
               !key || key.length < 16 || key.length > 128) return error(400, 'VALIDATION_ERROR', '메뉴 가격을 확인해 주세요.');
-          menuRpc = 'food_diary_propose_menu_price';
+          rpc = 'food_diary_propose_menu_price';
           payload.price_input = data.priceKrw;
           payload.key_input = key;
         }
       }
     }
     if (register) {
+      rpc = 'food_diary_register_store';
       const data = await request.json().catch(() => null);
       const name = typeof data?.name === 'string' && data.name.trim();
       const address = typeof data?.address === 'string' && data.address.trim();
@@ -67,11 +79,13 @@ export default {
       payload = {name_input:name, address_input:address};
     }
     if (search) {
+      rpc = 'food_diary_search_stores';
       const query = new URL(request.url).searchParams.get('q') ?? '';
       if (query.length > 120) return error(400, 'VALIDATION_ERROR', '검색어를 120자 이내로 입력해 주세요.');
       payload = {query_input:query};
     }
     if (create) {
+      rpc = 'food_diary_create_visit';
       const data = await request.json().catch(() => null);
       const key = request.headers.get('Idempotency-Key');
       if (!data || Object.keys(data).some(k => !['storeId','paidKrw','recordedDate'].includes(k))
@@ -83,14 +97,14 @@ export default {
     try {
       const project = new URL(env.SUPABASE_URL);
       if (project.protocol !== 'https:' || !env.SUPABASE_PUBLISHABLE_KEY) throw Error();
-      const rpc = menuRpc ?? (register ? 'food_diary_register_store' : search ? 'food_diary_search_stores' : create ? 'food_diary_create_visit' : list ? 'food_diary_recent_visits' : 'food_diary_visit');
+      if (read) rpc = 'food_diary_visit';
       const response = await fetch(new URL('/rest/v1/rpc/' + rpc, project.origin), {
         method:'POST', redirect:'manual',
         headers:{authorization, apikey:env.SUPABASE_PUBLISHABLE_KEY, 'content-type':'application/json'},
         body:JSON.stringify(payload),
       });
       if (response.status === 401 || response.status === 403) return error(response.status, 'UNAUTHORIZED', '접근 권한을 확인해 주세요.');
-      if (response.status === 409 && menuRpc === 'food_diary_vote_menu')
+      if (response.status === 409 && rpc === 'food_diary_vote_menu')
         return error(409, 'VOTE_CLOSED', '이미 처리된 제안이에요. 메뉴를 다시 열어 주세요.');
       if (response.status === 409) return error(409, 'IDEMPOTENCY_CONFLICT', '다른 요청에서 사용한 키입니다.');
       if (response.status === 400) return error(400, 'VALIDATION_ERROR', '방문 입력값을 확인해 주세요.');

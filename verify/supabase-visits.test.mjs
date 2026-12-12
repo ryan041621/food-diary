@@ -1,3 +1,4 @@
+import {pendingSql} from '../scripts/pending_sql.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -8,9 +9,10 @@ test('Supabase visit RPC scopes reads and idempotent writes to the authenticated
   t.after(() => db.close());
   await db.exec(`create role anon; create role authenticated; create schema auth;
     create function auth.uid() returns uuid language sql as $$select current_setting('test.subject')::uuid$$;`);
-  for (const name of ['core','supabase-visits','register-store','menu-candidates']) {
+  for (const name of ['core','supabase-visits','register-store','menu-candidates','visit-calendar']) {
     await db.exec(await readFile(new URL('../db/' + name + '.sql',import.meta.url),'utf8'));
   }
+  await db.exec(await pendingSql());
   const {rows:[store]} = await db.query("insert into food_diary.stores(name,address,origin) values ('테스트','서울','admin_observed') returning id");
   const sql = "select public.food_diary_create_visit($1,'2026-12-11',$2,'test-request-key-01') as visit";
   const recent = () => db.query('select public.food_diary_recent_visits() as visits');
@@ -86,12 +88,17 @@ test('Supabase visit RPC scopes reads and idempotent writes to the authenticated
     await db.query('select public.food_diary_create_visit($1,$2,$3,$4)',
       [store.id,date,amount,'history-test-key-' + key]);
   }
+  const calendar = async month => (await db.query('select public.food_diary_calendar($1) as data',[month])).rows[0].data.items;
+  await assert.rejects(calendar('2026-13'), {code:'PT400'});
+  assert.equal((await calendar(before.month)).length, after.monthSummary.visitCount);
+  assert.deepEqual((await calendar('1902-01')).map(item => item.paidKrw), [25,null]);
   const history = (await recent()).rows[0].visits.previousMonths;
   assert.deepEqual(history.slice(-2), [
     {month:'1902-01', paidKrw:25, visitCount:2, withAmount:1},
     {month:'1901-12', paidKrw:19, visitCount:1, withAmount:1}
   ]);
   await subject();
+  assert.deepEqual(await calendar('1902-01'), []);
   const queue = (await db.query('select public.food_diary_store_menus($1) as catalog',[store.id])).rows[0].catalog.toVerify;
   assert.deepEqual(queue,[{id:pending,name:'Pasta',priceKrw:null}]);
   await assert.rejects(vote(candidate,true),{code:'PT409'});

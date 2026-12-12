@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
 import 'store_menus.dart';
+import 'visit_calendar.dart';
 
 class HostedVisits extends StatefulWidget {
   const HostedVisits({super.key, required this.api});
@@ -119,6 +120,12 @@ class _HostedVisitsState extends State<HostedVisits> {
       stores = objects(result['stores']);
       registering = false;
     }
+  }
+
+  void openCalendar(String month) {
+    Navigator.push(context, MaterialPageRoute<void>(
+      builder: (_) => VisitCalendar(api: widget.api, initialMonth: month),
+    ));
   }
 
   Future<void> chooseDate() async {
@@ -252,6 +259,8 @@ class _HostedVisitsState extends State<HostedVisits> {
           OutlinedButton(onPressed: busy ? null : () => run(read), child: const Text('방문 조회')),
           const Divider(),
           if (monthSummary case final summary?) ...[
+            OutlinedButton(onPressed: busy ? null : () => openCalendar(summary['month'] as String),
+              child: const Text('방문 달력 보기')),
             Text("${summary['month']} 방문 결제액 합계 · ${summary['paidKrw']}원"),
             Text("방문 ${summary['visitCount']}건 중 결제액 입력 ${summary['withAmount']}건"),
             const Divider(),
@@ -260,7 +269,7 @@ class _HostedVisitsState extends State<HostedVisits> {
             ExpansionTile(title: const Text('이전 달 지출 보기'), children: [
               if (months.isEmpty) const ListTile(title: Text('이전 달 방문 기록이 없어요.')),
               for (final month in months)
-                ListTile(title: Text("${month['month']} · ${month['paidKrw']}원"),
+                ListTile(onTap: busy ? null : () => openCalendar(month['month'] as String), title: Text("${month['month']} · ${month['paidKrw']}원"),
                   subtitle: Text("방문 ${month['visitCount']}건 중 결제액 입력 ${month['withAmount']}건")),
             ]),
           const Text('최근 방문 20건'),

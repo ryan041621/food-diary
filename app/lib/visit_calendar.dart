@@ -1,0 +1,168 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'diary_api.dart';
+
+class VisitCalendar extends StatefulWidget {
+  const VisitCalendar({
+    super.key,
+    required this.api,
+    required this.initialMonth,
+  });
+  final DiaryApi api;
+  final String initialMonth;
+
+  @override
+  State<VisitCalendar> createState() => _VisitCalendarState();
+}
+
+class _VisitCalendarState extends State<VisitCalendar> {
+  late DateTime month;
+  late Future<Json> records;
+  int? selectedDay;
+
+  @override
+  void initState() {
+    super.initState();
+    load(DateTime.parse('${widget.initialMonth}-01'));
+  }
+
+  String get monthText => month.toIso8601String().substring(0, 7);
+
+  void load(DateTime next) {
+    month = next;
+    selectedDay = null;
+    records = widget.api.get('/visits?month=$monthText');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final current = koreanDate(DateTime.now()).substring(0, 7);
+    return Scaffold(
+      appBar: AppBar(title: const Text('방문 달력')),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 500),
+          child: Column(
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  TextButton(
+                    onPressed: monthText == '1900-01'
+                        ? null
+                        : () => setState(
+                            () => load(DateTime(month.year, month.month - 1)),
+                          ),
+                    child: const Text('이전 달'),
+                  ),
+                  Text(
+                    monthText,
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  TextButton(
+                    onPressed: monthText.compareTo(current) >= 0
+                        ? null
+                        : () => setState(
+                            () => load(DateTime(month.year, month.month + 1)),
+                          ),
+                    child: const Text('다음 달'),
+                  ),
+                ],
+              ),
+              Expanded(
+                child: FutureBuilder<Json>(
+                  future: records,
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState != ConnectionState.done) {
+                      return const Center(child: CircularProgressIndicator());
+                    }
+                    if (snapshot.hasError) {
+                      return Center(
+                        child: TextButton(
+                          onPressed: () => setState(() => load(month)),
+                          child: const Text('방문 기록 다시 불러오기'),
+                        ),
+                      );
+                    }
+                    final items = objects(snapshot.requireData['items']);
+                    final byDay = <int, List<Json>>{};
+                    for (final visit in items) {
+                      final date = DateTime.parse(
+                        visit['recordedDate'] as String,
+                      );
+                      (byDay[date.day] ??= []).add(visit);
+                    }
+                    final day = selectedDay ?? byDay.keys.firstOrNull;
+                    final visits = byDay[day] ?? <Json>[];
+                    final offset = month.weekday % 7;
+                    final last = DateTime(month.year, month.month + 1, 0).day;
+                    return ListView(
+                      key: ValueKey(monthText),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      children: [
+                        Row(
+                          children: [
+                            for (final label in '일월화수목금토'.split(''))
+                              Expanded(child: Center(child: Text(label))),
+                          ],
+                        ),
+                        for (int week = 0; week < last + offset; week += 7)
+                          Row(
+                            children: [
+                              for (
+                                int d = week - offset + 1;
+                                d <= week - offset + 7;
+                                d++
+                              )
+                                Expanded(
+                                  child: d < 1 || d > last
+                                      ? const SizedBox.shrink()
+                                      : TextButton(
+                                          style: TextButton.styleFrom(
+                                            padding: EdgeInsets.zero,
+                                            backgroundColor: d == day
+                                                ? Theme.of(context)
+                                                      .colorScheme
+                                                      .primaryContainer
+                                                : null,
+                                          ),
+                                          onPressed: byDay.containsKey(d)
+                                              ? () => setState(
+                                                  () => selectedDay = d,
+                                                )
+                                              : null,
+                                          child: Text(
+                                            '$d',
+                                            semanticsLabel:
+                                                '$d일 방문 ${byDay[d]?.length ?? 0}건',
+                                          ),
+                                        ),
+                                ),
+                            ],
+                          ),
+                        const Divider(),
+                        if (day == null)
+                          const Text('이 달에 저장한 방문이 없어요.')
+                        else
+                          Text('$day일 · 방문 ${visits.length}건'),
+                        for (final visit in visits)
+                          ListTile(
+                            title: Text(visit['storeName'] as String),
+                            trailing: Text(
+                              visit['paidKrw'] == null
+                                  ? '결제액 미입력'
+                                  : "${visit['paidKrw']}원",
+                            ),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
