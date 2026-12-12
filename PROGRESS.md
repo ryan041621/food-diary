@@ -36,6 +36,7 @@ flutter build web --no-pub
 cd ..
 python3 scripts/package_hosted_web.py
 node scripts/check_hosted_web.mjs
+node scripts/check_upgrade.mjs
 npx --no-install wrangler deploy --dry-run --config .wrangler/hosted-ui/wrangler.json
 ```
 
