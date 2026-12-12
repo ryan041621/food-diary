@@ -141,4 +141,97 @@ void main() {
       expect(find.text('Delicious'), findsOneWidget);
     },
   );
+  testWidgets(
+    'neighborhood filter keeps search and cursor, cancellation preserves prior region',
+    (tester) async {
+      final queries = <Map<String, String>>[];
+      final api = DiaryApi(
+        Uri.parse('https://example.org'),
+        MockClient((req) async {
+          final params = req.url.queryParameters;
+          if (req.url.path == '/v1/ranking-regions') {
+            final name = switch (params['parentId']) {
+              null => 'Seoul',
+              'Seoul' => 'Jung',
+              _ => 'Myeong',
+            };
+            return http.Response(
+              jsonEncode({
+                'items': [
+                  {'name': name, 'id': name},
+                ],
+              }),
+              200,
+            );
+          }
+          if (req.url.path.endsWith('/photo')) return http.Response('', 404);
+          expect(req.url.path, '/v1/feed');
+          queries.add(params);
+          final first =
+              params.containsKey('regionId') && !params.containsKey('cursor');
+          return http.Response(
+            jsonEncode({
+              'items': [
+                if (first)
+                  {
+                    'id': 'r',
+                    'memberId': 'a',
+                    'nickname': 'Writer',
+                    'menuName': 'Tea',
+                    'stars': 5,
+                    'storeName': 'Cafe',
+                    'createdAt': '2026-12-11T18:00:00Z',
+                  },
+              ],
+              'nextCursor': first ? 'next' : null,
+            }),
+            200,
+          );
+        }),
+      );
+      await tester.pumpWidget(MaterialApp(home: PublicFeed(api: api)));
+      await tester.pumpAndSettle();
+      Future<void> tap(Finder f) async {
+        await tester.ensureVisible(f);
+        await tester.tap(f);
+        await tester.pumpAndSettle();
+      }
+
+      await tester.enterText(find.byType(TextField), 'Tea & Coffee');
+      await tap(find.byTooltip('동네 선택'));
+      for (final name in ['Seoul', 'Jung', 'Myeong']) {
+        await tap(find.text(name));
+      }
+      expect(queries.last, {'q': 'Tea & Coffee', 'regionId': 'Myeong'});
+      await tap(find.byTooltip('동네 선택'));
+      await tap(find.text('닫기'));
+      expect(queries.length, 2);
+      await tap(find.text('리뷰 더 보기'));
+      expect(queries.last, {
+        'q': 'Tea & Coffee',
+        'regionId': 'Myeong',
+        'cursor': 'next',
+      });
+      await tap(find.text('전국 보기'));
+      expect(queries.last, {'q': 'Tea & Coffee'});
+    },
+  );
+
+  testWidgets('no verified regions leaves address search available', (
+    tester,
+  ) async {
+    final api = DiaryApi(
+      Uri.parse('https://example.org'),
+      MockClient((req) async => http.Response('{"items":[]}', 200)),
+    );
+    await tester.pumpWidget(MaterialApp(home: PublicFeed(api: api)));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('동네 선택'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('주소를 입력'), findsOneWidget);
+    await tester.tap(find.text('닫기'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '서울');
+    expect(find.text('서울'), findsOneWidget);
+  });
 }

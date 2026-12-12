@@ -47,10 +47,16 @@ test('direct review and photo URLs recheck current SQL policy even with files st
   const key='food/'+author+'/'+asset+'.png';
   const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64');
   await bucket.put(key,png);
+  const region=crypto.randomUUID();
+  await db.query('update stores set region_id=$1 where id=$2',[region,store]);
   const check=async(user,visible)=>{
     const get=path=>worker.dispatchFetch('https://app.example/v1/'+path,{headers:user?{Authorization:'Bearer '+user}:{}});
     const feed=await (await get('feed')).json();
     assert.equal(feed.items.length,visible?1:0);
+    const filter=async (id,query)=>(await (await get('feed?regionId='+id+'&q='+query)).json()).items;
+    assert.deepEqual(await filter(region,'Tea'),feed.items);
+    assert.deepEqual(await filter(region,'Soup'),[]);
+    assert.deepEqual(await filter(crypto.randomUUID(),'Tea'),[]);
     const detail=await get('reviews/'+review);
     const photo=await get('reviews/'+review+'/photo');
     for(const response of [photo,detail]){

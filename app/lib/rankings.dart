@@ -1,3 +1,5 @@
+import 'region_picker.dart';
+
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
@@ -78,44 +80,7 @@ class _RankingsState extends State<Rankings> {
   }
 
   Future<void> choose() async {
-    final choices = widget.api.get(
-      path.isEmpty
-          ? '/ranking-regions'
-          : "/ranking-regions?parentId=${path.last['id']}",
-    );
-    final selected = await showDialog<Json>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(['시도 선택', '시군구 선택', '읍면동 선택'][path.length]),
-        content: SizedBox(
-          width: 360,
-          child: FutureBuilder<Json>(
-            future: choices,
-            builder: (_, state) {
-              if (state.hasError)
-                return const Text('지역을 불러오지 못했어요. 다시 선택해 주세요.');
-              if (!state.hasData) return const LinearProgressIndicator();
-              final items = objects(state.requireData['items']);
-              if (items.isEmpty) return const Text('등록된 지역이 없어요.');
-              return ListView.builder(
-                shrinkWrap: true,
-                itemCount: items.length,
-                itemBuilder: (_, i) => ListTile(
-                  title: Text(items[i]['name'] as String),
-                  onTap: () => Navigator.pop(ctx, items[i]),
-                ),
-              );
-            },
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('닫기'),
-          ),
-        ],
-      ),
-    );
+    final selected = await chooseRegion(context, widget.api, path);
     if (!mounted || selected == null) return;
     path.add(selected);
     refresh();

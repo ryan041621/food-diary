@@ -1,4 +1,6 @@
+import 'region_picker.dart';
 import 'public_store.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
@@ -20,6 +22,25 @@ class _PublicFeedState extends State<PublicFeed> {
   List<Json> items = [];
   String? cursor;
   String term = '';
+  List<Json> region = [];
+
+  Future<void> selectNeighborhood() async {
+    FocusScope.of(context).unfocus();
+    final path = <Json>[];
+    while (path.length < 3) {
+      final selected = await chooseRegion(
+        context,
+        widget.api,
+        path,
+        emptyMessage: '아직 등록된 동네가 없어요. 창을 닫고 검색창에 주소를 입력해 보세요.',
+      );
+      if (!mounted || selected == null) return;
+      path.add(selected);
+    }
+    region = path;
+    await load();
+  }
+
   String? error;
   bool busy = false;
   bool blocked = false;
@@ -55,6 +76,7 @@ class _PublicFeedState extends State<PublicFeed> {
       final params = Uri(
         queryParameters: {
           'q': term,
+          if (region.isNotEmpty) 'regionId': region.last['id'] as String,
           if (more && cursor != null) 'cursor': cursor!,
         },
       ).query;
@@ -150,8 +172,19 @@ class _PublicFeedState extends State<PublicFeed> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ListTile(
-            onTap: item['storeId'] == null ? null : () => openPublicStore(context, widget.api, item['storeId'] as String),
-            title: Row(children:[Flexible(child:Text(item['storeName'] as String)),if(item['storeId']!=null) const Icon(Icons.chevron_right)]),
+            onTap: item['storeId'] == null
+                ? null
+                : () => openPublicStore(
+                    context,
+                    widget.api,
+                    item['storeId'] as String,
+                  ),
+            title: Row(
+              children: [
+                Flexible(child: Text(item['storeName'] as String)),
+                if (item['storeId'] != null) const Icon(Icons.chevron_right),
+              ],
+            ),
             subtitle: Text(
               "${item['nickname']} · ${koreanDate(DateTime.parse(item['createdAt'] as String))}",
             ),
@@ -273,6 +306,11 @@ class _PublicFeedState extends State<PublicFeed> {
                   decoration: InputDecoration(
                     labelText: '지역, 식당, 메뉴 또는 닉네임',
                     counterText: '',
+                    prefixIcon: IconButton(
+                      tooltip: '동네 선택',
+                      onPressed: busy ? null : selectNeighborhood,
+                      icon: const Icon(Icons.location_on_outlined),
+                    ),
                     suffixIcon: IconButton(
                       tooltip: '리뷰 검색',
                       onPressed: busy ? null : () => load(),
@@ -280,6 +318,24 @@ class _PublicFeedState extends State<PublicFeed> {
                     ),
                   ),
                 ),
+              ),
+            if (!blocked && region.isNotEmpty)
+              Row(
+                children: [
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Text(region.map((r) => r['name']).join(' › ')),
+                  ),
+                  TextButton(
+                    onPressed: busy
+                        ? null
+                        : () {
+                            region = [];
+                            load();
+                          },
+                    child: const Text('전국 보기'),
+                  ),
+                ],
               ),
             if (busy) const LinearProgressIndicator(),
             Expanded(
