@@ -55,15 +55,30 @@ export default {
     const resolveAppeal=request.method==='POST' && /^\/v1\/admin\/appeals\/([^/]+)\/actions$/.exec(path)?.[1];
     const capture = request.method==='POST' && /^\/v1\/visits\/([^/]+)\/capture-token$/.exec(path)?.[1];
     const verify = request.method==='PUT' && /^\/v1\/visits\/([^/]+)\/verification$/.exec(path)?.[1];
-    if (!uuid.test(capture || verify) && !notices && !appeal && !resolveAppeal && !adminList && !moderate && !social && !publicRead && !blocks && !block && !profile && !progress && !reviews && !saveReview && !changeReview && !photo && !menus && !register && !create && !search && !list && !read) return error(404, 'NOT_FOUND', '경로를 확인해 주세요.');
+    const ranking = request.method==='GET' && path==='/v1/rankings';
+    const regions = request.method==='GET' && path==='/v1/ranking-regions';
+    if (!ranking && !regions && !uuid.test(capture || verify) && !notices && !appeal && !resolveAppeal && !adminList && !moderate && !social && !publicRead && !blocks && !block && !profile && !progress && !reviews && !saveReview && !changeReview && !photo && !menus && !register && !create && !search && !list && !read) return error(404, 'NOT_FOUND', '경로를 확인해 주세요.');
     const authorization = request.headers.get('authorization');
-    if (((!publicRead && !listComments) || authorization !== null) && !/^Bearer \S+$/i.test(authorization ?? '')) return error(401, 'UNAUTHORIZED', '로그인이 필요합니다.');
+    if (((!ranking && !regions && !publicRead && !listComments) || authorization !== null) && !/^Bearer \S+$/i.test(authorization ?? '')) return error(401, 'UNAUTHORIZED', '로그인이 필요합니다.');
     if (photo) {
       try { return await privatePhoto(request,env,id.toLowerCase(),error); }
       catch { return error(503,'PHOTO_UNAVAILABLE','사진 저장소에 연결할 수 없어요.'); }
     }
     let payload = list ? {} : {visit_id: id};
     let rpc;
+    if (ranking || regions) {
+      const params=new URL(request.url).searchParams;
+      const region=params.get(regions?'parentId':'regionId');
+      const period=params.get('period');
+      const day=params.get('asOf');
+      if ((region!==null && !uuid.test(region)) ||
+          (ranking && (!['week','month','all'].includes(period) ||
+          (day!==null && (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(Date.parse(day))
+          || new Date(day).toISOString().slice(0,10)!==day)))))
+        return error(400,'VALIDATION_ERROR','랭킹 기간과 지역을 확인해 주세요.');
+      rpc=regions?'food_diary_regions':'food_diary_rankings';
+      payload=regions?{parent_input:region}:{period_input:period,region_input:region,date_input:day};
+    }
     if (adminList) {
       const params = new URL(request.url).searchParams;
       const status = params.get('status') ?? 'pending';
@@ -287,6 +302,8 @@ export default {
         body:JSON.stringify(payload),
       });
       if (response.status === 401 || response.status === 403) return error(response.status, 'UNAUTHORIZED', '접근 권한을 확인해 주세요.');
+      if (ranking && response.status===404) return error(404,'NOT_FOUND','지역을 찾을 수 없어요.');
+      if (ranking && response.status===400) return error(400,'VALIDATION_ERROR','기간을 확인해 주세요.');
       if (response.status === 404 && (saveReview || changeReview))
         return error(404,'NOT_FOUND','방문 또는 리뷰를 찾을 수 없어요.');
       if (response.status===423) return error(423,'RESTRICTED','커뮤니티 이용 제한 중입니다. 내 이용 내역을 확인해 주세요.');

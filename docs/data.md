@@ -12,7 +12,7 @@ PostgreSQL/Supabase 기준입니다. [핵심 SQL](../db/core.sql)은 실제로 �
 | menu_submissions / menu_price_history / verification_votes | 이름·가격 수정 후보, 비동기 AI 작업, 후보 버전과 독립 검증자 조합당 1표. 승인된 기간별 가격만 이력 추가. | 후속 |
 | visit_xp_days / visit_xp_slots / visit_xp_ledger | 사용자·기준일 락, 1~5 슬롯, 방문마다 base·gps_bonus·revoked 이벤트 유형당 1회. | 기본 테이블 및 지급 함수 |
 | contribution_xp / mission_progress / badges / titles | 승인된 기여와 시스템 이벤트로 지급. 회원·규칙 버전·근거 키로 재실행 중복 방지. 취소는 역분개. | 후속 |
-| rank_snapshots / rank_periods | 기간·지역·사용자별 점수. 유효한 공개 검증 활동만 원래 활동일과 당시 음식점 지역의 조상 지역에 반영. | 후속 |
+| regions / visit_regions / rank_scores | 기간별 공개 인증 방문 XP와 당시 식당의 지역 세 단계. 공개 시각과 보상 원장 시각으로 마감을 판정. | [랭킹 SQL](../db/rankings.sql) |
 | follows / blocks / likes / comments | 관계와 좋아요에 복합 유일키, 차단을 피드·프로필·상세에 동일 적용. | 후속 |
 | reports / sanctions / appeals / admin_audit | 신고 증거, 판단, 누적 제재와 만료, 이의 처리, 권한 있는 관리자와 버전·감사 기록. | 후속 |
 | idempotency / outbox | 사용자의 멱등 키 및 요청 해시·결과, DB 커밋 후 사진 정리·재집계·알림 처리. | 후속 |

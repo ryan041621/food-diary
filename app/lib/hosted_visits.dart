@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
 import 'growth_card.dart';
+import 'rankings.dart';
 import 'public_feed.dart';
 import 'report_queue.dart';
 import 'store_menus.dart';
@@ -272,6 +273,10 @@ class _HostedVisitsState extends State<HostedVisits> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('푸드 다이어리'), actions: [
+      if (!signedIn || profile != null)
+        IconButton(tooltip: '방문 랭킹', icon: const Icon(Icons.leaderboard_outlined),
+          onPressed: busy ? null : () => Navigator.push(context, MaterialPageRoute<void>(
+            builder: (_) => Rankings(api: widget.api, viewer: profile?['id'] as String?)))),
       if (!signedIn || profile != null)
         TextButton(onPressed: busy ? null : () => Navigator.push(context,
           MaterialPageRoute<void>(builder: (_) => PublicFeed(api: widget.api, viewer: profile?['id'] as String?))),

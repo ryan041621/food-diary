@@ -79,6 +79,10 @@ class _GrowthCardState extends State<GrowthCard>
                   next == null ? '최고 레벨 달성' : '다음 레벨까지 ${next - current} XP',
                 ),
                 Text("오늘 방문 보상 ${data['todaySlotsUsed']}/5회 · 한국 시간 기준"),
+                if (data['weeklyRank'] case final Json weekly)
+                  Text(
+                    "이번 주 ${weekly['name']} · ${weekly['rank'] == null ? '순위 미집계' : "${weekly['rank']}위"}",
+                  ),
                 if (data['title'] case final String title)
                   Text('칭호 · $title', style: theme.textTheme.titleSmall),
                 if (badges.isNotEmpty)

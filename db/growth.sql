@@ -77,6 +77,7 @@ begin
   lvl := food_diary.level_for_xp(total);
   return jsonb_build_object('xp',total,'level',lvl,
     'nextLevelXp',case when lvl < 100 then ceil(50*lvl*lvl+0.5*lvl*lvl*lvl)::integer end,
+    'weeklyRank',food_diary.weekly_rank(actor,today),
     'todaySlotsUsed',(select count(*) from food_diary.visit_xp_slots where member_id=actor and activity_date=today),
     'title',(select case max(case mission when 'monthly_days' then 2 when 'weekly_days' then 1 end)
       when 2 then '한 달의 기록가' when 1 then '꾸준한 기록가' end

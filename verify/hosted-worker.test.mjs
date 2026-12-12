@@ -54,6 +54,14 @@ test('Workers runtime forwards authenticated visit creation to the Supabase RPC'
   assert.equal((await social('visits/'+storeId+'/capture-token','POST',{})).status,201);
   assert.equal(upstream.url,'https://project.example/rest/v1/rpc/food_diary_capture');
   assert.equal((await social('visits/'+storeId+'/verification','PUT',{})).status,400);
+  const ranking = path=>social(path,'GET',undefined,false);
+  for (const path of ['rankings','rankings?period=year','rankings?period=week&asOf=2026-02-29','ranking-regions?parentId=invalid'])
+    assert.equal((await ranking(path)).status,400);
+  assert.equal((await ranking('rankings?period=month&regionId='+storeId+'&asOf=2024-02-29')).status,200);
+  assert.equal(upstream.url,'https://project.example/rest/v1/rpc/food_diary_rankings');
+  assert.deepEqual(upstream.data,{period_input:'month',region_input:storeId,date_input:'2024-02-29'});
+  assert.equal((await ranking('ranking-regions')).status,200);
+  assert.deepEqual(upstream.data,{parent_input:null});
   const discussion='reviews/'+storeId+'/comments';
   assert.equal((await social(discussion,'GET',undefined,false)).status,200);
   assert.equal(upstream.auth,null);
