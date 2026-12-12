@@ -31,6 +31,10 @@ test('Workers runtime forwards authenticated visit creation to the Supabase RPC'
   assert.equal(upstream.auth, 'Bearer test');
   assert.equal(upstream.data.store_id_input, storeId);
 
+  const progress = await worker.dispatchFetch('http://localhost/v1/me/progress',{headers:{Authorization:'Bearer test'}});
+  assert.equal(progress.status,200);
+  assert.equal(upstream.url,'https://project.example/rest/v1/rpc/food_diary_progress');
+  assert.deepEqual(upstream.data,{});
   const calendar = month => worker.dispatchFetch('http://localhost/v1/visits?month=' + month, {
     headers:{Authorization:'Bearer test'},
   });

@@ -40,7 +40,10 @@ void main() {
           expect(data['stars'], 4);
           if (requests.length == 1) return http.Response('{}', 503);
           items.add({...data, 'id': 'r', 'menuName': 'Soup'});
-          return http.Response('{"xpGranted":40,"xpStatus":"awarded"}', 201);
+          return http.Response(
+            '{"xpGranted":40,"missionXp":10,"xpStatus":"awarded"}',
+            201,
+          );
         }
         expect(path, '/v1/reviews/r');
         if (request.method == 'DELETE') {
@@ -91,6 +94,7 @@ void main() {
       requests.last.headers['Idempotency-Key'],
     );
     expect(find.textContaining('+40 XP'), findsOneWidget);
+    expect(find.textContaining("미션 +10 XP"), findsOneWidget);
     await tap('공개로 변경');
     await tap('확인');
     expect(items.single['visibility'], 'public');

@@ -50,6 +50,12 @@ begin
   end if;
   if not exists(select from food_diary.menus where id = menu_input and store_id = store)
     then raise sqlstate 'PT400'; end if;
+  -- Visits created by older clients used the diary date even for general visits.
+  -- Preserve all issued slots and verified activity dates.
+  update food_diary.visits v set activity_date = (v.created_at at time zone 'Asia/Seoul')::date
+    where v.id = visit_input and v.verification = 'general' and v.created_at is not null
+      and v.activity_date <> (v.created_at at time zone 'Asia/Seoul')::date
+      and not exists(select from food_diary.visit_xp_slots s where s.visit_id=v.id);
   insert into food_diary.food_assets(id,member_id,storage_key,sha256)
     values(photo_input,owner_id,'food/' || owner_id || '/' || photo_input || '.png',hash_input);
   insert into food_diary.reviews(member_id,store_id,visit_id,menu_id,food_asset_id,stars,body,visibility)
@@ -57,6 +63,7 @@ begin
     returning id into review_id;
   select jsonb_build_object('id',review_id,'xpGranted',granted,'xpStatus',status) into result_json
     from food_diary.award_visit_xp(visit_input,owner_id);
+  result_json := result_json || jsonb_build_object('missionXp',food_diary.credit_record_missions(owner_id,(now() at time zone 'Asia/Seoul')::date));
   insert into food_diary.review_requests values(owner_id,key_input,payload_json,result_json);
   return result_json;
 exception when unique_violation then raise sqlstate 'PT409';

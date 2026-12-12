@@ -22,6 +22,9 @@ void main() {
           expect(r.url.queryParameters['grant_type'], 'password');
           expect(jsonDecode(r.body)['email'], 'test@example.org');
           return http.Response('{"access_token":"test-token"}', 200);
+        case '/v1/me/progress':
+          expect(r.headers['Authorization'], 'Bearer test-token');
+          return http.Response('{"xp":50,"level":1,"todaySlotsUsed":1,"nextLevelXp":51,"missions":[]}', 200);
         case '/v1/search':
           expect(r.url.queryParameters['q'], 'meal');
           return http.Response('{"stores":[{"id":"$id","name":"Meal Cafe","address":"Seoul"}]}', 200);
@@ -53,6 +56,7 @@ void main() {
     await tester.enterText(find.byType(TextField).at(1), 'test-password');
     await tester.tap(find.text('로그인'));
     await tester.pumpAndSettle();
+    expect(find.text('다음 레벨까지 1 XP'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, 'meal');
     expect(find.text('새 방문 저장'), findsNothing);
     await tester.ensureVisible(find.text('방문한 식당 선택'));

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
+import 'growth_card.dart';
 import 'store_menus.dart';
 import 'visit_calendar.dart';
 import 'visit_reviews.dart';
@@ -29,6 +30,7 @@ class _HostedVisitsState extends State<HostedVisits> {
   List<Json>? recent;
   Json? monthSummary;
   List<Json>? previousMonths;
+  int growthVersion = 0;
   bool signedIn = false;
   bool busy = false;
   String message = '';
@@ -96,6 +98,7 @@ class _HostedVisitsState extends State<HostedVisits> {
     final result = await widget.api.get('/visits');
     if (!mounted) return;
     recent = objects(result['items']);
+    growthVersion++;
     monthSummary = result['monthSummary'] as Json?;
     previousMonths = result['previousMonths'] == null ? null : objects(result['previousMonths']);
   }
@@ -123,10 +126,11 @@ class _HostedVisitsState extends State<HostedVisits> {
     }
   }
 
-  void openCalendar(String month) {
-    Navigator.push(context, MaterialPageRoute<void>(
+  Future<void> openCalendar(String month) async {
+    await Navigator.push(context, MaterialPageRoute<void>(
       builder: (_) => VisitCalendar(api: widget.api, initialMonth: month),
     ));
+    if (mounted && widget.api.reviewsEnabled) setState(() => growthVersion++);
   }
 
   Future<void> chooseDate() async {
@@ -189,6 +193,7 @@ class _HostedVisitsState extends State<HostedVisits> {
     if (!mounted) return;
     final paid = visit['paidKrw'];
     setState(() => busy = false);
+    var viewedReviews = false;
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -200,12 +205,16 @@ class _HostedVisitsState extends State<HostedVisits> {
         ]),
         actions: [
           if (widget.api.reviewsEnabled)
-            TextButton(onPressed: () => Navigator.push(dialogContext,
-              MaterialPageRoute<void>(builder: (_) => VisitReviews(api: widget.api, visit: visit))),
+            TextButton(onPressed: () {
+              viewedReviews = true;
+              Navigator.push(dialogContext, MaterialPageRoute<void>(
+                builder: (_) => VisitReviews(api: widget.api, visit: visit)));
+            },
               child: const Text('메뉴 리뷰')),
           TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('닫기'))],
       ),
     );
+    if (mounted && viewedReviews) setState(() => growthVersion++);
   }
 
   @override
@@ -220,6 +229,7 @@ class _HostedVisitsState extends State<HostedVisits> {
             decoration: const InputDecoration(labelText: '비밀번호')),
           FilledButton(onPressed: busy ? null : () => run(login), child: const Text('로그인')),
         ] else ...[
+          GrowthCard(key: ValueKey(growthVersion), api: widget.api),
           TextField(controller: query, enabled: !busy, maxLength: 120,
             decoration: const InputDecoration(labelText: '식당 이름, 주소, 메뉴 또는 가격'),
             onChanged: (_) => setState(() { stores = null; selected = null; registering = false; }),

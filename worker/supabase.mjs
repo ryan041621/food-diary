@@ -21,6 +21,7 @@ export default {
     const menus = menuRoute && uuid.test(menuRoute[1]) && (request.method === 'POST' || (!menuRoute[2] && request.method === 'GET'));
     const register = request.method === 'POST' && path === '/v1/stores';
     const search = request.method === 'GET' && path === '/v1/search';
+    const progress = request.method === 'GET' && path === '/v1/me/progress';
     const list = request.method === 'GET' && path === '/v1/visits';
     const create = request.method === 'POST' && path === '/v1/visits';
     const id = path.split('/').at(-1);
@@ -32,7 +33,7 @@ export default {
     const changeReview = ['PATCH','DELETE'].includes(request.method) && path === '/v1/reviews/'+id && uuid.test(id);
     const reviewVisit = request.method === 'GET' && /^\/v1\/visits\/([^/]+)\/reviews$/.exec(path)?.[1];
     const reviews = reviewVisit && uuid.test(reviewVisit);
-    if (!reviews && !saveReview && !changeReview && !photo && !menus && !register && !create && !search && !list && !read) return error(404, 'NOT_FOUND', '경로를 확인해 주세요.');
+    if (!progress && !reviews && !saveReview && !changeReview && !photo && !menus && !register && !create && !search && !list && !read) return error(404, 'NOT_FOUND', '경로를 확인해 주세요.');
     const authorization = request.headers.get('authorization');
     if (!/^Bearer \S+$/i.test(authorization ?? '')) return error(401, 'UNAUTHORIZED', '로그인이 필요합니다.');
     if (photo) {
@@ -41,6 +42,7 @@ export default {
     }
     let payload = list ? {} : {visit_id: id};
     let rpc;
+    if (progress) { rpc = 'food_diary_progress'; payload = {}; }
     if (list) {
       const month = new URL(request.url).searchParams.get('month');
       if (month !== null) {

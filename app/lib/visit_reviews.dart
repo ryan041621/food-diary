@@ -104,6 +104,8 @@ class _VisitReviewsState extends State<VisitReviews> {
       'already_awarded' => '저장했어요. 이 방문의 XP는 이미 받았어요.',
       _ => "리뷰 저장 완료 · +${result['xpGranted']} XP",
     };
+    final bonus = result['missionXp'] as int? ?? 0;
+    if (bonus > 0) message += ' · 미션 +$bonus XP';
     key = requestKey();
     body.clear();
     photo = null;

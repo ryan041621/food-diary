@@ -1,4 +1,3 @@
--- Apply after core.sql in the same Supabase test project.
 begin;
 alter table food_diary.visits add column if not exists request_key text;
 alter table food_diary.visits add column if not exists created_at timestamptz default now();
@@ -75,7 +74,7 @@ begin
   end if;
   insert into food_diary.members(id, nickname) values (actor, '회원') on conflict (id) do nothing;
   insert into food_diary.visits(member_id, store_id, recorded_date, activity_date, paid_krw, request_key)
-    values (actor, store_id_input, recorded_date_input, recorded_date_input, paid_krw_input, request_key_input)
+    values (actor, store_id_input, recorded_date_input, (now() at time zone 'Asia/Seoul')::date, paid_krw_input, request_key_input)
     on conflict (member_id, request_key) do nothing returning * into saved;
   if saved.id is null then
     select * into strict saved from food_diary.visits where member_id = actor and request_key = request_key_input;

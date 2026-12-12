@@ -1,0 +1,110 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'diary_api.dart';
+
+class GrowthCard extends StatefulWidget {
+  const GrowthCard({super.key, required this.api});
+  final DiaryApi api;
+
+  @override
+  State<GrowthCard> createState() => _GrowthCardState();
+}
+
+class _GrowthCardState extends State<GrowthCard>
+    with AutomaticKeepAliveClientMixin {
+  Future<Json>? progress;
+
+  @override
+  bool get wantKeepAlive => true;
+
+  void refresh() => setState(() {
+    progress = null;
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    final theme = Theme.of(context);
+    return FutureBuilder<Json>(
+      future: progress ??= widget.api.get('/me/progress'),
+      builder: (_, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Padding(
+            padding: EdgeInsets.all(12),
+            child: Text('성장 기록 불러오는 중…'),
+          );
+        }
+        if (snapshot.hasError) {
+          return TextButton(
+            onPressed: refresh,
+            child: const Text('성장 기록 다시 불러오기'),
+          );
+        }
+        final data = snapshot.requireData;
+        final current = data['xp'] as int;
+        final level = data['level'] as int;
+        final next = data['nextLevelXp'] as int?;
+        final n = level - 1;
+        final floor = 50 * n * n + (n * n * n + 1) ~/ 2;
+        final missions = objects(data['missions']);
+        return Card(
+          margin: const EdgeInsets.only(bottom: 16),
+          color: theme.colorScheme.surfaceContainerLow,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text('Lv. $level', style: theme.textTheme.titleLarge),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text('누적 $current XP')),
+                    IconButton(
+                      onPressed: refresh,
+                      tooltip: '성장 기록 새로고침',
+                      icon: const Icon(Icons.refresh),
+                    ),
+                  ],
+                ),
+                LinearProgressIndicator(
+                  value: next == null
+                      ? 1
+                      : ((current - floor) / (next - floor)).clamp(0.0, 1.0),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  next == null ? '최고 레벨 달성' : '다음 레벨까지 ${next - current} XP',
+                ),
+                Text("오늘 방문 보상 ${data['todaySlotsUsed']}/5회 · 한국 시간 기준"),
+                if (missions.isNotEmpty)
+                  ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    title: Text(
+                      '기록 미션 ${missions.where((m) => m['current'] == m['target']).length}/${missions.length}',
+                    ),
+                    children: [
+                      for (final mission in missions)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(mission['name'] as String),
+                          subtitle: Text(
+                            "${mission['current']}/${mission['target']} · +${mission['rewardXp']} XP",
+                          ),
+                          trailing: mission['current'] == mission['target']
+                              ? const Icon(
+                                  Icons.check_circle,
+                                  semanticLabel: '완료',
+                                )
+                              : null,
+                        ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

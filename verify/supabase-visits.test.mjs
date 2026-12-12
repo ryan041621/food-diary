@@ -18,8 +18,12 @@ test('Supabase visit RPC scopes reads and idempotent writes to the authenticated
   const {rows:[store]} = await db.query("insert into food_diary.stores(name,address,origin) values ('테스트','서울','admin_observed') returning id");
   const sql = "select public.food_diary_create_visit($1,'2026-12-11',$2,'test-request-key-01') as visit";
   const recent = () => db.query('select public.food_diary_recent_visits() as visits');
+  const progress = async () => (await db.query('select public.food_diary_progress() as p')).rows[0].p;
+  const levels = await db.query('select food_diary.level_for_xp(n) as lvl from unnest(array[0,50,51,203,204,10000000]) n');
+  assert.deepEqual(levels.rows.map(r=>r.lvl),[1,1,2,2,3,100]);
   await db.exec('set role anon');
   await assert.rejects(recent(), {code:'42501'});
+  await assert.rejects(progress(),{code:'42501'});
   await assert.rejects(db.query(sql,[store.id,5000]), {code:'42501'});
   await db.exec('set role authenticated');
   const subject = () => db.query("select set_config('test.subject',$1,false)",[crypto.randomUUID()]);
@@ -81,6 +85,9 @@ test('Supabase visit RPC scopes reads and idempotent writes to the authenticated
   const reviews = async () => (await db.query('select public.food_diary_visit_reviews($1) as r',[first.visit.id])).rows[0].r;
   await assert.rejects(save(),{code:'PT503'});
   await db.exec('reset role');
+  const visitDate = await db.query("select activity_date = (now() at time zone 'Asia/Seoul')::date as correct from food_diary.visits where id=$1",[first.visit.id]);
+  assert.equal(visitDate.rows[0].correct,true);
+  await db.query("update food_diary.visits set activity_date='1900-01-01' where id=$1",[first.visit.id]);
   await db.query('insert into food_diary.photo_signing(secret) values ($1)',[secret]);
   await db.exec('set role authenticated');
   await assert.rejects(db.query('select secret from food_diary.photo_signing'),{code:'42501'});
@@ -93,11 +100,18 @@ test('Supabase visit RPC scopes reads and idempotent writes to the authenticated
   const saved = await save();
   assert.equal(await photoOwner(),owner);
   assert.equal(saved.xpGranted,40);
+  assert.equal(saved.missionXp,10);
+  const growth = await progress();
+  assert.equal(growth.xp,50);
+  assert.equal(growth.nextLevelXp,51);
+  assert.equal(growth.todaySlotsUsed,1);
+  assert.deepEqual(growth.missions.map(m=>m.current),[1,1,1]);
   assert.deepEqual(await save(),saved);
   await assert.rejects(save({stars:5}),{code:'PT409'});
   await assert.rejects(save({id:crypto.randomUUID()}),{code:'PT409'});
   assert.equal((await save({id:crypto.randomUUID(),hash:'b'.repeat(64)})).xpGranted,0);
   assert.equal((await reviews()).items.length,2);
+  assert.deepEqual(await progress(),growth);
   const diary = await calendar('2026-12');
   assert.equal(diary.length,1);
   assert.equal(diary[0].paidKrw,5000);
@@ -125,6 +139,8 @@ test('Supabase visit RPC scopes reads and idempotent writes to the authenticated
   assert.equal((await reviews()).items.find(r=>r.id===saved.id).visibility,'public');
   await subject();
   assert.equal(await reviews(),null);
+  assert.equal((await progress()).xp,0);
+  assert.equal((await progress()).todaySlotsUsed,0);
   assert.deepEqual(await calendar('2026-12'),[]);
   assert.equal(await photoOwner(),null);
   await assert.rejects(change('delete'),{code:'PT404'});
@@ -182,4 +198,28 @@ test('Supabase visit RPC scopes reads and idempotent writes to the authenticated
   assert.deepEqual((await recent()).rows[0].visits.items, []);
   assert.equal((await db.query('select public.food_diary_visit($1) as visit',[first.visit.id])).rows[0].visit,null);
   assert.notEqual((await db.query(sql,[store.id,5000])).rows[0].visit.id,first.visit.id);
+  // Fixed dates keep period checks independent of the runner clock. 2024-01-01 was a Monday.
+  await db.exec('reset role');
+  await db.query(`with photos as (
+    insert into food_diary.food_assets(member_id,storage_key,sha256)
+      select $1,n::text,lpad(n::text,64,'0') from generate_series(1,10) n returning id,storage_key
+    )
+    insert into food_diary.reviews(member_id,store_id,visit_id,menu_id,food_asset_id,stars,visibility,created_at)
+      select $1,$2,$3,$4,id,4,'private',timestamptz '2023-12-31 15:00:00+00' + (storage_key::int-1)*interval '1 day'
+      from photos`,[owner,store.id,first.visit.id,approved.rows[0].id]);
+  const missions = async date => (await db.query(
+    'select progress from food_diary.record_missions($1,$2) order by target',[owner,date])).rows.map(r=>r.progress);
+  assert.deepEqual(await missions('2023-12-31'),[0,0,0]);
+  assert.deepEqual(await missions('2024-01-07'),[1,3,7]);
+  assert.deepEqual(await missions('2024-01-08'),[1,1,8]);
+  assert.deepEqual(await missions('2024-01-10'),[1,3,10]);
+  assert.deepEqual(await missions('2024-02-01'),[0,0,0]);
+  const credit = async () => (await db.query("select food_diary.credit_record_missions($1,'2024-01-10') as xp",[owner])).rows[0].xp;
+  assert.equal(await credit(),310);
+  assert.equal(await credit(),0);
+  await db.query("select set_config('test.subject',$1,false)",[owner]);
+  assert.equal((await progress()).xp,360);
+  await db.query("insert into food_diary.visit_xp_ledger(visit_id,event_type,delta) values ($1,'revoked',-40)",[first.visit.id]);
+  assert.equal((await progress()).xp,320);
+  assert.equal((await progress()).todaySlotsUsed,1);
 });

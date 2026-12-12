@@ -118,7 +118,7 @@ const create = {
   async visits(tx, memberId, input) {
     if (!await first(tx, 'select id from stores where id = $1', [input.storeId])) throw invalid('storeId');
     return first(tx, `insert into visits (member_id, store_id, recorded_date, activity_date, paid_krw)
-      values ($1, $2, $3, $3, $4) returning ${visitFields}`,
+      values ($1, $2, $3, (now() at time zone 'Asia/Seoul')::date, $4) returning ${visitFields}`,
     [memberId, input.storeId, input.recordedDate, input.paidKrw]);
   },
   async reviews(tx, memberId, input) {
