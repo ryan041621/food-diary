@@ -74,7 +74,7 @@ async function photoLocation(request, env, id, error, kind) {
   const project = new URL(env.SUPABASE_URL);
   if (project.protocol !== 'https:') throw Error();
   const reading = request.method === 'GET';
-  const path = reading ? '/rest/v1/rpc/food_diary_'+({menu:'board',food:'photo',receipt:'receipt'}[kind])+'_owner' : '/auth/v1/user';
+  const path = reading ? '/rest/v1/rpc/food_diary_'+({store:'evidence',menu:'board',food:'photo',receipt:'receipt'}[kind])+'_owner' : '/auth/v1/user';
   const session = await fetch(new URL(path,project.origin), {
     method:reading ? 'POST' : 'GET', redirect:'manual',
     headers:{authorization:request.headers.get('authorization'),apikey:env.SUPABASE_PUBLISHABLE_KEY,

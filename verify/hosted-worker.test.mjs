@@ -59,6 +59,12 @@ test('Workers runtime forwards authenticated visit creation to the Supabase RPC'
   assert.equal((await social('visits/'+storeId+'/verification','PUT',{})).status,400);
   assert.equal((await social('stores/'+storeId,'GET',undefined,false)).status,200);
   assert.equal(upstream.url,'https://project.example/rest/v1/rpc/food_diary_store_detail');
+  for(const prefix of ['','admin/']){
+    assert.equal((await social(prefix+'store-submissions','GET')).status,200);
+    assert.deepEqual(upstream.data,{admin_input:!!prefix});
+  }
+  assert.equal((await social('admin/store-submissions/'+storeId,'PUT',{reason:'checked',approve:true})).status,200);
+  assert.deepEqual(upstream.data,{submission_input:storeId,reason_input:'checked',approve_input:true});
   const loc='admin/store-locations/'+storeId, queue='admin/revisits';
   for (const path of [loc,queue]){
     assert.equal((await social(path,'GET',undefined,false)).status,401);
@@ -191,6 +197,8 @@ test('private R2 food photos validate, strip metadata and prevent replacement an
         ack=await request.json();
         return new Response(null,{status:204});
       }
+      if(request.url.endsWith('/rpc/food_diary_submit_store')) return Response.json(await request.json());
+      if(request.url.endsWith('/rpc/food_diary_evidence_owner')) return Response.json(request.headers.get('authorization')==='Bearer a'?users.a:null);
       if(request.url.endsWith('/rpc/food_diary_submit_board')) return Response.json(await request.json());
       if(request.url.endsWith('/rpc/food_diary_board_owner')) return Response.json(request.headers.get('authorization')==='Bearer a'?users.a:null);
       if(request.url.endsWith('/rpc/food_diary_verify')) return Response.json(await request.json());
@@ -243,6 +251,20 @@ test('private R2 food photos validate, strip metadata and prevent replacement an
   assert.equal(receiptPatch.version_input,1);
   assert.deepEqual(ack,{ids_input:[id]});
   assert.equal((await receipt('a')).status,404);
+  const storeEvidence=(user,body)=>worker.dispatchFetch('http://localhost/v1/store-evidence/'+id,{
+    method:body?'PUT':'GET',headers:{authorization:'Bearer '+user,'content-type':'image/png'},body});
+  const submitStore=(user,lat)=>worker.dispatchFetch('http://localhost/v1/store-submissions',{
+    method:'POST',headers:{authorization:'Bearer '+user,'Idempotency-Key':id},
+    body:JSON.stringify({name:'Cafe',address:'Road',lat,lng:127,evidenceUploadId:id})});
+  assert.equal((await storeEvidence('a',original)).status,201);
+  assert.equal((await storeEvidence('b')).status,404);
+  assert.equal((await storeEvidence('a')).status,200);
+  assert.equal((await submitStore('b',37)).status,422);
+  assert.equal((await submitStore('a',91)).status,400);
+  const storeResponse=await submitStore('a',37);
+  assert.equal(storeResponse.status,202);
+  const signed=await storeResponse.json();
+  assert.equal(signed.proof_input,createHmac('sha256',secret).update(['store',users.a,id,signed.hash_input].join(':')).digest('hex'));
   const board=(user,body)=>worker.dispatchFetch('http://localhost/v1/menu-boards/'+id,{
     method:body?'PUT':'GET',headers:{authorization:'Bearer '+user,'content-type':'image/png'},body});
   const propose=(user,ids)=>worker.dispatchFetch('http://localhost/v1/menu-submissions',{

@@ -1,3 +1,4 @@
+import 'store_requests.dart';
 import 'social_login.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -373,7 +374,16 @@ class _HostedVisitsState extends State<HostedVisits> {
             onSubmitted: (_) => run(search)),
           OutlinedButton(onPressed: busy ? null : () => run(search), child: const Text('등록된 식당 검색')),
           if (stores?.isEmpty == true) const Text('검색된 식당이 없어요.'),
-          if (stores != null && !registering)
+          if (widget.api.reviewsEnabled) ...[
+            TextButton(onPressed: busy ? null : () => Navigator.push(context, MaterialPageRoute<void>(
+              builder: (_) => StoreRequests(api: widget.api))), child: const Text('내 식당 신청')),
+            if (profile?['moderationRole'] != null)
+              TextButton(onPressed: busy ? null : () => Navigator.push(context, MaterialPageRoute<void>(
+                builder: (_) => StoreRequests(api: widget.api, admin: true))), child: const Text('식당 등록 검토')),
+            if (stores != null)
+              TextButton(onPressed: busy ? null : () => Navigator.push(context, MaterialPageRoute<void>(
+                builder: (_) => StoreRequests(api: widget.api, initialName: query.text.trim()))), child: const Text('새 식당 등록')),
+          ] else if (stores != null && !registering)
             TextButton(onPressed: busy ? null : () => setState(() {
               registering = true;
               name.text = query.text.trim();

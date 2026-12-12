@@ -138,3 +138,14 @@
 3. 앱은 PKCE S256으로 Supabase 인증을 시작합니다. 같은 탭의 sessionStorage에 확인값을 보관하고 복귀 시 주소와 저장값을 정리합니다. 앱이 허용하는 복귀 대기 시간은 10분입니다. 로그인 교환 실패 시 새 요청으로 다시 시작합니다. 세션 토큰은 메모리에만 유지합니다.
 
 웹 클라이언트만 적용했습니다. 네이티브 앱의 딥 링크 복귀와 Apple 기기 테스트는 별도입니다.
+
+## 식당 등록 신청
+
+사진 기능 연결 후 `PUT /v1/store-evidence/{photoId}`로 직접 찍은 간판 PNG 한 장을 비공개 저장합니다. `POST /v1/store-submissions`는 Idempotency-Key, name, address, lat, lng, evidenceUploadId를 받습니다. 좌표는 신청자가 직접 확인한 식당 위치입니다. 회원의 기기 위치를 자동 수집하지 않습니다. Worker가 사진 소유자와 저장된 파일 해시를 확인하고 용도를 구분한 HMAC을 DB에 전달합니다.
+
+- `GET /v1/store-submissions`에서 본인의 신청 상태와 처리 사유를 조회합니다. 신청 시점에는 식당이 생성되지 않습니다.
+- `GET /v1/admin/store-submissions`에서 moderator는 다른 회원의 대기 신청을 오래된 순서로 보고 결정 이력을 확인합니다. auditor는 처리 이력만 볼 수 있습니다. 목록은 최대 50개입니다. 심사 대기 건의 좌표와 사진 ID는 moderator에게만 전달합니다.
+- `GET /v1/store-evidence/{photoId}`는 작성자 또는 심사 중인 건의 moderator만 허용합니다. 처리 직후 담당자의 사진 조회 권한은 종료됩니다.
+- `PUT /v1/admin/store-submissions/{submissionId}`는 approve와 reason을 받습니다. 검토 사유는 신청자에게도 표시합니다. 같은 결정 재시도는 허용하며 결정 변경은 거절합니다. 승인 시에만 식당을 만들며 인증용 위치와 지역은 별도로 검토합니다.
+
+기존 `POST /v1/stores`는 DB에 사진 서명 키가 없는 이전 환경에서만 직접 등록합니다. 운영 전 R2, Worker와 DB의 동일 서명 키, 독립된 검토 계정 및 앱 버전을 함께 준비해야 합니다. DB 서명 키만 먼저 등록하면 기존 앱의 직접 등록이 차단됩니다.

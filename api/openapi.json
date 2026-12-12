@@ -2225,7 +2225,141 @@
         }
       }
     },
+    "/store-evidence/{photoId}": {
+      "get": {
+        "operationId": "getStoreEvidence",
+        "summary": "간판 사진 조회",
+        "responses": {
+          "200": {
+            "description": "처리 결과",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음"
+          }
+        },
+        "parameters": [
+          {
+            "name": "photoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      },
+      "put": {
+        "operationId": "uploadStoreEvidence",
+        "summary": "간판 사진 저장",
+        "responses": {
+          "200": {
+            "description": "처리 결과"
+          },
+          "403": {
+            "description": "권한 없음"
+          },
+          "201": {
+            "description": "저장 완료"
+          }
+        },
+        "parameters": [
+          {
+            "name": "photoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/store-submissions": {
+      "get": {
+        "operationId": "storeQueue",
+        "summary": "식당 심사 및 이력",
+        "responses": {
+          "200": {
+            "description": "처리 결과"
+          },
+          "403": {
+            "description": "권한 없음"
+          }
+        }
+      }
+    },
+    "/admin/store-submissions/{submissionId}": {
+      "put": {
+        "operationId": "decideStore",
+        "summary": "승인 또는 반려",
+        "responses": {
+          "200": {
+            "description": "처리 결과"
+          },
+          "403": {
+            "description": "권한 없음"
+          }
+        },
+        "parameters": [
+          {
+            "name": "submissionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "approve",
+                  "reason"
+                ],
+                "properties": {
+                  "approve": {
+                    "type": "boolean"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/store-submissions": {
+      "get": {"operationId": "myStoreRequests", "summary": "내 식당 신청 내역", "responses": {"200": {"description": "처리 결과"}, "403": {"description": "권한 없음"}}},
       "post": {
         "operationId": "submitStore",
         "summary": "독립 수집 음식점 등록 요청",

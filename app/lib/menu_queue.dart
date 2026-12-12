@@ -136,7 +136,13 @@ class _MenuQueueState extends State<MenuQueue> {
 }
 
 class BoardPreview extends StatefulWidget {
-  const BoardPreview({super.key, required this.api, required this.id});
+  const BoardPreview({
+    super.key,
+    required this.api,
+    required this.id,
+    this.storeEvidence = false,
+  });
+  final bool storeEvidence;
   final DiaryApi api;
   final String id;
   @override
@@ -145,7 +151,11 @@ class BoardPreview extends StatefulWidget {
 
 class _BoardPreviewState extends State<BoardPreview> {
   Future<Uint8List> load() => widget.api.photo(
-    widget.api.origin.resolve('/v1/menu-boards/${widget.id}').toString(),
+    widget.api.origin
+        .resolve(
+          '/v1/${widget.storeEvidence ? 'store-evidence' : 'menu-boards'}/${widget.id}',
+        )
+        .toString(),
   );
   late var photo = load();
   @override
@@ -155,14 +165,17 @@ class _BoardPreviewState extends State<BoardPreview> {
       if (state.hasError)
         return TextButton(
           onPressed: () => setState(() => photo = load()),
-          child: const Text('메뉴판 다시 불러오기'),
+          child: Text(widget.storeEvidence ? '간판 사진 다시 불러오기' : '메뉴판 다시 불러오기'),
         );
       if (!state.hasData) return const LinearProgressIndicator();
       return SizedBox(
         height: 320,
         child: InteractiveViewer(
           maxScale: 5,
-          child: Image.memory(state.requireData, semanticLabel: '제안 메뉴판'),
+          child: Image.memory(
+            state.requireData,
+            semanticLabel: widget.storeEvidence ? '간판 사진' : '제안 메뉴판',
+          ),
         ),
       );
     },

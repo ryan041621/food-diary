@@ -9,7 +9,7 @@ returns uuid language sql stable set search_path='' as $$
 $$;
 revoke all on function food_diary.store_identity(uuid) from public,anon,authenticated;
 
-create or replace function public.food_diary_register_store(name_input text, address_input text)
+create or replace function food_diary.register_observed_store(name_input text, address_input text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
   store_name text := trim(name_input);
@@ -36,6 +36,15 @@ begin
   return jsonb_build_object('id', saved.id, 'name', saved.name, 'address', saved.address);
 end
 $$;
+revoke all on function food_diary.register_observed_store(text,text) from public,anon,authenticated;
+create or replace function public.food_diary_register_store(name_input text,address_input text)
+returns jsonb language plpgsql security definer set search_path='' as $$
+begin
+  if to_regclass('food_diary.photo_signing') is not null then
+    if exists(select from food_diary.photo_signing) then raise sqlstate 'PT403'; end if;
+  end if;
+  return food_diary.register_observed_store(name_input,address_input);
+end $$;
 revoke all on function public.food_diary_register_store(text,text) from public, anon;
 grant execute on function public.food_diary_register_store(text,text) to authenticated;
 commit;

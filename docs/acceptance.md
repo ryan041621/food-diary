@@ -7,7 +7,7 @@
 | AUTH-01 | diary_api, profile, public_feed, social_login | 공급자별 실계정 재로그인, 네이버 사용자 식별, iOS 애플 연동 |
 | HOME-01 | growth_card, hosted_visits, rankings | 실제 계정으로 권한 거부 후 작성과 순위 갱신 확인 |
 | REV-01 | core, supabase-visits, visit_reviews, hosted-worker | 비공개 R2와 서명 키 연결 후 파일 등록과 삭제 |
-| STORE-01 / SEARCH-01 | store-history, store_management, location_review | 등록 증거 검수, 네이버 별도 결과·지도 및 비용 상한 |
+| STORE-01 / SEARCH-01 | store-history, store_management, location_review, store-submissions, store_requests | 실기기 간판 사진과 심사, 네이버 별도 결과·지도 및 비용 상한 |
 | MENU-01 | menu-boards, store_menus, menu_boards | 실제 메뉴판 촬영·투표·승인, OCR 공급사와 비용 검토 |
 | GPS-01 | verification, visit_reviews, location_review | 실내·지하 오차와 권한 거부, 독립 재방문 증거 실기기 확인 |
 | XP-01 | core, supabase-visits, verification | 여러 DB 연결에서 같은 방문 동시 등록 |

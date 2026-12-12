@@ -124,6 +124,11 @@ class DiaryApi {
         headers: {'Content-Type': 'application/json', 'If-Match': '"$version"'});
   }
 
+  Future<void> putStoreEvidence(String id, MealPhoto photo) async {
+    await _request('PUT',origin.resolve('/v1/store-evidence/$id'),
+        bytes:photo.bytes,headers:{'Content-Type':photo.contentType});
+  }
+
   Future<void> putBoard(String id, MealPhoto photo) async {
     await _request('PUT',origin.resolve('/v1/menu-boards/$id'),
         bytes:photo.bytes,headers:{'Content-Type':photo.contentType});

@@ -1,0 +1,242 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'diary_api.dart';
+import 'meal_photo.dart';
+import 'menu_queue.dart';
+
+class StoreRequests extends StatefulWidget {
+  const StoreRequests({
+    super.key,
+    required this.api,
+    this.admin = false,
+    this.initialName,
+    this.pick = pickMealPhoto,
+  });
+  final DiaryApi api;
+  final bool admin;
+  final String? initialName;
+  final Future<MealPhoto?> Function() pick;
+  @override
+  State<StoreRequests> createState() => _StoreRequestsState();
+}
+
+class _StoreRequestsState extends State<StoreRequests> {
+  final fields = List.generate(4, (_) => TextEditingController());
+  final reason = TextEditingController();
+  bool busy = false;
+  late bool form = widget.initialName != null && !widget.admin;
+  String key = requestKey(), photoId = photoIdKey(), message = '';
+  MealPhoto? photo;
+  List<Json> items = [];
+  String get path =>
+      widget.admin ? '/admin/store-submissions' : '/store-submissions';
+  @override
+  void initState() {
+    super.initState();
+    fields.first.text = widget.initialName ?? '';
+    if (!form) run(load);
+  }
+
+  @override
+  void dispose() {
+    for (final f in [...fields, reason]) {
+      f.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> run(Future<void> Function() action) async {
+    if (busy) return;
+    setState(() {
+      busy = true;
+      message = '';
+    });
+    try {
+      await action();
+    } catch (e) {
+      message += e is ApiFailure ? e.message : '연결을 확인하고 다시 시도해 주세요.';
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> load() async {
+    final data = await widget.api.get(path);
+    items = objects(data['items']).toList();
+  }
+
+  Future<void> choose() async {
+    final file = await widget.pick();
+    if (file == null) return;
+    photo = file;
+    photoId = photoIdKey();
+    key = requestKey();
+  }
+
+  Future<void> submit() async {
+    final values = fields.map((f) => f.text.trim()).toList();
+    final lat = double.tryParse(values[2]), lng = double.tryParse(values[3]);
+    if (values.contains('') ||
+        lat == null ||
+        !lat.isFinite ||
+        lat.abs() > 90 ||
+        lng == null ||
+        !lng.isFinite ||
+        lng.abs() > 180 ||
+        photo == null) {
+      message = '식당 이름, 주소, 좌표와 사진을 확인해 주세요.';
+      return;
+    }
+    await widget.api.putStoreEvidence(photoId, photo!);
+    if (!mounted) return;
+    await widget.api.post(path, {
+      'name': values.first,
+      'address': values[1],
+      'lat': lat,
+      'lng': lng,
+      'evidenceUploadId': photoId,
+    }, key);
+    if (!mounted) return;
+    form = false;
+    photo = null;
+    message = '접수 내역을 확인해 주세요. 승인 후 검색에서 식당을 선택할 수 있어요. ';
+    await load();
+  }
+
+  Future<void> decide(Json row, bool approve) async {
+    reason.clear();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text("${row['name']} · ${approve ? '승인' : '반려'}"),
+        content: TextField(
+          controller: reason,
+          maxLength: 500,
+          decoration: const InputDecoration(labelText: '신청자에게 보일 검토 사유'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('취소'),
+          ),
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: reason,
+            builder: (_, v, _) => FilledButton(
+              onPressed: v.text.trim().isEmpty
+                  ? null
+                  : () => Navigator.pop(ctx, true),
+              child: const Text('결정 저장'),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await run(() async {
+      await widget.api.put("$path/${row['id']}", {
+        'approve': approve,
+        'reason': reason.text.trim(),
+      });
+      items.remove(row);
+      message = '검토 결과를 저장했어요. ';
+      await load();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: Text(
+        form
+            ? '새 식당 등록'
+            : widget.admin
+            ? '식당 등록 검토'
+            : '내 식당 신청',
+      ),
+      actions: [
+        if (!form)
+          IconButton(
+            onPressed: busy ? null : () => run(load),
+            tooltip: '새로고침',
+            icon: const Icon(Icons.refresh),
+          ),
+      ],
+    ),
+    body: Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 500),
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            if (busy) const LinearProgressIndicator(),
+            if (form) ...[
+              const Text(
+                '직접 확인한 식당 정보와 식당 위치를 입력하세요. 지도 검색 결과를 복사하거나 내 현재 위치를 입력하지 마세요.',
+              ),
+              for (int i = 0; i < 4; i++)
+                TextField(
+                  controller: fields[i],
+                  enabled: !busy,
+                  maxLength: [120, 240, 24, 24][i],
+                  keyboardType: i < 2
+                      ? TextInputType.text
+                      : const TextInputType.numberWithOptions(
+                          decimal: true,
+                          signed: true,
+                        ),
+                  onChanged: (_) => key = requestKey(),
+                  decoration: InputDecoration(
+                    labelText: ['식당 이름', '식당 주소', '식당 위도', '식당 경도'][i],
+                  ),
+                ),
+              const Text(
+                '직접 찍은 간판 사진을 첨부하세요. 얼굴, 차량 번호, 영수증이 보이지 않게 해 주세요. 검토 중 담당자에게만 공유됩니다.',
+              ),
+              if (photo != null) Image.memory(photo!.bytes, height: 130),
+              OutlinedButton(
+                onPressed: busy ? null : () => run(choose),
+                child: Text(photo == null ? '간판 사진 선택' : '사진 변경'),
+              ),
+              FilledButton(
+                onPressed: busy ? null : () => run(submit),
+                child: const Text('등록 검토 요청'),
+              ),
+            ],
+            if (message.isNotEmpty) Text(message),
+            if (!form && !busy && items.isEmpty && message.isEmpty)
+              const Text('신청 내역이 없어요.'),
+            for (final row in items)
+              ExpansionTile(
+                key: ValueKey(row['id']),
+                title: Text(
+                  "${row['name']} · ${const {'accepted': '승인', 'pending': '검토 중', 'rejected': '반려'}[row['status']]}",
+                ),
+                subtitle: Text(row['address'] as String),
+                children: [
+                  if (row['reason'] != null) Text("검토 사유 · ${row['reason']}"),
+                  if (row['decidedAt'] != null)
+                    Text(
+                      "처리일 · ${koreanDate(DateTime.parse(row['decidedAt'] as String))}",
+                    ),
+                  if (row['evidenceUploadId'] case final String id
+                      when widget.admin) ...[
+                    Text("신청 좌표 · ${row['lat']}, ${row['lng']}"),
+                    BoardPreview(api: widget.api, id: id, storeEvidence: true),
+                    Wrap(
+                      children: [
+                        for (final approve in [false, true])
+                          TextButton(
+                            onPressed: busy ? null : () => decide(row, approve),
+                            child: Text(approve ? '승인' : '반려'),
+                          ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+}

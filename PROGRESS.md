@@ -65,7 +65,7 @@ Flutter 12개와 Node 10개, 웹 빌드를 통과했습니다. 사진 조회 실
 
 로그인 후 레벨, 누적 XP, 다음 레벨까지 남은 XP, 오늘의 방문 보상 횟수와 일일·주간·월간 기록 미션을 표시합니다. 새 리뷰를 저장하면 방문 XP와 미션 XP를 구분해 안내합니다. 일반 방문은 서버 접수일로 XP를 계산하며 사용자가 고른 날짜는 지출과 다이어리에 유지합니다. 주간 미션은 한국 시간 월요일에 초기화합니다. 누적 기준 51 XP부터 2레벨이며, 현재 상한은 100레벨입니다.
 
-DB 검증에는 회원 분리, 과거 방문 날짜 보정, 미션 중복 방지, 주간·월간 경계와 XP 회수가 포함됩니다. 앱에서는 성장 기록 재시도와 최고 레벨을 확인했습니다. 운영 SQL 묶음은 supabase-visits → register-store → menu-candidates → visit-calendar → profile → visit-reviews → public-feed → social → moderation → sanctions → verification → rankings → menu-boards → growth → receipts → store-history → location-review 순서입니다. 기본 방문 SQL만 나중에 개별 적용하면 메뉴 검색 함수가 이전 정의로 덮어써지므로 묶음 순서를 유지합니다.
+DB 검증에는 회원 분리, 과거 방문 날짜 보정, 미션 중복 방지, 주간·월간 경계와 XP 회수가 포함됩니다. 앱에서는 성장 기록 재시도와 최고 레벨을 확인했습니다. 운영 SQL 묶음은 supabase-visits → register-store → menu-candidates → visit-calendar → profile → visit-reviews → public-feed → social → moderation → sanctions → verification → rankings → menu-boards → growth → receipts → store-history → location-review → store-submissions 순서입니다. 기본 방문 SQL만 나중에 개별 적용하면 메뉴 검색 함수가 이전 정의로 덮어써지므로 묶음 순서를 유지합니다.
 
 ## 프로필과 기록 배지
 
@@ -133,7 +133,11 @@ DB 검증에는 회원 분리, 과거 방문 날짜 보정, 미션 중복 방지
 
 ## 웹 소셜 로그인
 
-[웹 로그인 설정](docs/api.md#웹-소셜-로그인)과 [콜백 테스트](app/test/social_login_test.dart)를 추가했습니다. 미설정 시 기존 이메일 로그인만 표시합니다. 카카오·구글·네이버·Apple 앱 등록이나 실제 계정 연결은 진행하지 않았습니다. 다음 작업은 신규 식당 등록 근거와 검토 이력입니다.
+[웹 로그인 설정](docs/api.md#웹-소셜-로그인)과 [콜백 테스트](app/test/social_login_test.dart)를 추가했습니다. 미설정 시 기존 이메일 로그인만 표시합니다. 카카오·구글·네이버·Apple 앱 등록이나 실제 계정 연결은 진행하지 않았습니다.
+
+## 신규 식당 등록 검토
+
+[신청 절차와 전환 주의사항](docs/api.md#식당-등록-신청)을 기록했습니다. 사진 기능이 켜지면 검색 후 새 식당 등록에서 직접 확인한 좌표와 간판 사진을 제출합니다. 본인 신청은 직접 승인할 수 없습니다. 검토 후 승인된 식당만 검색할 수 있습니다. 운영 전 독립된 담당자 지정과 사진 저장소 설정이 필요합니다. [12월 12일 일일보고서](docs/reports/2026-12-12.md)
 
 ## 운영 반영 대기
 
