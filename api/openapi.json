@@ -1003,6 +1003,7 @@
             "type": "string",
             "minLength": 1
           },
+          "days": {"type":"integer","minimum":1,"maximum":365,"description":"restrict 조치에 필요한 기간"},
           "expectedVersion": {
             "type": "integer",
             "minimum": 1
@@ -4364,6 +4365,27 @@
             }
           }
         }
+      }
+    },
+    "/me/sanctions": {
+      "get": {"operationId":"getMySanctions","summary":"본인 조치와 이의 신청 결과 조회","responses":{"200":{"description":"본인 내역"}}}
+    },
+    "/admin/appeals": {
+      "get": {"operationId":"getPendingAppeals","summary":"검토 대기 이의 신청","responses":{"200":{"description":"이의 신청 목록"}}}
+    },
+    "/admin/appeals/{appealId}/actions": {
+      "post": {
+        "operationId":"decideAppeal",
+        "summary":"이의 신청 승인 또는 기각",
+        "parameters":[
+          {"name":"appealId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},
+          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":16,"maxLength":128}}
+        ],
+        "requestBody":{"required":true,"content":{"application/json":{"schema":{
+          "type":"object","required":["action","reason","expectedVersion"],"additionalProperties":false,
+          "properties":{"action":{"enum":["accept","reject"]},"reason":{"type":"string","minLength":1,"maxLength":1000},"expectedVersion":{"type":"integer","minimum":1}}
+        }}}},
+        "responses":{"200":{"description":"처리 완료"},"409":{"description":"중복 또는 버전 충돌"}}
       }
     },
     "/appeals": {

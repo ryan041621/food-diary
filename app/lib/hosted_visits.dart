@@ -379,6 +379,10 @@ class _HostedVisitsState extends State<HostedVisits> {
                 visitId.text = visit['id'] as String;
                 run(read);
               }),
+          TextButton(onPressed: busy ? null : () async {
+            await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => SanctionsPage(api:widget.api)));
+            if(mounted)setState(()=>growthVersion++);
+          },child:const Text('내 이용 내역 · 이의 신청')),
           TextButton(onPressed: busy ? null : () => setState(() { logout(); message = ''; }), child: const Text('로그아웃')),
         ],
         if (busy) const LinearProgressIndicator(),

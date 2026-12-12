@@ -71,6 +71,17 @@ test('Workers runtime forwards authenticated visit creation to the Supabase RPC'
     assert.equal((await social(adminPath,'POST',{...decision,...invalid})).status,400);
   assert.equal((await social(adminPath,'POST',decision)).status,200);
   assert.deepEqual(upstream.data,{report_input:storeId,action_input:'hide',reason_input:'test',version_input:1,key_input:storeId});
+  for(const days of [0,null,366,1.2])assert.equal((await social(adminPath,'POST',{...decision,action:'restrict',days})).status,400);
+  assert.equal((await social(adminPath,'POST',{...decision,action:'restrict',days:2})).status,200);
+  assert.equal(upstream.data.days_input,2);
+  assert.equal((await social('me/sanctions','GET')).status,200);
+  assert.equal(upstream.data.admin_input,false);
+  assert.equal((await social('admin/appeals','GET')).status,200);
+  assert.equal(upstream.data.admin_input,true);
+  assert.equal((await social('appeals','POST',{sanctionId:storeId,reason:'appeal'})).status,202);
+  assert.equal(upstream.data.sanction_input,storeId);
+  assert.equal((await social('admin/appeals/'+storeId+'/actions','POST',{...decision,action:'accept'})).status,200);
+  assert.equal(upstream.data.appeal_input,storeId);
 
   const progress = await worker.dispatchFetch('http://localhost/v1/me/progress',{headers:{Authorization:'Bearer test'}});
   assert.equal(progress.status,200);

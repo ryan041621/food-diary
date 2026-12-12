@@ -70,7 +70,8 @@ begin
   if actor is null then raise sqlstate 'PT401'; end if;
   select greatest(0,
     coalesce((select sum(l.delta) from food_diary.visit_xp_slots s
-      join food_diary.visit_xp_ledger l on l.visit_id = s.visit_id where s.member_id = actor),0)
+      join food_diary.visit_xp_ledger l on l.visit_id = s.visit_id where s.member_id = actor
+        and not exists(select from food_diary.sanctions x where x.visit_id=s.visit_id and x.kind='revoke_xp' and x.overturned_at is null)),0)
     + coalesce((select sum(xp) from food_diary.record_mission_credits where member_id = actor),0))
     into total;
   lvl := food_diary.level_for_xp(total);

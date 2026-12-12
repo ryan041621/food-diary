@@ -50,7 +50,10 @@ export default {
     if (block && !uuid.test(block)) return error(400,'VALIDATION_ERROR','대상을 확인해 주세요.');
     const adminList = request.method==='GET' && path==='/v1/admin/reports';
     const moderate = request.method==='POST' && /^\/v1\/admin\/reports\/([^/]+)\/actions$/.exec(path)?.[1];
-    if (!adminList && !moderate && !social && !publicRead && !blocks && !block && !profile && !progress && !reviews && !saveReview && !changeReview && !photo && !menus && !register && !create && !search && !list && !read) return error(404, 'NOT_FOUND', '경로를 확인해 주세요.');
+    const notices=request.method==='GET' && ['/v1/me/sanctions','/v1/admin/appeals'].includes(path);
+    const appeal=request.method==='POST' && path==='/v1/appeals';
+    const resolveAppeal=request.method==='POST' && /^\/v1\/admin\/appeals\/([^/]+)\/actions$/.exec(path)?.[1];
+    if (!notices && !appeal && !resolveAppeal && !adminList && !moderate && !social && !publicRead && !blocks && !block && !profile && !progress && !reviews && !saveReview && !changeReview && !photo && !menus && !register && !create && !search && !list && !read) return error(404, 'NOT_FOUND', '경로를 확인해 주세요.');
     const authorization = request.headers.get('authorization');
     if (((!publicRead && !listComments) || authorization !== null) && !/^Bearer \S+$/i.test(authorization ?? '')) return error(401, 'UNAUTHORIZED', '로그인이 필요합니다.');
     if (photo) {
@@ -68,18 +71,44 @@ export default {
       rpc='food_diary_admin_reports';
       payload={status_input:status,cursor_input:cursor};
     }
-    if (moderate) {
+    if (notices) {
+      rpc='food_diary_sanctions';
+      payload={admin_input:path==='/v1/admin/appeals'};
+    }
+    if (appeal || resolveAppeal || moderate) {
       const key=request.headers.get('Idempotency-Key');
       const data=await request.json().catch(()=>null);
-      if (!uuid.test(moderate) || !key || key.length<16 || key.length>128 ||
-        !['dismiss','hide','restore'].includes(data?.action) ||
-        typeof data.reason!=='string' || !data.reason.trim() || [...data.reason.trim()].length>1000 ||
-        !Number.isInteger(data.expectedVersion) || data.expectedVersion<1 || data.expectedVersion>=2147483647 ||
-        Object.keys(data).some(k=>!['action','reason','expectedVersion'].includes(k)))
-        return error(400,'VALIDATION_ERROR','조치와 처리 사유를 확인해 주세요.');
-      rpc='food_diary_moderate';
-      payload={report_input:moderate,action_input:data.action,reason_input:data.reason.trim(),
-        version_input:data.expectedVersion,key_input:key};
+      const invalid=()=>error(400,'VALIDATION_ERROR','조치와 사유를 확인해 주세요.');
+      if (!key || key.length<16 || key.length>128 || typeof data?.reason!=='string'
+        || !data.reason.trim() || [...data.reason.trim()].length>1000) return invalid();
+      payload={reason_input:data.reason.trim(),key_input:key};
+      if (appeal) {
+        if (typeof data.sanctionId!=='string' || !uuid.test(data.sanctionId)
+          || Object.keys(data).some(k=>!['sanctionId','reason'].includes(k))) return invalid();
+        rpc='food_diary_appeal';
+        payload.sanction_input=data.sanctionId;
+      } else {
+        const actions=resolveAppeal?['accept','reject']:['dismiss','hide','restore','warn','restrict','revoke_xp'];
+        if (!uuid.test(moderate || resolveAppeal) || !actions.includes(data.action)
+          || !Number.isInteger(data.expectedVersion) || data.expectedVersion<1 || data.expectedVersion>=2147483647
+          || Object.keys(data).some(k=>!['action','reason','expectedVersion','days'].includes(k))) return invalid();
+        if (data.action==='restrict') {
+          if (!Number.isInteger(data.days) || data.days<1 || data.days>365) return invalid();
+        } else if (data.days!=null) return invalid();
+        payload.action_input=data.action;
+        payload.version_input=data.expectedVersion;
+        if (resolveAppeal) {
+          rpc='food_diary_decide_appeal';
+          payload.appeal_input=resolveAppeal;
+        } else {
+          payload.report_input=moderate;
+          rpc='food_diary_moderate';
+          if (['warn','restrict','revoke_xp'].includes(data.action)) {
+            rpc='food_diary_sanction';
+            payload.days_input=data.days ?? null;
+          }
+        }
+      }
     }
     if (reaction) {
       rpc='food_diary_react';
@@ -239,6 +268,9 @@ export default {
       if (response.status === 401 || response.status === 403) return error(response.status, 'UNAUTHORIZED', '접근 권한을 확인해 주세요.');
       if (response.status === 404 && (saveReview || changeReview))
         return error(404,'NOT_FOUND','방문 또는 리뷰를 찾을 수 없어요.');
+      if (response.status===423) return error(423,'RESTRICTED','커뮤니티 이용 제한 중입니다. 내 이용 내역을 확인해 주세요.');
+      if ((appeal || resolveAppeal) && response.status===409) return error(409,'APPEAL_CONFLICT','이미 접수되었거나 처리된 이의 신청입니다.');
+      if ((appeal || resolveAppeal) && response.status===404) return error(404,'NOT_FOUND','해당 내역을 찾을 수 없어요.');
       if (moderate && response.status===409)
         return error(409,'STALE_REPORT','이미 처리됐거나 상태가 변경됐어요. 목록을 새로고침해 주세요.');
       if (moderate && response.status===404) return error(404,'NOT_FOUND','신고를 찾을 수 없어요.');
@@ -249,7 +281,7 @@ export default {
       if (response.status === 409) return error(409, 'IDEMPOTENCY_CONFLICT', '다른 요청에서 사용한 키입니다.');
       if (social && response.status===404) return error(404,'NOT_FOUND','더 이상 접근할 수 없어요.');
       if (block && response.status === 404) return error(404,'NOT_FOUND','회원을 찾을 수 없어요.');
-      if ((publicRead || block || social || adminList || moderate) && response.status === 400) return error(400,'VALIDATION_ERROR','요청 내용을 확인해 주세요.');
+      if ((publicRead || block || social || adminList || moderate || appeal || resolveAppeal) && response.status === 400) return error(400,'VALIDATION_ERROR','요청 내용을 확인해 주세요.');
       if (profile && response.status === 400) return error(400,'VALIDATION_ERROR','프로필 입력값을 확인해 주세요.');
       if (response.status === 400) return error(400, 'VALIDATION_ERROR', '방문 입력값을 확인해 주세요.');
       if (!response.ok) throw Error();
@@ -275,7 +307,7 @@ export default {
       if (profile && visit?.needsNickname === true)
         return error(404,'PROFILE_REQUIRED','닉네임을 설정해 주세요.');
       if (!visit) return error(404, 'NOT_FOUND', '방문 기록을 찾을 수 없습니다.');
-      return Response.json(visit, {status:report ? 202 : create || saveReview || (commentId && !listComments) ? 201 : 200, headers:{'cache-control':'private, no-store'}});
+      return Response.json(visit, {status:report || appeal ? 202 : create || saveReview || (commentId && !listComments) ? 201 : 200, headers:{'cache-control':'private, no-store'}});
     } catch {
       return error(503, 'PROVIDER_UNAVAILABLE', 'Supabase 연결 또는 DB 설정을 확인해 주세요.');
     }

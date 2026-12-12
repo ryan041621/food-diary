@@ -2,7 +2,17 @@ import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
 
-const _actions = {'hide': '숨김', 'restore': '숨김 해제', 'dismiss': '조치 없이 종결'};
+const _actions = {
+  'warn': '경고',
+  'restrict': '커뮤니티 이용 제한',
+  'revoke_xp': '방문 XP 회수',
+  'accept': '이의 수용',
+  'reject': '이의 기각',
+  'appeal': '이의 신청',
+  'hide': '숨김',
+  'restore': '숨김 해제',
+  'dismiss': '조치 없이 종결',
+};
 const _targets = {
   'review': '리뷰',
   'comment': '댓글',
@@ -126,6 +136,13 @@ class _ReportQueueState extends State<ReportQueue> {
                         (kind == 'review' || kind == 'comment') &&
                         item['content'] != null)
                       'hide',
+                    if (!closed &&
+                        ['review', 'comment', 'member'].contains(kind) &&
+                        item['content'] != null) ...[
+                      'warn',
+                      'restrict',
+                      if (kind == 'review') 'revoke_xp',
+                    ],
                     if (!closed) 'dismiss',
                     if (closed && item['canRestore'] == true) 'restore',
                   ])
@@ -146,6 +163,24 @@ class _ReportQueueState extends State<ReportQueue> {
     appBar: AppBar(
       title: Text(widget.canAct ? '신고 검토' : '신고 감사'),
       actions: [
+        TextButton(
+          onPressed: busy
+              ? null
+              : () async {
+                  await Navigator.push(
+                    context,
+                    MaterialPageRoute<void>(
+                      builder: (_) => SanctionsPage(
+                        api: widget.api,
+                        admin: true,
+                        canAct: widget.canAct,
+                      ),
+                    ),
+                  );
+                  if (mounted) await load();
+                },
+          child: const Text('이의 심사'),
+        ),
         IconButton(
           onPressed: busy ? null : () => load(),
           tooltip: '새로고침',
@@ -229,6 +264,7 @@ class _Decision extends StatefulWidget {
 
 class _DecisionState extends State<_Decision> {
   final reason = TextEditingController();
+  final days = TextEditingController();
   String key = requestKey();
   String? error;
   bool busy = false;
@@ -236,12 +272,19 @@ class _DecisionState extends State<_Decision> {
   @override
   void dispose() {
     reason.dispose();
+    days.dispose();
     super.dispose();
   }
 
   Future<void> submit() async {
+    final duration = int.tryParse(days.text.trim());
+    if (widget.action == 'restrict' &&
+        (duration == null || duration < 1 || duration > 365)) {
+      setState(() => error = '제한 기간은 1~365일로 입력해 주세요.');
+      return;
+    }
     if (reason.text.trim().isEmpty) {
-      setState(() => error = '처리 근거를 입력해 주세요.');
+      setState(() => error = '사유를 입력해 주세요.');
       return;
     }
     setState(() {
@@ -249,12 +292,25 @@ class _DecisionState extends State<_Decision> {
       error = null;
     });
     try {
-      await widget.api.post("/admin/reports/${widget.item['id']}/actions", {
-        'action': widget.action,
+      final filing = widget.action == 'appeal';
+      final deciding = ['accept', 'reject'].contains(widget.action);
+      final path = filing
+          ? '/appeals'
+          : deciding
+          ? "/admin/appeals/${widget.item['appealId']}/actions"
+          : "/admin/reports/${widget.item['id']}/actions";
+      await widget.api.post(path, {
         'reason': reason.text.trim(),
-        'expectedVersion': widget.item['version'],
+        if (filing)
+          'sanctionId': widget.item['id']
+        else ...{
+          'action': widget.action,
+          'expectedVersion': widget.item['version'],
+          if (widget.action == 'restrict') 'days': duration,
+        },
       }, key);
-      if (mounted) Navigator.pop(context, '처리 이력을 저장했어요.');
+      if (mounted)
+        Navigator.pop(context, filing ? '이의 신청을 접수했어요.' : '처리 이력을 저장했어요.');
     } catch (e) {
       if (!mounted) return;
       if (e is ApiFailure && [401, 403, 404, 409].contains(e.status)) {
@@ -275,6 +331,26 @@ class _DecisionState extends State<_Decision> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (widget.action == 'restrict') ...[
+            const Text('공개 리뷰 등록과 공개 전환, 댓글, 팔로우, 좋아요를 제한합니다.'),
+            TextField(
+              controller: days,
+              enabled: !busy,
+              keyboardType: TextInputType.number,
+              onChanged: (_) => key = requestKey(),
+              decoration: const InputDecoration(labelText: '제한 기간 (일)'),
+            ),
+          ],
+          if (widget.action == 'revoke_xp')
+            const Text('이 리뷰가 속한 방문의 기본 XP와 인증 보너스를 회수합니다.'),
+          if ([
+            'warn',
+            'restrict',
+            'revoke_xp',
+            'accept',
+            'reject',
+          ].contains(widget.action))
+            const Text('사유가 해당 회원에게 표시됩니다. 신고자 정보는 입력하지 마세요.'),
           if (widget.action == 'restore')
             const Text('작성자가 공개한 콘텐츠는 다시 노출될 수 있어요.'),
           TextField(
@@ -283,7 +359,10 @@ class _DecisionState extends State<_Decision> {
             maxLength: 1000,
             maxLines: 4,
             onChanged: (_) => key = requestKey(),
-            decoration: InputDecoration(labelText: '처리 근거', errorText: error),
+            decoration: InputDecoration(
+              labelText: widget.action == 'appeal' ? '이의 신청 사유' : '처리 근거',
+              errorText: error,
+            ),
           ),
         ],
       ),
@@ -295,5 +374,126 @@ class _DecisionState extends State<_Decision> {
       ),
       FilledButton(onPressed: busy ? null : submit, child: const Text('확인')),
     ],
+  );
+}
+
+class SanctionsPage extends StatefulWidget {
+  const SanctionsPage({
+    super.key,
+    required this.api,
+    this.admin = false,
+    this.canAct = false,
+  });
+  final DiaryApi api;
+  final bool admin;
+  final bool canAct;
+
+  @override
+  State<SanctionsPage> createState() => _SanctionsPageState();
+}
+
+class _SanctionsPageState extends State<SanctionsPage> {
+  Future<Json>? data;
+
+  void refresh() => setState(() {
+    data = null;
+  });
+  Future<void> open(Json item, String action) async {
+    final result = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _Decision(api: widget.api, item: item, action: action),
+    );
+    if (!mounted || result == null) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result)));
+    refresh();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: Text(widget.admin ? '이의 심사' : '내 이용 내역'),
+      actions: [
+        IconButton(
+          onPressed: refresh,
+          icon: const Icon(Icons.refresh),
+          tooltip: '새로고침',
+        ),
+      ],
+    ),
+    body: FutureBuilder<Json>(
+      future: data ??= widget.api.get(
+        widget.admin ? '/admin/appeals' : '/me/sanctions',
+      ),
+      builder: (_, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done)
+          return const Center(child: CircularProgressIndicator());
+        if (snapshot.hasError)
+          return Center(
+            child: TextButton(
+              onPressed: refresh,
+              child: const Text('내역 다시 불러오기'),
+            ),
+          );
+        final rows = objects(snapshot.requireData['items']);
+        if (rows.isEmpty)
+          return Center(
+            child: Text(widget.admin ? '심사할 이의 신청이 없어요.' : '받은 조치가 없어요.'),
+          );
+        return Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: rows.length,
+              itemBuilder: (_, i) {
+                final item = rows[i];
+                return Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          "${_actions[item['kind']]} · ${_time(item['createdAt'] as String)}",
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                        Text("사유 · ${item['reason']}"),
+                        if (item['expiresAt'] case final String expires)
+                          Text("제한 종료 · ${_time(expires)} (한국 시간)"),
+                        if (item['xp'] != null) Text("대상 XP · ${item['xp']}"),
+                        if (item['appeal'] != null)
+                          Text("신청 사유 · ${item['appeal']}"),
+                        if (item['decision'] != null)
+                          Text(
+                            "${_actions[item['decision']]} · ${item['decisionReason']}",
+                          )
+                        else if (widget.admin && widget.canAct)
+                          Wrap(
+                            children: [
+                              for (final action in ['accept', 'reject'])
+                                TextButton(
+                                  onPressed: () => open(item, action),
+                                  child: Text(_actions[action]!),
+                                ),
+                            ],
+                          )
+                        else if (item['appealId'] == null)
+                          TextButton(
+                            onPressed: () => open(item, 'appeal'),
+                            child: const Text('이의 신청'),
+                          )
+                        else
+                          const Text('심사 대기 중'),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+      },
+    ),
   );
 }

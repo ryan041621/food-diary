@@ -261,6 +261,62 @@ test('Supabase visit RPC scopes reads and idempotent writes to the authenticated
   await assert.rejects(comment('test'),{code:'42501'});
   await db.exec("set role authenticated");
   const asMember = id=>db.query("select set_config('test.subject',$1,false)",[id]);
+  const actions=async admin=>(await db.query("select public.food_diary_sanctions($1) as result",[admin])).rows[0].result.items;
+  await asMember(secondProfile.id);
+  await assert.rejects(actions(true),{code:'PT403'});
+  for(const kind of ['warn','restrict','revoke_xp']){
+    await asMember(secondProfile.id);
+    const targetReport=(await db.query("select public.food_diary_report('review',$1,'case',$2) as r",[saved.id,crypto.randomUUID()])).rows[0].r;
+    const actionKey=crypto.randomUUID();
+    const sanction=async days=>(await db.query("select public.food_diary_sanction($1,$2,'notice',1,$3,$4) as result",[targetReport.id,kind,actionKey,days])).rows[0].result;
+    await assert.rejects(sanction(null),{code:'PT403'});
+    await asMember(reviewer.id);
+    if(kind==='restrict')await assert.rejects(sanction(null),{code:'PT400'});
+    const days=kind==='restrict'?3:null;
+    assert.deepEqual(await sanction(days),await sanction(days));
+    assert.deepEqual(await actions(false),[]);
+    await asMember(owner);
+    const sanctionId=(await actions(false)).find(i=>i.kind===kind).id;
+    if(kind==='restrict'){
+      await assert.rejects(comment('test'),{code:'PT423'});
+      await assert.rejects(react('like',true),{code:'PT423'});
+      await assert.rejects(db.query("select public.food_diary_react('follow',$1,true)",[secondProfile.id]),{code:'PT423'});
+      await db.exec('reset role');
+      await db.query("update food_diary.sanctions set expires_at=now()-interval '1 minute' where id=$1",[sanctionId]);
+      await db.exec('set role authenticated');
+      assert.equal((await actions(false)).find(i=>i.id===sanctionId).expired,true);
+      await react('like',true);
+      await react('like',false);
+      await db.exec('reset role');
+      await db.query("update food_diary.sanctions set expires_at=now()+interval '3 days' where id=$1",[sanctionId]);
+      await db.exec('set role authenticated');
+      await change('private');
+      await assert.rejects(change('public'),{code:'PT423'});
+      assert.equal((await reviews()).items.length,2);
+    }
+    if(kind==='revoke_xp'){
+      assert.equal((await progress()).xp,10);
+      assert.equal((await progress()).todaySlotsUsed,1);
+    }
+    const appealKey=crypto.randomUUID();
+    const appeal=async ()=>(await db.query("select public.food_diary_appeal($1,'dispute',$2) as result",[sanctionId,appealKey])).rows[0].result;
+    const submitted=await appeal();
+    assert.deepEqual(await appeal(),submitted);
+    await asMember(secondProfile.id);
+    await assert.rejects(appeal(),{code:'PT404'});
+    const decisionKey=crypto.randomUUID();
+    const decide=async action=>(await db.query("select public.food_diary_decide_appeal($1,$2,'decision',2,$3) as result",[submitted.id,action,decisionKey])).rows[0].result;
+    await assert.rejects(decide('accept'),{code:'PT403'});
+    await asMember(reviewer.id);
+    assert.equal((await actions(true))[0].appealId,submitted.id);
+    const decision=kind==='warn'?'reject':'accept';
+    assert.deepEqual(await decide(decision),await decide(decision));
+    assert.deepEqual(await actions(true),[]);
+    await asMember(owner);
+    assert.equal((await actions(false)).find(i=>i.id===sanctionId).decision,decision);
+    if(kind==='restrict')await change('public');
+    assert.equal((await progress()).xp,50);
+  }
   await asMember(owner);
   await block(secondProfile.id,true);
   assert.deepEqual(await comments(),[]);

@@ -66,5 +66,14 @@
 
 - auditor는 검토 대기와 처리 완료 내역을 조회합니다. moderator는 조회와 처리 모두 가능합니다. API는 요청마다 DB에서 권한을 확인합니다.
 - `GET /v1/admin/reports?status=pending` 또는 `status=closed`는 20건씩 반환합니다. 다음 요청의 cursor에 nextCursor를 전달합니다. 신고자의 ID, 결제액, 비공개·삭제 리뷰의 원문은 제공하지 않습니다.
-- `POST /v1/admin/reports/{reportId}/actions`는 Idempotency-Key와 action, reason, expectedVersion을 받습니다. 현재 제공하는 조치는 dismiss, hide, restore입니다. 숨김은 리뷰와 댓글에 적용하며, 해당 신고로 숨긴 콘텐츠만 복구할 수 있습니다. 숨김 해제는 작성자의 공개 범위와 삭제 상태를 유지합니다.
+- `POST /v1/admin/reports/{reportId}/actions`는 Idempotency-Key와 action, reason, expectedVersion을 받습니다. 기본 조치는 dismiss, hide, restore이며 제재 조치는 아래에서 설명합니다. 숨김은 리뷰와 댓글에 적용하며, 해당 신고로 숨긴 콘텐츠만 복구할 수 있습니다. 숨김 해제는 작성자의 공개 범위와 삭제 상태를 유지합니다.
 - 처리는 신고 행 잠금, 버전 검사, 콘텐츠 상태 변경과 처리 근거 기록까지 한 트랜잭션입니다. 재시도는 최초 응답을 반환하고 오래된 버전이나 키 재사용 충돌은 409로 응답합니다.
+
+
+### 회원 조치와 이의 신청
+
+운영자가 신고 처리 시 warn(경고), restrict(커뮤니티 쓰기 제한), revoke_xp(방문 XP 회수)를 선택할 수 있습니다. 담당자가 처리 사유를 입력하며 대상 회원도 이 사유를 볼 수 있습니다. 신고자 정보나 내부 메모를 입력하지 않습니다. 제한 기간은 days로 명시하며 임시 입력 범위는 1~365일입니다. 제한 중에도 비공개 기록, 삭제, 비공개 전환, 기존 팔로우·좋아요 취소, 신고와 이의 신청이 가능합니다. 기간이 끝나면 쓰기가 자동으로 허용됩니다.
+
+- `GET /v1/me/sanctions`는 로그인한 회원의 조치와 이의 심사 결과만 반환합니다. `POST /v1/appeals`에 sanctionId와 reason을 전송합니다. 조치당 한 건을 접수하며 동일한 요청 키의 재시도를 지원합니다.
+- `GET /v1/admin/appeals`는 심사 대기 목록입니다. 감사 담당자는 조회만 가능하며 검토 담당자는 `POST /v1/admin/appeals/{appealId}/actions`에 action(accept 또는 reject), reason, expectedVersion을 전송합니다. 본인에게 내려진 조치는 직접 심사할 수 없습니다.
+- 회수는 신고된 리뷰가 속한 방문의 원장 합계를 개인 누적 XP에서 제외합니다. 기존 방문 슬롯과 미션 지급 내역은 유지합니다. 해당 이의가 수용되면 회수 상태를 해제하며 별도의 중복 보상은 없습니다. 원래 조치와 이의 판단은 감사 이력에 남습니다.

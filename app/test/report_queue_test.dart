@@ -8,6 +8,83 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  testWidgets('member appeal and moderator decision use the returned version', (
+    tester,
+  ) async {
+    var filed = false;
+    var decided = false;
+    final api = DiaryApi(
+      Uri.parse('https://worker.example'),
+      MockClient((r) async {
+        if (r.method == 'POST') {
+          expect(r.headers['Idempotency-Key'], isNotEmpty);
+          if (r.url.path == '/v1/appeals') {
+            expect(jsonDecode(r.body), {'sanctionId': 's', 'reason': 'case'});
+            filed = true;
+            return http.Response('{"id":"a","status":"pending"}', 202);
+          }
+          expect(r.url.path, '/v1/admin/appeals/a/actions');
+          expect(jsonDecode(r.body), {
+            'action': 'accept',
+            'reason': 'valid',
+            'expectedVersion': 2,
+          });
+          decided = true;
+          return http.Response('{"status":"accept"}', 200);
+        }
+        return http.Response(
+          jsonEncode({
+            'items': decided
+                ? []
+                : [
+                    {
+                      'id': 's',
+                      'kind': 'revoke_xp',
+                      'xp': 40,
+                      'reason': 'review',
+                      'version': 2,
+                      'createdAt': '2026-12-11T00:00:00Z',
+                      if (filed) 'appealId': 'a',
+                      if (filed) 'appeal': 'case',
+                    },
+                  ],
+          }),
+          200,
+        );
+      }),
+    );
+    Future<void> open(bool admin) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: SanctionsPage(
+            key: ValueKey(admin),
+            api: api,
+            admin: admin,
+            canAct: admin,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> tap(String text) async {
+      await tester.tap(find.text(text));
+      await tester.pumpAndSettle();
+    }
+
+    await open(false);
+    expect(find.text('대상 XP · 40'), findsOneWidget);
+    await tap('이의 신청');
+    await tester.enterText(find.byType(TextField), 'case');
+    await tap('확인');
+    expect(find.text('심사 대기 중'), findsOneWidget);
+    await open(true);
+    await tap('이의 수용');
+    await tester.enterText(find.byType(TextField), 'valid');
+    await tap('확인');
+    expect(decided, isTrue);
+    expect(find.text('심사할 이의 신청이 없어요.'), findsOneWidget);
+  });
   testWidgets('read-only auditor and retry-safe decisions with audit trail', (
     tester,
   ) async {
