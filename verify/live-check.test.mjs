@@ -9,6 +9,13 @@ const config={
 function fixture(overrides={}) {
   return async (url,init)=>{
     const {pathname,origin}=new URL(url);
+    if(pathname==='/auth/v1/settings'){
+      assert.equal(origin,config.project);
+      assert.equal(init.method,'GET');
+      assert.equal(init.redirect,'error');
+      assert.equal(init.headers.apikey,config.key);
+      return overrides[pathname]?.()??Response.json({external:{email:true,google:true,kakao:true,'custom:naver':true}});
+    }
     assert.equal(origin,'https://food-diary-visits.le850828.workers.dev');
     assert.equal(init.method,'GET');
     assert.equal(init.redirect,'error');
@@ -42,4 +49,23 @@ test('unexpected responses, private fields and connection errors fail without ec
   assert.equal(status(results),2);
   assert.equal(results.filter(r=>r.state==='fail').length,4);
   assert.doesNotMatch(JSON.stringify(results),/sensitive|913288|sb_publishable/);
+});
+test('provider buttons cannot prove Supabase readiness and unlisted custom providers stay pending',async()=>{
+  const results=await checkLive(fixture({
+    '/auth/v1/settings':()=>Response.json({external:{email:true,google:false,kakao:true}}),
+  }));
+  const states=Object.fromEntries(results.map(r=>[r.label,r.state]));
+  assert.equal(states['google 로그인 설정'],'fail');
+  assert.equal(states['kakao 로그인 설정'],'pass');
+  assert.equal(states['custom:naver 로그인 설정'],'pending');
+  assert.equal(status(results),2);
+});
+test('unexpected project prevents any auth settings request',async()=>{
+  let contacted=false;
+  const results=await checkLive(fixture({
+    '/visit-check/config':()=>Response.json({...config,project:'https://other.example'}),
+    '/auth/v1/settings':()=>{contacted=true;throw Error();},
+  }));
+  assert.equal(status(results),2);
+  assert.equal(contacted,false);
 });

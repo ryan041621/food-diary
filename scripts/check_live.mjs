@@ -5,6 +5,7 @@ import {pathToFileURL} from 'node:url';
 const origin = 'https://food-diary-visits.le850828.workers.dev';
 const publicFields = new Set(['id','name','address','menu','price']);
 const privateFields = ['paidKrw','receiptId','receiptUrl','latitude','longitude','foodUploadId','storageKey'];
+const project = 'https://hyvhpdhwvqxlkifgpxnk.supabase.co';
 const providers = ['google','kakao','custom:naver'];
 
 export async function checkLive(request = fetch, compareBuild = false) {
@@ -32,7 +33,7 @@ export async function checkLive(request = fetch, compareBuild = false) {
   let config;
   await check('앱 설정','/visit-check/config',async response=>{
     const data=await response.json();
-    if(response.status!==200 || data.project!=='https://hyvhpdhwvqxlkifgpxnk.supabase.co' ||
+    if(response.status!==200 || data.project!==project ||
        !data.key?.startsWith('sb_publishable_') || !Array.isArray(data.providers) ||
        typeof data.reviewsEnabled!=='boolean' || typeof data.naverEnabled!=='boolean') return false;
     config=data;
@@ -41,8 +42,26 @@ export async function checkLive(request = fetch, compareBuild = false) {
   if(config) {
     for(const [label,enabled] of [
       ['사진 저장 설정',config.reviewsEnabled],['네이버 검색 설정',config.naverEnabled],
-      ...providers.map(name=>[name+' 로그인 설정',config.providers.includes(name)]),
+
     ]) results.push({label,state:enabled?'pass':'pending'});
+    // Only the pinned project receives its own publishable key. Never follow redirects.
+    let external;
+    try {
+      const response=await request(project+'/auth/v1/settings',{
+        method:'GET',redirect:'error',signal:AbortSignal.timeout(15000),
+        headers:{'cache-control':'no-cache',apikey:config.key},
+      });
+      if(response.status===200) external=(await response.json()).external;
+    } catch { /* No error text or credentials in output. */ }
+    results.push({label:'이메일 로그인 설정',state:external?.email===true?'pass':'fail'});
+    for(const name of providers) {
+      const visible=config.providers.includes(name);
+      const active=external?.[name];
+      // Custom providers may be absent from the public settings response.
+      const state=!visible ? 'pending' : active===true ? 'pass'
+        : name==='custom:naver' && active===undefined ? 'pending' : 'fail';
+      results.push({label:name+' 로그인 설정',state});
+    }
   }
   await check('비회원 전체 검색','/v1/search?q=카페',async response=>{
     const data=await response.json();
