@@ -1,3 +1,4 @@
+import 'public_store.dart';
 import 'diary_hub.dart';
 import 'naver_search.dart';
 import 'withdrawal.dart';
@@ -149,6 +150,11 @@ class _HostedVisitsState extends State<HostedVisits> {
   @override
   void initState() {
     super.initState();
+    if (sharedStoreId(Uri.base) case final String id) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) openPublicStore(context, widget.api, id);
+      });
+    }
     if (widget.social != null) run(initializeSocial);
   }
 
@@ -492,7 +498,8 @@ class _HostedVisitsState extends State<HostedVisits> {
               ].join(' · ')),
               onTap: busy ? null : () => setState(() { selected = store; stores = null; registering = false; })),
           if (selected != null)
-            Row(children:[Expanded(child:Text(['선택한 식당', selected!['name'], if (selected!['address'] != null) selected!['address']].join(' · '))),star(selected!)]),
+            Row(children:[Expanded(child:Text(['선택한 식당', selected!['name'], if (selected!['address'] != null) selected!['address']].join(' · ' ))),IconButton(tooltip:'식당 정보 및 공유',icon:const Icon(Icons.info_outline),
+              onPressed: busy ? null : () => openPublicStore(context,widget.api,selected!['id'] as String)),star(selected!)]),
           if (widget.api.reviewsEnabled && selected?['address'] != null)
             TextButton(onPressed: busy ? null : () => Navigator.push(context, MaterialPageRoute<void>(
               builder: (_) => StoreRequests(api: widget.api, correctionOf: selected))),

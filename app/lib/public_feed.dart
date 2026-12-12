@@ -1,3 +1,4 @@
+import 'public_store.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
@@ -149,7 +150,8 @@ class _PublicFeedState extends State<PublicFeed> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ListTile(
-            title: Text(item['storeName'] as String),
+            onTap: item['storeId'] == null ? null : () => openPublicStore(context, widget.api, item['storeId'] as String),
+            title: Row(children:[Flexible(child:Text(item['storeName'] as String)),if(item['storeId']!=null) const Icon(Icons.chevron_right)]),
             subtitle: Text(
               "${item['nickname']} · ${koreanDate(DateTime.parse(item['createdAt'] as String))}",
             ),
