@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 
 // Include only migrations pending on the deployed Supabase project, in dependency order.
-const migrations = ['menu-candidates', 'visit-calendar'];
+const migrations = ['menu-candidates', 'visit-calendar', 'visit-reviews'];
 
 export async function pendingSql() {
   const statements = ['begin;'];

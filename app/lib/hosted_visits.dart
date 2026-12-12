@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'diary_api.dart';
 import 'store_menus.dart';
 import 'visit_calendar.dart';
+import 'visit_reviews.dart';
 
 class HostedVisits extends StatefulWidget {
   const HostedVisits({super.key, required this.api});
@@ -197,7 +198,12 @@ class _HostedVisitsState extends State<HostedVisits> {
           Text("방문 날짜 · ${visit['recordedDate']}"),
           Text(paid == null ? '결제액 미입력' : '결제액 · ${paid}원'),
         ]),
-        actions: [TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('닫기'))],
+        actions: [
+          if (widget.api.reviewsEnabled)
+            TextButton(onPressed: () => Navigator.push(dialogContext,
+              MaterialPageRoute<void>(builder: (_) => VisitReviews(api: widget.api, visit: visit))),
+              child: const Text('메뉴 리뷰')),
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('닫기'))],
       ),
     );
   }

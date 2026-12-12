@@ -73,13 +73,16 @@ function png(pixel, metadata = false) {
 test('private R2 food photos validate, strip metadata and prevent replacement and cross-account reads', async t => {
   const source = name => readFile(new URL('../worker/' + name, import.meta.url), 'utf8');
   const users = {a:crypto.randomUUID(), b:crypto.randomUUID()};
+  const secret = 'a'.repeat(64);
+  let submitted;
   const worker = new Miniflare({
     compatibilityDate:'2026-07-30',
     modules:await Promise.all(['supabase.mjs','food-photos.mjs','visit-check.html'].map(async path =>
       ({path, type:path.endsWith('.html') ? 'Text':'ESModule', contents:await source(path)}))),
-    bindings:{SUPABASE_URL:'https://project.example',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test'},
+    bindings:{PHOTO_SIGNING_KEY:secret,SUPABASE_URL:'https://project.example',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test'},
     r2Buckets:['FOOD_PHOTOS'],
     outboundService:async request=>{
+      if(request.url.endsWith('/rpc/food_diary_save_review')) {submitted = await request.json(); return Response.json({xpGranted:40});}
       assert.equal(request.url,'https://project.example/auth/v1/user');
       const id = users[request.headers.get('authorization').split(' ')[1]];
       return id ? Response.json({id}) : new Response(null,{status:401});
@@ -105,4 +108,17 @@ test('private R2 food photos validate, strip metadata and prevent replacement an
   const clean = Buffer.from(await photo.arrayBuffer());
   assert.ok(!clean.includes('private-location'));
   assert.deepEqual(clean.subarray(0,33),original.subarray(0,33));
+  const submit = (user,data={}) => worker.dispatchFetch('http://localhost/v1/reviews',{
+    method:'POST',headers:{authorization:'Bearer '+user,'Idempotency-Key':id},
+    body:JSON.stringify({visitId:crypto.randomUUID(),menuId:crypto.randomUUID(),foodUploadId:id,stars:5,visibility:'private',...data}),
+  });
+  for (const bad of [{stars:1.5},{foodUploadId:[id]},{foodUploadId:null},{hash_input:'fake'}])
+    assert.equal((await submit('a',bad)).status,400);
+  assert.equal((await submit('b')).status,422);
+  assert.equal(submitted,undefined);
+  assert.equal((await submit('a')).status,201);
+  const {createHmac,createHash} = await import('node:crypto');
+  const hash = createHash('sha256').update(clean).digest('hex');
+  assert.equal(submitted.hash_input,hash);
+  assert.equal(submitted.proof_input,createHmac('sha256',secret).update([users.a,id,hash].join(':')).digest('hex'));
 });

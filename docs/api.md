@@ -16,3 +16,11 @@
 로컬 R2 검증에서는 동일 출처의 Worker를 통해 로그인한 사람만 `PUT /v1/food-photos/{uuid}`와 `GET /v1/food-photos/{uuid}`를 사용합니다. Worker가 Supabase Auth에서 소유자를 확인하고 R2 경로를 결정합니다. 클라이언트가 선택한 UUID는 재시도 시 유지합니다. PNG 전송 크기는 최대 5 MiB이며 서버는 RGB 또는 RGBA 8비트, 비인터레이스, 각 변 1,024픽셀 이내만 받습니다. 압축 해제 크기와 필터, 청크 CRC를 검사하고 부가 정보를 제거한 PNG를 다시 생성합니다. 처음 저장하면 201, 동일 결과 재시도는 200, 같은 경로의 다른 사진은 409입니다. 조회는 소유자 전용이며 응답을 캐시하지 않습니다.
 
 이 경로는 서명 URL 발급 전 개발용입니다. `FOOD_PHOTOS` 바인딩이 없으면 503을 반환합니다. 저장 결과의 SHA-256은 재생성한 PNG 바이트 기준이며 재인코딩된 유사 이미지까지 식별하지는 않습니다. 리뷰 등록 시 클라이언트가 보낸 해시 또는 경로를 신뢰하지 않습니다.
+
+### 방문 리뷰와 XP
+
+- 앱은 방문 상세 또는 월별 달력에서 `GET /v1/visits/{visitId}/reviews`로 본인의 삭제되지 않은 리뷰를 조회합니다.
+- `POST /v1/reviews`는 Idempotency-Key, visitId, menuId, foodUploadId 한 개, 정수 stars, visibility, 선택 body를 받습니다. Worker가 현재 회원의 비공개 객체를 조회하고 회원 UUID·사진 UUID·저장한 SHA-256을 콜론으로 이어 HMAC-SHA256 서명을 생성합니다. 앱에는 서명을 반환하지 않습니다. Supabase도 auth.uid() 기준으로 서명을 검증합니다.
+- 방문 잠금 후 사진, 리뷰, XP, 재시도 결과를 하나의 트랜잭션에 저장합니다. 같은 키로 같은 내용을 다시 보내면 최초 응답을 반환합니다. 다른 입력이나 다른 요청에서 이미 사용한 사진은 409입니다.
+- `PATCH /v1/reviews/{id}`는 본인 리뷰의 visibility만 변경합니다. `DELETE /v1/reviews/{id}`는 본인 리뷰를 비공개로 전환하고 삭제 시각을 기록합니다. 사진 객체 영구 삭제와 공개 피드 제공은 후속 작업입니다.
+- DB에 extensions.pgcrypto가 필요합니다. 별도 비밀 관리 경로로 32바이트 난수를 소문자 64자리 16진수 문자열로 만들어 Worker secret PHOTO_SIGNING_KEY와 비공개 food_diary.photo_signing의 단일 행 secret에 같은 문자열을 설정합니다. 값은 소스, 배포 로그, 채팅에 남기지 않습니다. Worker에 FOOD_PHOTOS와 키가 모두 있을 때만 앱에 리뷰 진입점을 표시합니다. DB 키가 없을 때 저장은 차단됩니다.

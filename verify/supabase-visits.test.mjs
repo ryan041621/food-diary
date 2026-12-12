@@ -1,3 +1,5 @@
+import {pgcrypto} from '@electric-sql/pglite/contrib/pgcrypto';
+import {createHmac} from 'node:crypto';
 import {pendingSql} from '../scripts/pending_sql.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -5,7 +7,7 @@ import {readFile} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
 
 test('Supabase visit RPC scopes reads and idempotent writes to the authenticated subject', async t => {
-  const db = new PGlite();
+  const db = new PGlite({extensions:{pgcrypto}});
   t.after(() => db.close());
   await db.exec(`create role anon; create role authenticated; create schema auth;
     create function auth.uid() returns uuid language sql as $$select current_setting('test.subject')::uuid$$;`);
@@ -69,6 +71,40 @@ test('Supabase visit RPC scopes reads and idempotent writes to the authenticated
   assert.equal((await register('테스트','서울')).rows[0].store.id, store.id);
   await assert.rejects(register(' ','Busan'), {code:'PT400'});
   const {rows:[first]} = await db.query(sql,[store.id,5000]);
+  const owner = (await db.query("select current_setting('test.subject') as id")).rows[0].id;
+  const secret = 'f'.repeat(64);
+  const photo = crypto.randomUUID();
+  const sign = (id,hash) => createHmac('sha256',secret).update([owner,id,hash].join(':')).digest('hex');
+  const save = async ({id=photo, hash='a'.repeat(64), proof=sign(id,hash), stars=4, menu=approved.rows[0].id}={}) =>
+    (await db.query('select public.food_diary_save_review($1,$2,$3,$4,$5,$6,$7,$8,$9) as r',
+      [first.visit.id,menu,id,hash,proof,stars,'good','private',id])).rows[0].r;
+  const reviews = async () => (await db.query('select public.food_diary_visit_reviews($1) as r',[first.visit.id])).rows[0].r;
+  await assert.rejects(save(),{code:'PT503'});
+  await db.exec('reset role');
+  await db.query('insert into food_diary.photo_signing(secret) values ($1)',[secret]);
+  await db.exec('set role authenticated');
+  await assert.rejects(db.query('select secret from food_diary.photo_signing'),{code:'42501'});
+  await assert.rejects(save({proof:'bad'}),{code:'PT403'});
+  await assert.rejects(save({menu:crypto.randomUUID()}),{code:'PT400'});
+  for (const stars of [0,2.5,6]) await assert.rejects(save({stars}),{code:'PT400'});
+  const saved = await save();
+  assert.equal(saved.xpGranted,40);
+  assert.deepEqual(await save(),saved);
+  await assert.rejects(save({stars:5}),{code:'PT409'});
+  await assert.rejects(save({id:crypto.randomUUID()}),{code:'PT409'});
+  assert.equal((await save({id:crypto.randomUUID(),hash:'b'.repeat(64)})).xpGranted,0);
+  assert.equal((await reviews()).items.length,2);
+  const change = action => db.query('select public.food_diary_change_review($1,$2)',[saved.id,action]);
+  await change('public');
+  assert.equal((await reviews()).items.find(r=>r.id===saved.id).visibility,'public');
+  await subject();
+  assert.equal(await reviews(),null);
+  await assert.rejects(change('delete'),{code:'PT404'});
+  await assert.rejects(save(),{code:'PT403'});
+  await db.query("select set_config('test.subject',$1,false)",[owner]);
+  await change('delete');
+  assert.equal((await reviews()).items.length,1);
+  assert.equal((await save({id:crypto.randomUUID(),hash:'c'.repeat(64)})).xpGranted,0);
   assert.equal((await recent()).rows[0].visits.items[0].id, first.visit.id);
   const search = await db.query('select public.food_diary_search_stores($1) as result', ['서울']);
   assert.deepEqual(search.rows[0].result.stores, [{id:store.id, name:'테스트', address:'서울'}]);

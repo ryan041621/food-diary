@@ -24,10 +24,12 @@ class DiaryApi {
   final Uri origin;
   final http.Client client;
   String? _token;
+  bool reviewsEnabled = false;
 
   Future<void> loginWithPassword(String email, String password) async {
     final response = await _request('GET', origin.resolve('/visit-check/config'));
     final config = jsonDecode(utf8.decode(response.bodyBytes)) as Json;
+    reviewsEnabled = config['reviewsEnabled'] == true;
     final project = Uri.parse(config['project'] as String);
     final key = config['key'] as String;
     if (project.scheme != 'https' || !project.host.endsWith('.supabase.co') ||
@@ -73,6 +75,15 @@ class DiaryApi {
 
   Future<Json> post(String path, Json data, String key) =>
       _json('POST', path, data: data, key: key);
+
+  Future<void> putFoodPhoto(String id, MealPhoto photo) async {
+    await _request('PUT', origin.resolve('/v1/food-photos/$id'),
+        bytes: photo.bytes, headers: {'Content-Type': photo.contentType});
+  }
+
+  Future<Json> changeReview(String id, String? visibility) => visibility == null
+      ? _json('DELETE', '/reviews/$id')
+      : _json('PATCH', '/reviews/$id', data: {'visibility': visibility});
 
   Future<Json> complete(String id) => _json('PUT', '/uploads/$id/completion');
 

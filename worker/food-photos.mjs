@@ -69,7 +69,7 @@ export async function sanitizePhoto(stream) {
   return new Blob([signature,chunk('IHDR',header),chunk('IDAT',compressed),chunk('IEND',new Uint8Array())]).arrayBuffer();
 }
 
-export async function privatePhoto(request, env, id, error) {
+async function photoLocation(request, env, id, error) {
   if (!env.FOOD_PHOTOS) return error(503,'PHOTO_DISABLED','사진 저장소 연결을 준비 중입니다.');
   const project = new URL(env.SUPABASE_URL);
   if (project.protocol !== 'https:') throw Error();
@@ -81,6 +81,29 @@ export async function privatePhoto(request, env, id, error) {
   const owner = (await session.json()).id;
   if (typeof owner !== 'string' || !/^[a-f0-9-]{36}$/i.test(owner)) throw Error();
   const key = 'food/' + owner + '/' + id + '.png';
+  return {owner,key};
+}
+
+export async function photoProof(request, env, id, error) {
+  if (!/^[a-f0-9]{64}$/.test(env.PHOTO_SIGNING_KEY ?? ''))
+    return error(503,'PHOTO_DISABLED','사진 저장소 연결을 준비 중입니다.');
+  const location = await photoLocation(request,env,id,error);
+  if (location instanceof Response) return location;
+  const photo = await env.FOOD_PHOTOS.head(location.key);
+  const hash = photo?.customMetadata?.sha256;
+  if (!hash) return error(422,'UPLOAD_NOT_READY','음식 사진을 먼저 저장해 주세요.');
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw',encoder.encode(env.PHOTO_SIGNING_KEY),
+    {name:'HMAC',hash:'SHA-256'},false,['sign']);
+  const proof = await crypto.subtle.sign('HMAC',key,encoder.encode([location.owner,id,hash].join(':')));
+  return {hash_input:hash,proof_input:Array.from(new Uint8Array(proof),
+    b=>b.toString(16).padStart(2,'0')).join('')};
+}
+
+export async function privatePhoto(request, env, id, error) {
+  const location = await photoLocation(request,env,id,error);
+  if (location instanceof Response) return location;
+  const {key} = location;
   const headers = {'cache-control':'private, no-store'};
   if (request.method === 'GET') {
     const photo = await env.FOOD_PHOTOS.get(key);

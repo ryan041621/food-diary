@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
+import 'visit_reviews.dart';
 
 class VisitCalendar extends StatefulWidget {
   const VisitCalendar({
@@ -147,6 +148,17 @@ class _VisitCalendarState extends State<VisitCalendar> {
                           Text('$day일 · 방문 ${visits.length}건'),
                         for (final visit in visits)
                           ListTile(
+                            onTap: widget.api.reviewsEnabled
+                                ? () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => VisitReviews(
+                                        api: widget.api,
+                                        visit: visit,
+                                      ),
+                                    ),
+                                  )
+                                : null,
                             title: Text(visit['storeName'] as String),
                             trailing: Text(
                               visit['paidKrw'] == null
