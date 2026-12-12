@@ -12,6 +12,7 @@ test('Workers runtime forwards authenticated visit creation to the Supabase RPC'
     compatibilityDate: '2026-07-30',
     modules: [
       { type: 'ESModule', path: 'supabase.mjs', contents: await source('supabase.mjs') },
+      { type: 'ESModule', path: 'photo-cleanup.mjs', contents: await source('photo-cleanup.mjs') },
       { type: 'ESModule', path: 'food-photos.mjs', contents: await source('food-photos.mjs') },
       { type: 'Text', path: 'visit-check.html', contents: await source('visit-check.html') },
     ],
@@ -186,7 +187,7 @@ test('private R2 food photos validate, strip metadata and prevent replacement an
   let submitted, deleted = false, receiptPatch,ack;
   const worker = new Miniflare({
     compatibilityDate:'2026-07-30',
-    modules:await Promise.all(['supabase.mjs','food-photos.mjs','visit-check.html'].map(async path =>
+    modules:await Promise.all(['supabase.mjs','food-photos.mjs','photo-cleanup.mjs','visit-check.html'].map(async path =>
       ({path, type:path.endsWith('.html') ? 'Text':'ESModule', contents:await source(path)}))),
     bindings:{PHOTO_SIGNING_KEY:secret,SUPABASE_URL:'https://project.example',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test'},
     r2Buckets:['FOOD_PHOTOS'],

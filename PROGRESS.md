@@ -10,7 +10,7 @@
 
 [운영 반영과 사용자 확인 목록](docs/rollout.md)에 SQL과 홈페이지 점검을 모으고 있습니다. 최신 확인 시 운영 트래픽 100%는 기존 Worker `9b6b6f8f-92d5-4368-ad4b-bd73474d4c52`입니다. SQL 묶음 적용 기록이 없어 새 앱으로 전환하지 않았습니다. 배포 전에 `node --use-env-proxy scripts/check_bundle.mjs`로 확인합니다.
 
-신고 검토 중 방문 XP 보류·해제와 종결 시 자동 해제를 구현했습니다. [API 규칙](docs/api.md#검토-중-방문-xp-보류)과 [랭킹 테스트](verify/rankings.test.mjs)를 참고합니다. 다음 독립 작업은 미사용 사진 정리 및 개인정보 보호·복구 검증입니다.
+신고 검토 중 방문 XP 보류·해제와 종결 시 자동 해제를 구현했습니다. [API 규칙](docs/api.md#검토-중-방문-xp-보류)과 [랭킹 테스트](verify/rankings.test.mjs)를 참고합니다. [사진 정리와 격리 복구 절차](docs/photo-recovery.md)를 구현하고 로컬 DB와 Miniflare에서 점검했습니다. 운영 예약 실행과 물리 삭제는 비활성 상태입니다. 다음 독립 작업은 탈퇴 시 접근 차단 및 개인정보 삭제 절차 점검입니다.
 
 ## 다른 PC에서 이어서 작업하기
 
@@ -73,7 +73,7 @@ Flutter 12개와 Node 10개, 웹 빌드를 통과했습니다. 사진 조회 실
 
 로그인 후 레벨, 누적 XP, 다음 레벨까지 남은 XP, 오늘의 방문 보상 횟수와 일일·주간·월간 기록 미션을 표시합니다. 새 리뷰를 저장하면 방문 XP와 미션 XP를 구분해 안내합니다. 일반 방문은 서버 접수일로 XP를 계산하며 사용자가 고른 날짜는 지출과 다이어리에 유지합니다. 주간 미션은 한국 시간 월요일에 초기화합니다. 누적 기준 51 XP부터 2레벨이며, 현재 상한은 100레벨입니다.
 
-DB 검증에는 회원 분리, 과거 방문 날짜 보정, 미션 중복 방지, 주간·월간 경계와 XP 회수가 포함됩니다. 앱에서는 성장 기록 재시도와 최고 레벨을 확인했습니다. 운영 SQL 묶음은 supabase-visits → register-store → menu-candidates → visit-calendar → profile → visit-reviews → public-feed → social → moderation → sanctions → verification → rankings → menu-boards → growth → receipts → store-history → location-review → store-submissions 순서입니다. 기본 방문 SQL만 나중에 개별 적용하면 메뉴 검색 함수가 이전 정의로 덮어써지므로 묶음 순서를 유지합니다.
+DB 검증에는 회원 분리, 과거 방문 날짜 보정, 미션 중복 방지, 주간·월간 경계와 XP 회수가 포함됩니다. 앱에서는 성장 기록 재시도와 최고 레벨을 확인했습니다. 운영 SQL 묶음은 supabase-visits → register-store → menu-candidates → visit-calendar → profile → visit-reviews → public-feed → social → moderation → sanctions → verification → rankings → menu-boards → growth → receipts → store-history → location-review → store-submissions → photo-cleanup 순서입니다. 기본 방문 SQL만 나중에 개별 적용하면 메뉴 검색 함수가 이전 정의로 덮어써지므로 묶음 순서를 유지합니다.
 
 ## 프로필과 기록 배지
 

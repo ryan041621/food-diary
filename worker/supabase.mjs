@@ -1,9 +1,14 @@
+import { cleanPhotos } from './photo-cleanup.mjs';
 import { privatePhoto, photoProof } from './food-photos.mjs';
 import checkPage from './visit-check.html';
 
 // PostgREST verifies the user's bearer token. RPCs scope access with auth.uid().
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export default {
+  async scheduled(_controller,env) {
+    try { console.log(JSON.stringify(await cleanPhotos(env))); }
+    catch { throw Error('Photo maintenance failed'); }
+  },
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
     if (request.method === 'GET' && path === '/visit-check') {

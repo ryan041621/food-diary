@@ -7,6 +7,7 @@ out.mkdir(parents=True, exist_ok=True)
 web=root/'app/build/web'
 assert '"useLocalCanvasKit":true' not in (web/'flutter_bootstrap.js').read_text()
 shutil.copyfile(root/'worker/supabase.mjs',out/'api.mjs')
+shutil.copyfile(root/'worker/photo-cleanup.mjs',out/'photo-cleanup.mjs')
 shutil.copyfile(root/'worker/food-photos.mjs',out/'food-photos.mjs')
 shutil.copyfile(root/'worker/visit-check.html',out/'visit-check.html')
 lines=["import api from './api.mjs';"]
@@ -19,7 +20,7 @@ for p in sorted(web.rglob('*')):
  lines.append(f"import f{i} from './f{i}.bin';")
  rows.append(f"[{json.dumps(path)}, [f{i},{json.dumps(mimetypes.guess_type(path)[0] or 'application/octet-stream')}]]")
 lines.append('const files=new Map(['+','.join(rows)+']);')
-lines.append("""export default {async fetch(request,env){
+lines.append("""export default {scheduled:api.scheduled,async fetch(request,env){
  const path=new URL(request.url).pathname;
  const file=files.get(path==='/'?'/index.html':path);
  if(!file || !['GET','HEAD'].includes(request.method)) return api.fetch(request,env);
