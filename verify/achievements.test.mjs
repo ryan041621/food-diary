@@ -73,6 +73,27 @@ test("store exploration, specialties and approved contributions are distinct and
   await propose('meal11',true);
   assert.equal((await progress()).xp,660);
   assert.equal((await progress()).badges.filter(x=>x==='메뉴 기여자').length,1);
+  // Simulate a future release increasing the daily reward. Prior recipients
+  // retain their original amount, badge and version through retries.
+  const growth=await readFile(new URL('../db/growth.sql',import.meta.url),'utf8');
+  const daily=async()=> (await progress()).missions.find(m=>m.name==='오늘 음식 기록');
+  await db.exec(`insert into food_diary.record_mission_credits(member_id,mission,period_start,rule_version,xp)
+    values(auth.uid(),'daily_record',(now() at time zone 'Asia/Seoul')::date,1,10)`);
+  const before=await daily();
+  assert.equal(before.version,1);
+  await db.exec(growth.replace("today,1,10,1)","today,1,25,2)"));
+  assert.deepEqual(await daily(),before);
+  assert.equal(await credit(),0);
+  const newcomer=await one("insert into members(nickname) values('newcomer') returning id");
+  await subject(newcomer);
+  assert.equal((await daily()).rewardXp,25);
+  assert.equal((await daily()).version,2);
+  await db.exec(`insert into food_diary.record_mission_credits(member_id,mission,period_start,rule_version,xp)
+    values(auth.uid(),'daily_record',(now() at time zone 'Asia/Seoul')::date,2,25)`);
+  await db.exec(growth);
+  assert.equal((await daily()).rewardXp,25);
+  assert.equal((await progress()).xp,25);
+  assert.deepEqual((await progress()).badges,['첫 음식 기록']);
   await db.exec('set role authenticated');
   await assert.rejects(credit(),{code:'42501'});
   await subject(crypto.randomUUID());

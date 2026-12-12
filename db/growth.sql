@@ -175,20 +175,21 @@ begin
     'specialties',specialties,
     'title',coalesce(featured,(select case max(case mission when 'monthly_days' then 2 when 'weekly_days' then 1 end)
       when 2 then '한 달의 기록가' when 1 then '꾸준한 기록가' end
-      from food_diary.record_mission_credits where member_id=actor and rule_version=1)),
+      from food_diary.record_mission_credits where member_id=actor)),
     'badges',(select coalesce(jsonb_agg(b.label order by b.priority),'[]'::jsonb)
       from (values ('daily_record','첫 음식 기록',1),('weekly_days','한 주 3일',2),
         ('monthly_days','한 달 10일',3),('weekly_stores','한 주 식당 3곳',4),
         ('monthly_stores','한 달 식당 10곳',5),('monthly_contributions','메뉴 기여자',6),('weekly_board','메뉴판 기여자',7)) b(code,label,priority)
       where exists(select from food_diary.record_mission_credits c
-        where c.member_id=actor and c.mission=b.code and c.rule_version=1)) || earned,
-    'missions',(select jsonb_agg(jsonb_build_object('name',label,'current',progress,'target',target,'rewardXp',reward)
+        where c.member_id=actor and c.mission=b.code)) || earned,
+    'missions',(select jsonb_agg(jsonb_build_object('name',label,'current',progress,'target',target,'rewardXp',coalesce(credit.xp,reward),'version',coalesce(credit.rule_version,version))
       order by target,code) from (
-        select code,label,progress,target,reward from food_diary.record_missions(actor,today)
-        union all select code,label,progress,target,reward from food_diary.exploration_missions(actor,today)
-        union all select 'daily_verify','오늘 방문 인증',count(*)::integer,1,10
+        select code,label,progress,target,reward,starts,version from food_diary.record_missions(actor,today)
+        union all select code,label,progress,target,reward,starts,version from food_diary.exploration_missions(actor,today)
+        union all select 'daily_verify','오늘 방문 인증',count(*)::integer,1,10,today,1
           from food_diary.record_mission_credits where member_id=actor and period_start=today and mission='daily_verify'
-      ) missions));
+      ) missions left join food_diary.record_mission_credits credit
+        on credit.member_id=actor and credit.mission=missions.code and credit.period_start=missions.starts));
 end
 $$;
 revoke all on function public.food_diary_progress() from public,anon;
