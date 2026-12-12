@@ -827,6 +827,20 @@
               "type": "string"
             }
           },
+          "specialties": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {"type": "string"},
+                "current": {"type": "integer", "minimum": 1},
+                "target": {"type": "integer", "minimum": 1},
+                "version": {"type": "integer", "minimum": 1}
+              },
+              "required": ["name", "current", "target", "version"],
+              "additionalProperties": false
+            }
+          },
           "missions": {
             "type": "array",
             "items": {

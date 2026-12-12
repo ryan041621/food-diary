@@ -46,6 +46,7 @@ class _GrowthCardState extends State<GrowthCard>
         final next = data['nextLevelXp'] as int?;
         final n = level - 1;
         final floor = 50 * n * n + (n * n * n + 1) ~/ 2;
+        final specialties = objects(data['specialties'] ?? const <Json>[]);
         final missions = objects(data['missions']);
         final badges =
             (data['badges'] as List?)?.cast<String>() ?? const <String>[];
@@ -96,6 +97,30 @@ class _GrowthCardState extends State<GrowthCard>
                             size: 18,
                           ),
                           label: Text(label),
+                        ),
+                    ],
+                  ),
+                if (specialties.isNotEmpty)
+                  ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    title: const Text('전문 칭호 도전'),
+                    children: [
+                      const Text('같은 분야에서 방문을 인증한 식당 수예요. 같은 식당은 한 번만 세요.'),
+                      for (final field in specialties)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text("${field['name']} 전문가"),
+                          subtitle: Text(
+                            "인증 식당 ${field['current']}곳 · 목표 ${field['target']}곳",
+                          ),
+                          trailing:
+                              (field['current'] as int) >=
+                                  (field['target'] as int)
+                              ? const Icon(
+                                  Icons.emoji_events_outlined,
+                                  semanticLabel: '칭호 획득',
+                                )
+                              : null,
                         ),
                     ],
                   ),

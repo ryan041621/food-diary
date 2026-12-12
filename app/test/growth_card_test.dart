@@ -22,11 +22,16 @@ void main() {
             'level': calls == 2 ? 2 : 100,
             'nextLevelXp': calls == 2 ? 204 : null,
             'todaySlotsUsed': 5,
+            'specialties': [
+              {'name': '냉면', 'current': 2, 'target': 3, 'version': 1},
+              {'name': '김밥', 'current': 4, 'target': 3, 'version': 1},
+            ],
             'missions': [
               {'name': 'Daily', 'current': 1, 'target': 1, 'rewardXp': 10},
             ],
           }),
           200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
         );
       }),
     );
@@ -49,5 +54,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('최고 레벨 달성'), findsOneWidget);
     expect(calls, 3);
+    await tester.tap(find.text('전문 칭호 도전'));
+    await tester.pumpAndSettle();
+    expect(find.text('냉면 전문가'), findsOneWidget);
+    expect(find.text('인증 식당 2곳 · 목표 3곳'), findsOneWidget);
+    expect(find.byIcon(Icons.emoji_events_outlined), findsOneWidget);
   });
 }

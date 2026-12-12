@@ -35,6 +35,77 @@ language sql stable set search_path = '' as $$
   order by r.target
 $$;
 
+-- Rules v1. One visit contributes on its first review day, even if later
+-- reviews are added in a different period. Multiple visits share a store.
+create index if not exists first_review_day on food_diary.reviews(visit_id,created_at);
+create or replace function food_diary.exploration_missions(actor uuid,today date)
+returns table(code text,label text,starts date,target integer,reward integer,progress integer,version integer)
+language sql stable set search_path='' as $$
+  with rules(code,label,starts,target,reward,version) as (values
+    ('weekly_stores','이번 주 식당 3곳 기록',date_trunc('week',today::timestamp)::date,3,50,1),
+    ('monthly_stores','이번 달 식당 10곳 기록',date_trunc('month',today::timestamp)::date,10,300,1),
+    ('monthly_contributions','이번 달 서로 다른 메뉴 10개 승인',date_trunc('month',today::timestamp)::date,10,300,1)
+  ), places as (
+    select distinct r.store_id,(r.created_at at time zone 'Asia/Seoul')::date as day
+    from food_diary.reviews r where r.member_id=actor
+      and r.created_at >= ((select min(starts) from rules)::timestamp at time zone 'Asia/Seoul')
+      and r.created_at < ((today+1)::timestamp at time zone 'Asia/Seoul')
+      and not exists(select from food_diary.reviews prev where prev.visit_id=r.visit_id and prev.created_at<r.created_at)
+      and exists(select from food_diary.reviews live where live.visit_id=r.visit_id
+        and live.deleted_at is null and live.hidden_at is null
+        and live.created_at < ((today+1)::timestamp at time zone 'Asia/Seoul'))
+  )
+  select x.code,x.label,x.starts,x.target,x.reward,
+    case when c.member_id is not null then x.target
+      when x.code='monthly_contributions' then least(x.target,(
+        select count(distinct d.menu_id)::integer from food_diary.menu_decisions d
+        join food_diary.menu_candidates m on m.id=d.candidate_id
+        where m.contributor_id=actor and d.approved
+          and d.reviewed_at >= (x.starts::timestamp at time zone 'Asia/Seoul')
+          and d.reviewed_at < ((today+1)::timestamp at time zone 'Asia/Seoul')))
+      else least(x.target,(select count(distinct store_id)::integer from places where day>=x.starts))
+    end,x.version
+  from rules x left join food_diary.record_mission_credits c on
+    c.member_id=actor and c.mission=x.code and c.period_start=x.starts
+$$;
+
+-- An approval may happen after the contributor left the app.
+create or replace function food_diary.credit_contributor()
+returns trigger language plpgsql set search_path='' as $$
+declare
+  actor uuid;
+  day date := (new.reviewed_at at time zone 'Asia/Seoul')::date;
+begin
+  select m.id into actor from food_diary.members m join food_diary.menu_candidates c
+    on c.contributor_id=m.id where c.id=new.candidate_id for no key update of m;
+  if found then
+    insert into food_diary.record_mission_credits(member_id,mission,period_start,rule_version,xp)
+      select actor,code,starts,version,reward from food_diary.exploration_missions(actor,day)
+      where code='monthly_contributions' and progress>=target on conflict do nothing;
+  end if;
+  return new;
+end $$;
+drop trigger if exists credit_contributor on food_diary.menu_decisions;
+create trigger credit_contributor after insert on food_diary.menu_decisions
+  for each row when (new.approved) execute function food_diary.credit_contributor();
+
+-- Operators can group synonymous menu names under a single specialty.
+alter table food_diary.menus add column if not exists specialty text
+  check(length(trim(specialty)) between 1 and 40);
+create or replace function food_diary.specialties(actor uuid)
+returns table(field text,places integer,target integer,version integer)
+language sql stable set search_path='' as $$
+  select lower(trim(coalesce(m.specialty,m.name))),count(distinct v.store_id)::integer,3,1
+  from food_diary.visits v join food_diary.reviews r on r.visit_id=v.id
+  join food_diary.menus m on m.id=r.menu_id
+  where v.member_id=actor and v.verification='verified' and r.deleted_at is null and r.hidden_at is null
+    and not exists(select from food_diary.sanctions s where s.visit_id=v.id and s.kind='revoke_xp' and s.overturned_at is null)
+    and not exists(select from food_diary.visit_xp_ledger l where l.visit_id=v.id and l.event_type='revoked')
+  group by 1
+$$;
+revoke all on function food_diary.exploration_missions(uuid,date),food_diary.specialties(uuid),
+  food_diary.credit_contributor() from public,anon,authenticated;
+
 create or replace function food_diary.credit_record_missions(actor uuid, today date)
 returns integer language plpgsql set search_path = '' as $$
 declare
@@ -44,7 +115,10 @@ begin
   with awarded as (
     insert into food_diary.record_mission_credits(member_id,mission,period_start,rule_version,xp)
       select actor,code,starts,version,reward
-      from food_diary.record_missions(actor,today)
+      from (
+        select * from food_diary.record_missions(actor,today)
+        union all select * from food_diary.exploration_missions(actor,today)
+      ) rules
       where progress >= target on conflict do nothing returning xp
   ) select coalesce(sum(xp),0) into credited from awarded;
   return credited;
@@ -66,6 +140,9 @@ declare
   today date := (now() at time zone 'Asia/Seoul')::date;
   total bigint;
   lvl integer;
+  specialties jsonb;
+  featured text;
+  earned jsonb;
 begin
   if actor is null then raise sqlstate 'PT401'; end if;
   select greatest(0,
@@ -75,21 +152,29 @@ begin
     + coalesce((select sum(xp) from food_diary.record_mission_credits where member_id = actor),0))
     into total;
   lvl := food_diary.level_for_xp(total);
+  select coalesce(jsonb_agg(jsonb_build_object('name',field,'current',places,'target',target,'version',version)
+      order by places desc,field),'[]'::jsonb),
+    (array_agg(field||' 전문가' order by places desc,field) filter(where places>=target))[1],
+    coalesce(jsonb_agg(field||' 전문가' order by places desc,field) filter(where places>=target),'[]'::jsonb)
+    into specialties,featured,earned from food_diary.specialties(actor);
   return jsonb_build_object('xp',total,'level',lvl,
     'nextLevelXp',case when lvl < 100 then ceil(50*lvl*lvl+0.5*lvl*lvl*lvl)::integer end,
     'weeklyRank',food_diary.weekly_rank(actor,today),
     'todaySlotsUsed',(select count(*) from food_diary.visit_xp_slots where member_id=actor and activity_date=today),
-    'title',(select case max(case mission when 'monthly_days' then 2 when 'weekly_days' then 1 end)
+    'specialties',specialties,
+    'title',coalesce(featured,(select case max(case mission when 'monthly_days' then 2 when 'weekly_days' then 1 end)
       when 2 then '한 달의 기록가' when 1 then '꾸준한 기록가' end
-      from food_diary.record_mission_credits where member_id=actor and rule_version=1),
+      from food_diary.record_mission_credits where member_id=actor and rule_version=1)),
     'badges',(select coalesce(jsonb_agg(b.label order by b.priority),'[]'::jsonb)
       from (values ('daily_record','첫 음식 기록',1),('weekly_days','한 주 3일',2),
-        ('monthly_days','한 달 10일',3)) b(code,label,priority)
+        ('monthly_days','한 달 10일',3),('weekly_stores','한 주 식당 3곳',4),
+        ('monthly_stores','한 달 식당 10곳',5),('monthly_contributions','메뉴 기여자',6)) b(code,label,priority)
       where exists(select from food_diary.record_mission_credits c
-        where c.member_id=actor and c.mission=b.code and c.rule_version=1)),
+        where c.member_id=actor and c.mission=b.code and c.rule_version=1)) || earned,
     'missions',(select jsonb_agg(jsonb_build_object('name',label,'current',progress,'target',target,'rewardXp',reward)
       order by target,code) from (
         select code,label,progress,target,reward from food_diary.record_missions(actor,today)
+        union all select code,label,progress,target,reward from food_diary.exploration_missions(actor,today)
         union all select 'daily_verify','오늘 방문 인증',count(*)::integer,1,10
           from food_diary.record_mission_credits where member_id=actor and period_start=today and mission='daily_verify'
       ) missions));

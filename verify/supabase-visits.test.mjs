@@ -119,7 +119,7 @@ test('Supabase visit RPC scopes reads and idempotent writes to the authenticated
   assert.equal(growth.title,null);
   assert.equal(growth.nextLevelXp,51);
   assert.equal(growth.todaySlotsUsed,1);
-  assert.deepEqual(growth.missions.map(m=>m.current),[1,0,1,1]);
+  assert.deepEqual(growth.missions.map(m=>m.current),[1,0,1,1,1,1,1]);
   assert.deepEqual(await save(),saved);
   await assert.rejects(save({stars:5}),{code:'PT409'});
   await assert.rejects(save({id:crypto.randomUUID()}),{code:'PT409'});
