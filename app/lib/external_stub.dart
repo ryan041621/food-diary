@@ -1,0 +1,1 @@
+void openExternal(Uri target) {}

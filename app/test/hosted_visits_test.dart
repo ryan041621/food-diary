@@ -16,7 +16,7 @@ void main() {
     final api = DiaryApi(Uri.parse('https://worker.example'), MockClient((r) async {
       switch (r.url.path) {
         case '/visit-check/config':
-          return http.Response('{"project":"https://project.supabase.co","key":"sb_publishable_test"}', 200);
+          return http.Response('{"project":"https://project.supabase.co","key":"sb_publishable_test","naverEnabled":true}', 200);
         case '/auth/v1/token':
           expect(r.url.host, 'project.supabase.co');
           expect(r.url.queryParameters['grant_type'], 'password');
@@ -27,6 +27,9 @@ void main() {
         case '/v1/me/progress':
           expect(r.headers['Authorization'], 'Bearer test-token');
           return http.Response('{"xp":50,"level":1,"todaySlotsUsed":1,"nextLevelXp":51,"missions":[]}', 200);
+        case '/v1/search/naver':
+          expect(r.url.queryParameters['q'], 'meal');
+          return http.Response('{}',503);
         case '/v1/search':
           expect(r.url.queryParameters['q'], 'meal');
           return http.Response('{"stores":[{"id":"$id","name":"Meal Cafe","address":"Seoul"}]}', 200);
@@ -64,8 +67,18 @@ void main() {
     await tester.ensureVisible(find.text('방문한 식당 선택'));
     await tester.tap(find.text('방문한 식당 선택'));
     await tester.pumpAndSettle();
+    final external = find.text('네이버 지역 검색에서 따로 보기');
+    await tester.ensureVisible(external);
+    await tester.tap(external);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('검색을 사용할 수 없어요'),findsOneWidget);
+    expect(find.text('Meal Cafe'),findsNothing);
+    await tester.tap(find.text('등록된 식당 목록으로 돌아가기'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('Meal Cafe'));
     await tester.tap(find.text('Meal Cafe'));
     await tester.pumpAndSettle();
+    await tester.ensureVisible(find.textContaining('방문 날짜 ·'));
     await tester.tap(find.textContaining('방문 날짜 ·'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Previous month'));

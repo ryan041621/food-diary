@@ -27,11 +27,13 @@ class DiaryApi {
   final http.Client client;
   String? _token;
   bool reviewsEnabled = false;
+  bool naverEnabled = false;
 
   Future<AuthConfig> authConfig() async {
     final response = await _request('GET', origin.resolve('/visit-check/config'));
     final config = jsonDecode(utf8.decode(response.bodyBytes)) as Json;
     reviewsEnabled = config['reviewsEnabled'] == true;
+    naverEnabled = config['naverEnabled'] == true;
     final project = Uri.parse(config['project'] as String);
     final key = config['key'] as String;
     if (project.scheme != 'https' || !project.host.endsWith('.supabase.co') ||

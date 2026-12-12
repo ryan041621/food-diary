@@ -42,6 +42,17 @@ try {
     await c.query('set role authenticated');
     await one(c,"select set_config('test.subject',$1,false)",[actor]);
   }));
+  const reserve=c=>one(c,'select public.food_diary_reserve_naver($1)',[secret]);
+  assert.equal(await reserve(sessions[0]),'disabled');
+  await admin.query("insert into naver_budget(secret_hash,daily_limit) values(sha256(convert_to($1,'UTF8')),3)",[secret]);
+  assert.equal(await one(sessions[0],"select public.food_diary_reserve_naver(repeat('a',64))"),'disabled');
+  const reservations=await Promise.all(sessions.map(reserve));
+  assert.equal(reservations.filter(s=>s==='reserved').length,3);
+  assert.equal(reservations.filter(s=>s==='limited').length,5);
+  await admin.query('update naver_budget set usage_day=usage_day-1');
+  assert.equal(await reserve(sessions[0]),'reserved');
+  assert.equal(await one(admin,'select used from naver_budget'),1);
+  console.log('PASS · Naver quota · 8 requests · 3 reservations · KST rollover');
   const visit=(c,key=randomUUID(),amount=3000)=>one(c,"select public.food_diary_create_visit($1,(now() at time zone 'Asia/Seoul')::date,$2,$3)",[store,amount,key]);
   const review=(c,id,photo=randomUUID())=>{
     const hash=photo.replaceAll('-','').repeat(2);

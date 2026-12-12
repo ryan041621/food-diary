@@ -1,3 +1,4 @@
+import { naverEnabled, searchNaver } from './naver.mjs';
 import { cleanPhotos } from './photo-cleanup.mjs';
 import { privatePhoto, photoProof } from './food-photos.mjs';
 import checkPage from './visit-check.html';
@@ -21,6 +22,7 @@ export default {
       if (!env.SUPABASE_PUBLISHABLE_KEY?.startsWith('sb_publishable_')) return new Response(null, {status:503});
       return Response.json({project:new URL(env.SUPABASE_URL).origin, key:env.SUPABASE_PUBLISHABLE_KEY,
         providers:['kakao','google','custom:naver','apple'].filter(p=>(env.OAUTH_PROVIDERS??'').split(',').map(x=>x.trim()).includes(p)),
+        naverEnabled:naverEnabled(env),
         reviewsEnabled:!!env.FOOD_PHOTOS && /^[a-f0-9]{64}$/.test(env.PHOTO_SIGNING_KEY ?? '')});
     }
     const menuRoute = /^\/v1\/stores\/([^/]+)\/menus(\/votes)?$/.exec(path);
@@ -46,7 +48,8 @@ export default {
     const history = request.method==='GET' && path==='/v1/admin/stores';
     const read = request.method === 'GET' && path === '/v1/visits/' + id && uuid.test(id);
     const requestId = crypto.randomUUID();
-    const error = (status, code, message) => Response.json({code, message, requestId}, {status});
+    const error = (status, code, message) => Response.json({code, message, requestId}, {status,headers:{'cache-control':'no-store'}});
+    if(request.method==='GET' && path==='/v1/search/naver') return searchNaver(request,env,error);
     const photo = ['GET','PUT'].includes(request.method) && path === '/v1/food-photos/' + id && uuid.test(id);
     const board = ['GET','PUT'].includes(request.method) && path==='/v1/menu-boards/'+id && uuid.test(id);
     const receipt = ['GET','PUT'].includes(request.method) && path==='/v1/receipts/'+id && uuid.test(id);

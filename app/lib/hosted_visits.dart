@@ -1,3 +1,4 @@
+import 'naver_search.dart';
 import 'withdrawal.dart';
 import 'store_requests.dart';
 import 'social_login.dart';
@@ -401,6 +402,10 @@ class _HostedVisitsState extends State<HostedVisits> {
             onSubmitted: (_) => run(search)),
           OutlinedButton(onPressed: busy ? null : () => run(search), child: const Text('등록된 식당 검색')),
           if (stores?.isEmpty == true) const Text('검색된 식당이 없어요.'),
+          if (widget.api.naverEnabled && stores != null && query.text.trim().isNotEmpty)
+            TextButton(onPressed: busy ? null : () => Navigator.push(context, MaterialPageRoute<void>(
+              builder: (_) => NaverSearch(api: widget.api, query: query.text.trim()))),
+              child: const Text('네이버 지역 검색에서 따로 보기')),
           if (widget.api.reviewsEnabled) ...[
             TextButton(onPressed: busy ? null : () => Navigator.push(context, MaterialPageRoute<void>(
               builder: (_) => StoreRequests(api: widget.api))), child: const Text('내 식당 신청')),

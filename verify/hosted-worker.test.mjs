@@ -12,6 +12,7 @@ test('Workers runtime forwards authenticated visit creation to the Supabase RPC'
     compatibilityDate: '2026-07-30',
     modules: [
       { type: 'ESModule', path: 'supabase.mjs', contents: await source('supabase.mjs') },
+      { type: 'ESModule', path: 'naver.mjs', contents: await source('naver.mjs') },
       { type: 'ESModule', path: 'photo-cleanup.mjs', contents: await source('photo-cleanup.mjs') },
       { type: 'ESModule', path: 'food-photos.mjs', contents: await source('food-photos.mjs') },
       { type: 'Text', path: 'visit-check.html', contents: await source('visit-check.html') },
@@ -26,6 +27,8 @@ test('Workers runtime forwards authenticated visit creation to the Supabase RPC'
   t.after(() => worker.dispose());
   const config=await worker.dispatchFetch('http://localhost/visit-check/config');
   assert.deepEqual((await config.json()).providers,['google','custom:naver']);
+  assert.equal((await worker.dispatchFetch('http://localhost/v1/search/naver?q=cafe')).status,503);
+  assert.equal(upstream,undefined);
   const response = await worker.dispatchFetch('http://localhost/v1/visits', {
     method: 'POST',
     headers: {Authorization: 'Bearer test', 'Idempotency-Key': 'test-create-visit-01'},
@@ -199,7 +202,7 @@ test('private R2 food photos validate, strip metadata and prevent replacement an
   let submitted, deleted = false, receiptPatch,ack;
   const worker = new Miniflare({
     compatibilityDate:'2026-07-30',
-    modules:await Promise.all(['supabase.mjs','food-photos.mjs','photo-cleanup.mjs','visit-check.html'].map(async path =>
+    modules:await Promise.all(['supabase.mjs','food-photos.mjs','naver.mjs','photo-cleanup.mjs','visit-check.html'].map(async path =>
       ({path, type:path.endsWith('.html') ? 'Text':'ESModule', contents:await source(path)}))),
     bindings:{PHOTO_SIGNING_KEY:secret,SUPABASE_URL:'https://project.example',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test'},
     r2Buckets:['FOOD_PHOTOS'],
@@ -413,4 +416,52 @@ test('normalized food photos distinguish exact duplicates from advisory visual m
   const uniform=checkerRows(0);
   for(let i=0;i<uniform.length;i++) if(i%145%4) uniform[i]=10;
   assert.equal((await compute(uniform)).pattern,undefined);
+});
+
+test('Naver search reserves before calling, isolates credentials and preserves provider order', async t=>{
+  const calls=[];
+  let budget='disabled',status=200;
+  const item={title:'<b>식당</b>',link:'https://example.com',category:'음식점',address:'서울',mapx:'1',mapy:'2'};
+  const items=[item,{...item,title:'두 번째'}];
+  const worker=new Miniflare({
+    compatibilityDate:'2026-07-30',
+    modules:await Promise.all(['supabase.mjs','food-photos.mjs','naver.mjs','photo-cleanup.mjs','visit-check.html'].map(async path=>({
+      type:path.endsWith('.html')?'Text':'ESModule',path,contents:await readFile(new URL('../worker/'+path,import.meta.url),'utf8')
+    }))),
+    bindings:{SUPABASE_URL:'https://project.example',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test',
+      NAVER_SEARCH_ENABLED:'true',NAVER_CLIENT_ID:'test-id',NAVER_CLIENT_SECRET:'test-secret',NAVER_BUDGET_KEY:'a'.repeat(64)},
+    outboundService:async request=>{
+      calls.push({url:new URL(request.url),headers:request.headers,body:await request.text()});
+      return request.url.startsWith('https://project.example/') ? Response.json(budget) : Response.json({items},{status});
+    }
+  });
+  t.after(()=>worker.dispose());
+  const run=(q='서울 & 카페')=>worker.dispatchFetch('http://localhost/v1/search/naver?q='+encodeURIComponent(q),
+    {headers:{Authorization:'Bearer user'}});
+  const config=await (await worker.dispatchFetch('http://localhost/visit-check/config')).json();
+  assert.equal(config.naverEnabled,true);
+  assert.ok(!JSON.stringify(config).includes('test-secret'));
+  assert.equal((await run(' ')).status,400);
+  assert.equal(calls.length,0);
+  assert.equal((await run()).status,503);
+  budget='limited';
+  assert.equal((await run()).status,429);
+  assert.equal(calls.length,2);
+  budget='reserved';
+  const response=await run();
+  assert.equal(response.status,200);
+  assert.match(response.headers.get('cache-control'),/no-store/);
+  assert.deepEqual(await response.json(),{source:'naver_search',items});
+  assert.equal(calls.length,4);
+  assert.equal(calls[2].url.pathname,'/rest/v1/rpc/food_diary_reserve_naver');
+  assert.deepEqual(JSON.parse(calls[2].body),{proof:'a'.repeat(64)});
+  assert.equal(calls[3].url.hostname,'openapi.naver.com');
+  assert.equal(calls[3].url.searchParams.get('query'),'서울 & 카페');
+  assert.equal(calls[3].headers.get('x-naver-client-secret'),'test-secret');
+  assert.equal(calls[3].headers.get('apikey'),null);
+  assert.ok(calls.every(c=>!c.headers.has('authorization')));
+  status=429;
+  assert.equal((await run()).status,429);
+  status=500;
+  assert.equal((await run()).status,503);
 });
