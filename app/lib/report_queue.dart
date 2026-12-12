@@ -5,6 +5,8 @@ import 'diary_api.dart';
 const _actions = {
   'warn': '경고',
   'restrict': '커뮤니티 이용 제한',
+  'hold_xp': '방문 XP 보류',
+  'release_xp': 'XP 보류 해제',
   'revoke_xp': '방문 XP 회수',
   'accept': '이의 수용',
   'reject': '이의 기각',
@@ -97,6 +99,8 @@ class _ReportQueueState extends State<ReportQueue> {
   Widget entry(Json item) {
     final kind = item['entityType'];
     final history = objects(item['history']);
+    final held =
+        !closed && history.isNotEmpty && history.last['action'] == 'hold_xp';
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -110,6 +114,7 @@ class _ReportQueueState extends State<ReportQueue> {
             Text("신고 사유 · ${item['reason']}"),
             const Divider(),
             Text(item['content'] as String? ?? '비공개 또는 삭제된 콘텐츠입니다.'),
+            if (held) const Text('방문 XP 보류 중 · 신고 종결 시 보류가 끝납니다.'),
             if (history.isNotEmpty)
               ExpansionTile(
                 tilePadding: EdgeInsets.zero,
@@ -143,6 +148,12 @@ class _ReportQueueState extends State<ReportQueue> {
                       'restrict',
                       if (kind == 'review') 'revoke_xp',
                     ],
+                    if (held)
+                      'release_xp'
+                    else if (!closed &&
+                        kind == 'review' &&
+                        item['content'] != null)
+                      'hold_xp',
                     if (!closed) 'dismiss',
                     if (closed && item['canRestore'] == true) 'restore',
                   ])
@@ -341,6 +352,10 @@ class _DecisionState extends State<_Decision> {
               decoration: const InputDecoration(labelText: '제한 기간 (일)'),
             ),
           ],
+          if (widget.action == 'hold_xp')
+            const Text('신고는 검토 중으로 유지합니다. 이 방문의 XP를 개인 성장과 순위에서 잠시 제외합니다.'),
+          if (widget.action == 'release_xp')
+            const Text('신고는 검토 중으로 유지합니다. 유효한 방문 XP가 다시 반영됩니다.'),
           if (widget.action == 'revoke_xp')
             const Text('이 리뷰가 속한 방문의 기본 XP와 인증 보너스를 회수합니다.'),
           if ([

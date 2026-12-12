@@ -18,6 +18,7 @@ void main() {
         if (calls == 1) return http.Response('{}', 503);
         return http.Response(
           jsonEncode({
+            'heldXp': calls == 2 ? 50 : 0,
             'xp': calls == 2 ? 80 : 1000000,
             'level': calls == 2 ? 2 : 100,
             'nextLevelXp': calls == 2 ? 204 : null,
@@ -46,6 +47,7 @@ void main() {
     await tester.tap(find.text('성장 기록 다시 불러오기'));
     await tester.pumpAndSettle();
     expect(find.text('다음 레벨까지 124 XP'), findsOneWidget);
+    expect(find.textContaining('검토 중인 50 XP'), findsOneWidget);
     expect(find.textContaining('5/5회'), findsOneWidget);
     await tester.tap(find.text('기록 미션 1/1'));
     await tester.pumpAndSettle();

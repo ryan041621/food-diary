@@ -164,7 +164,7 @@ export default {
         rpc='food_diary_appeal';
         payload.sanction_input=data.sanctionId;
       } else {
-        const actions=resolveAppeal?['accept','reject']:['dismiss','hide','restore','warn','restrict','revoke_xp'];
+        const actions=resolveAppeal?['accept','reject']:['dismiss','hide','restore','hold_xp','release_xp','warn','restrict','revoke_xp'];
         if (!uuid.test(moderate || resolveAppeal) || !actions.includes(data.action)
           || !Number.isInteger(data.expectedVersion) || data.expectedVersion<1 || data.expectedVersion>=2147483647
           || Object.keys(data).some(k=>!['action','reason','expectedVersion','days'].includes(k))) return invalid();
@@ -178,7 +178,7 @@ export default {
           payload.appeal_input=resolveAppeal;
         } else {
           payload.report_input=moderate;
-          rpc='food_diary_moderate';
+          rpc=['hold_xp','release_xp'].includes(data.action)?'food_diary_hold_xp':'food_diary_moderate';
           if (['warn','restrict','revoke_xp'].includes(data.action)) {
             rpc='food_diary_sanction';
             payload.days_input=data.days ?? null;

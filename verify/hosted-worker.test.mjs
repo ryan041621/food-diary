@@ -119,6 +119,11 @@ test('Workers runtime forwards authenticated visit creation to the Supabase RPC'
     assert.equal((await social(adminPath,'POST',{...decision,...invalid})).status,400);
   assert.equal((await social(adminPath,'POST',decision)).status,200);
   assert.deepEqual(upstream.data,{report_input:storeId,action_input:'hide',reason_input:'test',version_input:1,key_input:storeId});
+  for(const action of ['hold_xp','release_xp']){
+    assert.equal((await social(adminPath,'POST',{...decision,action})).status,200);
+    assert.equal(upstream.url,'https://project.example/rest/v1/rpc/food_diary_hold_xp');
+    assert.equal(upstream.data.action_input,action);
+  }
   for(const days of [0,null,366,1.2])assert.equal((await social(adminPath,'POST',{...decision,action:'restrict',days})).status,400);
   assert.equal((await social(adminPath,'POST',{...decision,action:'restrict',days:2})).status,200);
   assert.equal(upstream.data.days_input,2);

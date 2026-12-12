@@ -813,6 +813,7 @@
             ],
             "additionalProperties": false
           },
+          "heldXp": {"type":"integer","minimum":0,"description":"검토 중 제외된 방문 XP"},
           "todaySlotsUsed": {
             "type": "integer",
             "minimum": 0,
@@ -1045,6 +1046,8 @@
               "hide",
               "warn",
               "restrict",
+              "hold_xp",
+              "release_xp",
               "revoke_xp",
               "restore"
             ]

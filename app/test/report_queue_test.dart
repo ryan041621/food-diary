@@ -172,4 +172,56 @@ void main() {
     expect(find.text('숨김 · spam'), findsOneWidget);
     expect(find.text('숨김 해제'), findsOneWidget);
   });
+  testWidgets(
+    'hold and release preserve the open report and use its latest version',
+    (tester) async {
+      final events = <Json>[];
+      final api = DiaryApi(
+        Uri.parse('https://worker.example'),
+        MockClient((r) async {
+          if (r.method == 'POST') {
+            final body = jsonDecode(r.body) as Json;
+            expect(body['expectedVersion'], events.length + 1);
+            events.add({
+              ...body,
+              'actor': 'staff',
+              'recordedAt': '2026-12-12T01:00:00Z',
+            });
+            return http.Response('{}', 200);
+          }
+          return http.Response(
+            jsonEncode({
+              'items': [
+                {
+                  'id': 'r',
+                  'entityType': 'review',
+                  'content': 'review',
+                  'version': events.length + 1,
+                  'createdAt': '2026-12-11T23:00:00Z',
+                  'reason': 'abuse',
+                  'history': events,
+                },
+              ],
+            }),
+            200,
+          );
+        }),
+      );
+      await tester.pumpWidget(
+        MaterialApp(home: ReportQueue(api: api, canAct: true)),
+      );
+      await tester.pumpAndSettle();
+      for (final label in ['방문 XP 보류', 'XP 보류 해제']) {
+        await tester.ensureVisible(find.text(label));
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+        await tester.enterText(find.byType(TextField), 'check');
+        await tester.tap(find.text('확인'));
+        await tester.pumpAndSettle();
+      }
+      expect(events.map((e) => e['action']), ['hold_xp', 'release_xp']);
+      expect(find.text('방문 XP 보류'), findsOneWidget);
+      expect(find.text('처리 이력 2건'), findsOneWidget);
+    },
+  );
 }

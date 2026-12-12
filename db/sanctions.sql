@@ -1,7 +1,7 @@
 begin;
 alter table food_diary.admin_audit drop constraint if exists admin_audit_action_check;
 alter table food_diary.admin_audit add constraint admin_audit_action_check
-  check(action in ('dismiss','hide','restore','warn','restrict','revoke_xp','accept','reject'));
+  check(action in ('dismiss','hide','restore','warn','restrict','revoke_xp','hold_xp','release_xp','accept','reject'));
 
 create table if not exists food_diary.sanctions (
   id uuid primary key default gen_random_uuid(),
@@ -34,6 +34,66 @@ create table if not exists food_diary.appeals (
   unique(member_id,request_key)
 );
 revoke all on food_diary.sanctions,food_diary.appeals from public,anon,authenticated;
+
+-- The last decision on an open report determines whether XP is held.
+-- Closing the report releases its hold in the same transaction.
+create or replace view food_diary.active_xp_holds as
+  select r.id report_id,v.visit_id,v.member_id
+  from food_diary.reports r join food_diary.admin_audit a on a.report_id=r.id and a.version=r.version
+  join food_diary.reviews v on v.id=r.entity_id
+  where r.status='pending' and r.entity_type='review' and a.action='hold_xp';
+revoke all on food_diary.active_xp_holds from public,anon,authenticated;
+
+create or replace view food_diary.excluded_visit_xp as
+  select visit_id from food_diary.active_xp_holds
+  union all select visit_id from food_diary.sanctions where kind='revoke_xp' and overturned_at is null;
+revoke all on food_diary.excluded_visit_xp from public,anon,authenticated;
+
+create or replace function public.food_diary_hold_xp(report_input uuid,action_input text,
+  reason_input text,version_input integer,key_input text)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+  actor uuid:=auth.uid();
+  ticket food_diary.reports;
+  prior food_diary.admin_audit;
+  target food_diary.reviews;
+begin
+  perform 1 from food_diary.staff where member_id=actor and role='moderator' for share;
+  if not found then raise sqlstate 'PT403'; end if;
+  if action_input is null or action_input not in ('hold_xp','release_xp') or version_input is null
+    or version_input<1 or coalesce(length(key_input),0) not between 16 and 128
+    or reason_input is null or reason_input !~ '[^[:space:]]' or length(reason_input)>1000
+    then raise sqlstate 'PT400'; end if;
+  select * into ticket from food_diary.reports where id=report_input for update;
+  if not found then raise sqlstate 'PT404'; end if;
+  select * into prior from food_diary.admin_audit where admin_audit.actor=auth.uid() and request_key=key_input;
+  if found then
+    if (prior.report_id,prior.version,prior.action,prior.reason) is distinct from
+      (report_input,version_input+1,action_input,trim(reason_input)) then raise sqlstate 'PT409'; end if;
+    return jsonb_build_object('id',ticket.id,'status','pending','version',prior.version);
+  end if;
+  if ticket.entity_type<>'review' then raise sqlstate 'PT400'; end if;
+  if ticket.status<>'pending' or ticket.version<>version_input then raise sqlstate 'PT409'; end if;
+  select * into target from food_diary.reviews where id=ticket.entity_id;
+  if not found then raise sqlstate 'PT404'; end if;
+  if target.member_id=actor then raise sqlstate 'PT403'; end if;
+  perform 1 from food_diary.visits where id=target.visit_id for update;
+  if action_input='hold_xp' then
+    if target.deleted_at is not null or target.hidden_at is not null or target.visibility<>'public'
+      or exists(select from food_diary.excluded_visit_xp where visit_id=target.visit_id)
+      or (select coalesce(sum(delta),0) from food_diary.visit_xp_ledger where visit_id=target.visit_id)<=0
+      then raise sqlstate 'PT409'; end if;
+  elsif not exists(select from food_diary.active_xp_holds where report_id=ticket.id) then
+    raise sqlstate 'PT409';
+  end if;
+  update food_diary.reports set version=version+1 where id=ticket.id;
+  insert into food_diary.admin_audit(report_id,version,actor,action,reason,request_key)
+    values(ticket.id,ticket.version+1,actor,action_input,trim(reason_input),key_input);
+  return jsonb_build_object('id',ticket.id,'status','pending','version',ticket.version+1);
+exception when unique_violation then raise sqlstate 'PT409';
+end $$;
+revoke all on function public.food_diary_hold_xp(uuid,text,text,integer,text) from public,anon;
+grant execute on function public.food_diary_hold_xp(uuid,text,text,integer,text) to authenticated;
 
 -- Enforce restrictions even when a client uses the Supabase RPC directly.
 create or replace function food_diary.guard_community_write()

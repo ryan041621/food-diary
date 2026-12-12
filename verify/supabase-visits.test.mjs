@@ -1,6 +1,6 @@
 import {pgcrypto} from '@electric-sql/pglite/contrib/pgcrypto';
 import {createHmac} from 'node:crypto';
-import {pendingSql} from '../scripts/pending_sql.mjs';
+import {pendingSql,migrationBundle} from '../scripts/pending_sql.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
@@ -22,6 +22,7 @@ test('Supabase visit RPC scopes reads and idempotent writes to the authenticated
   const levels = await db.query('select food_diary.level_for_xp(n) as lvl from unnest(array[0,50,51,203,204,10000000]) n');
   assert.deepEqual(levels.rows.map(r=>r.lvl),[1,1,2,2,3,100]);
   await db.exec('set role anon');
+  assert.equal((await db.query('select public.food_diary_bundle_id() as digest')).rows[0].digest,(await migrationBundle()).digest);
   await assert.rejects(recent(), {code:'42501'});
   await assert.rejects(progress(),{code:'42501'});
   await assert.rejects(db.query(sql,[store.id,5000]), {code:'42501'});

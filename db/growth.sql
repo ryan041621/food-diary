@@ -106,7 +106,7 @@ language sql stable set search_path='' as $$
   from food_diary.visits v join food_diary.reviews r on r.visit_id=v.id
   join food_diary.menus m on m.id=r.menu_id
   where v.member_id=actor and v.verification='verified' and r.deleted_at is null and r.hidden_at is null
-    and not exists(select from food_diary.sanctions s where s.visit_id=v.id and s.kind='revoke_xp' and s.overturned_at is null)
+    and not exists(select from food_diary.excluded_visit_xp s where s.visit_id=v.id)
     and not exists(select from food_diary.visit_xp_ledger l where l.visit_id=v.id and l.event_type='revoked')
   group by 1
 $$;
@@ -155,7 +155,7 @@ begin
   select greatest(0,
     coalesce((select sum(l.delta) from food_diary.visit_xp_slots s
       join food_diary.visit_xp_ledger l on l.visit_id = s.visit_id where s.member_id = actor
-        and not exists(select from food_diary.sanctions x where x.visit_id=s.visit_id and x.kind='revoke_xp' and x.overturned_at is null)),0)
+        and not exists(select from food_diary.excluded_visit_xp x where x.visit_id=s.visit_id)),0)
     + coalesce((select sum(xp) from food_diary.record_mission_credits where member_id = actor),0))
     into total;
   lvl := food_diary.level_for_xp(total);
@@ -167,6 +167,10 @@ begin
   return jsonb_build_object('xp',total,'level',lvl,
     'nextLevelXp',case when lvl < 100 then ceil(50*lvl*lvl+0.5*lvl*lvl*lvl)::integer end,
     'weeklyRank',food_diary.weekly_rank(actor,today),
+    'heldXp',(select coalesce(sum(l.delta),0) from food_diary.active_xp_holds h
+      join food_diary.visit_xp_ledger l on l.visit_id=h.visit_id where h.member_id=actor
+      and not exists(select from food_diary.sanctions x where x.visit_id=h.visit_id
+        and x.kind='revoke_xp' and x.overturned_at is null)),
     'todaySlotsUsed',(select count(*) from food_diary.visit_xp_slots where member_id=actor and activity_date=today),
     'specialties',specialties,
     'title',coalesce(featured,(select case max(case mission when 'monthly_days' then 2 when 'weekly_days' then 1 end)

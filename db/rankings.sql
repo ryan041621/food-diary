@@ -63,8 +63,7 @@ language sql stable set search_path='' as $$
     join food_diary.members m on m.id=v.member_id and m.profile_completed
     where v.verification='verified' and v.activity_date>=starts and v.activity_date<ends
       and (region is null or region in (a.neighborhood,a.district,a.province))
-      and not exists(select from food_diary.sanctions x where x.visit_id=v.id and x.kind='revoke_xp'
-        and x.overturned_at is null)
+      and not exists(select from food_diary.excluded_visit_xp x where x.visit_id=v.id)
       and exists(select from food_diary.visit_xp_ledger g where g.visit_id=v.id
         and g.event_type='gps_bonus' and g.created_at<b.cutoff)
       and exists(select from food_diary.reviews r where r.visit_id=v.id and r.visibility='public'

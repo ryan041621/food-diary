@@ -79,6 +79,8 @@ class _GrowthCardState extends State<GrowthCard>
                 Text(
                   next == null ? '최고 레벨 달성' : '다음 레벨까지 ${next - current} XP',
                 ),
+                if ((data['heldXp'] as int? ?? 0) > 0)
+                  Text("신고 검토 중인 ${data['heldXp']} XP는 누적 경험치와 순위에서 잠시 제외됩니다."),
                 Text("오늘 방문 보상 ${data['todaySlotsUsed']}/5회 · 한국 시간 기준"),
                 if (data['weeklyRank'] case final Json weekly)
                   Text(
