@@ -1,3 +1,4 @@
+import {createHmac,createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
@@ -149,6 +150,8 @@ test('private R2 food photos validate, strip metadata and prevent replacement an
     bindings:{PHOTO_SIGNING_KEY:secret,SUPABASE_URL:'https://project.example',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test'},
     r2Buckets:['FOOD_PHOTOS'],
     outboundService:async request=>{
+      if(request.url.endsWith('/rpc/food_diary_submit_board')) return Response.json(await request.json());
+      if(request.url.endsWith('/rpc/food_diary_board_owner')) return Response.json(request.headers.get('authorization')==='Bearer a'?users.a:null);
       if(request.url.endsWith('/rpc/food_diary_verify')) return Response.json(await request.json());
       if(request.url.endsWith('/rpc/food_diary_feed')) {
         const token = request.headers.get('authorization');
@@ -179,6 +182,20 @@ test('private R2 food photos validate, strip metadata and prevent replacement an
   for (const bad of [original.subarray(0,30), png([5,1,2,3,255]), png([0,1]), png(new Uint8Array(50000))]) {
     assert.equal((await send('a',bad)).status,400);
   }
+  const board=(user,body)=>worker.dispatchFetch('http://localhost/v1/menu-boards/'+id,{
+    method:body?'PUT':'GET',headers:{authorization:'Bearer '+user,'content-type':'image/png'},body});
+  const propose=(user,ids)=>worker.dispatchFetch('http://localhost/v1/menu-submissions',{
+    method:'POST',headers:{authorization:'Bearer '+user,'Idempotency-Key':id},
+    body:JSON.stringify({storeId:id,candidate:{name:'Rice',priceKrw:4500},menuBoardUploadIds:ids})});
+  assert.equal((await board('a',original)).status,201);
+  assert.equal((await board('b')).status,404);
+  assert.equal((await board('a')).status,200);
+  assert.equal((await propose('a',[id,id])).status,400);
+  assert.equal((await propose('b',[id])).status,422);
+  const proposal=await propose('a',[id]);
+  assert.equal(proposal.status,202);
+  const [proof]=(await proposal.json()).boards_input;
+  assert.equal(proof.proof_input,createHmac('sha256',secret).update(['menu',users.a,id,proof.hash_input].join(':')).digest('hex'));
   const saved = await send('a',original);
   assert.equal(saved.status,201,await saved.text());
   assert.equal((await send('a',png([0,1,2,3,255]))).status,200);
@@ -227,7 +244,6 @@ test('private R2 food photos validate, strip metadata and prevent replacement an
   deleted = true;
   assert.equal((await publicGet('reviews/'+reviewId+'/photo')).status,404);
   assert.equal((await send('a')).status,404);
-  const {createHmac,createHash} = await import('node:crypto');
   const hash = createHash('sha256').update(clean).digest('hex');
   assert.equal(submitted.hash_input,hash);
   assert.equal(submitted.proof_input,createHmac('sha256',secret).update([users.a,id,hash].join(':')).digest('hex'));

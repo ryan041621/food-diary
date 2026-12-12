@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'diary_api.dart';
+import 'meal_photo.dart';
 
 class StoreMenus extends StatefulWidget {
-  const StoreMenus({super.key, required this.api, required this.store});
+  const StoreMenus({super.key, required this.api, required this.store, this.pickPhoto = pickMealPhoto});
+  final Future<MealPhoto?> Function() pickPhoto;
   final DiaryApi api;
   final Json store;
 
@@ -13,6 +15,7 @@ class StoreMenus extends StatefulWidget {
 class _StoreMenusState extends State<StoreMenus> {
   final name = TextEditingController();
   final price = TextEditingController();
+  final boards = <String, MealPhoto>{};
   String proposalKey = requestKey();
   Json? catalog;
   bool busy = false;
@@ -31,6 +34,20 @@ class _StoreMenusState extends State<StoreMenus> {
     super.dispose();
   }
 
+  Future<void> attach() async {
+    setState(() { busy = true; message = ''; });
+    try {
+      final photo = await widget.pickPhoto();
+      if (!mounted || photo == null) return;
+      boards[photoIdKey()] = photo;
+      proposalKey = requestKey();
+    } catch (e) {
+      message = e is ApiFailure ? e.message : '사진을 읽을 수 없어요.';
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
   Future<void> load({bool submit = false, Json? vote}) async {
     if (busy) return;
     final input = name.text.trim();
@@ -47,23 +64,41 @@ class _StoreMenusState extends State<StoreMenus> {
     setState(() { busy = true; message = ''; });
     final path = "/stores/${widget.store['id']}/menus";
     try {
+      final withBoards = submit && boards.isNotEmpty;
+      if (withBoards) {
+        for (final board in boards.entries) {
+          await widget.api.putBoard(board.key,board.value);
+          if (!mounted) return;
+        }
+        await widget.api.post('/menu-submissions', {
+          'storeId':widget.store['id'],
+          'candidate':{'name':input,'priceKrw':krw},
+          'menuBoardUploadIds':boards.keys.toList(),
+        },proposalKey);
+        if (!mounted) return;
+        boards.clear();
+        name.clear();
+        price.clear();
+        proposalKey = requestKey();
+        message = '메뉴판과 제안을 접수했어요.';
+      }
       final result = vote != null
           ? await widget.api.post('$path/votes', vote, requestKey())
-          : submit
+          : submit && !withBoards
           ? await widget.api.post(path, {'name': input, if (krw != null) 'priceKrw': krw}, proposalKey)
           : await widget.api.get(path);
       if (!mounted) return;
       catalog = result;
       if (vote != null) message = '확인 의견을 저장했어요.';
-      if (submit) {
+      if (submit && !withBoards) {
         name.clear();
         price.clear();
         proposalKey = requestKey();
       }
     } on ApiFailure catch (error) {
-      if (mounted) message = error.message;
+      if (mounted) message += error.message;
     } catch (_) {
-      if (mounted) message = '연결을 확인하고 다시 시도해 주세요.';
+      if (mounted) message += '연결을 확인하고 다시 시도해 주세요.';
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -118,6 +153,21 @@ class _StoreMenusState extends State<StoreMenus> {
           TextField(controller: price, enabled: !busy, keyboardType: TextInputType.number,
           onChanged: (_) => proposalKey = requestKey(),
           decoration: const InputDecoration(labelText: '메뉴 가격 (원, 선택)')),
+        if (widget.api.reviewsEnabled) ...[
+          const Text('메뉴판은 선택 사항이에요. 검토 담당자가 확인할 수 있으니 개인정보는 가려 주세요.'),
+          Wrap(spacing:6,children:[
+            for (final board in boards.entries)
+              Column(mainAxisSize:MainAxisSize.min,children:[
+                Image.memory(board.value.bytes,width:96,height:96,fit:BoxFit.contain),
+                TextButton(onPressed:busy?null:()=>setState((){
+                  boards.remove(board.key);
+                  proposalKey=requestKey();
+                }),child:const Text('빼기')),
+              ]),
+          ]),
+          OutlinedButton(onPressed:busy||boards.length>=6?null:attach,
+            child:Text('메뉴판 사진 추가 (${boards.length}/6)')),
+        ],
         FilledButton(onPressed: busy ? null : () => load(submit: true), child: const Text('메뉴 제안')),
         if (objects(data['submitted']).isNotEmpty) const Text('내가 제안한 메뉴 · 검토 대기'),
         for (final menu in objects(data['submitted'])) ListTile(title: menuTitle(menu),

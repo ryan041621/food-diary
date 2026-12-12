@@ -69,12 +69,12 @@ export async function sanitizePhoto(stream) {
   return new Blob([signature,chunk('IHDR',header),chunk('IDAT',compressed),chunk('IEND',new Uint8Array())]).arrayBuffer();
 }
 
-async function photoLocation(request, env, id, error) {
+async function photoLocation(request, env, id, error, kind) {
   if (!env.FOOD_PHOTOS) return error(503,'PHOTO_DISABLED','사진 저장소 연결을 준비 중입니다.');
   const project = new URL(env.SUPABASE_URL);
   if (project.protocol !== 'https:') throw Error();
   const reading = request.method === 'GET';
-  const path = reading ? '/rest/v1/rpc/food_diary_photo_owner' : '/auth/v1/user';
+  const path = reading ? '/rest/v1/rpc/food_diary_'+(kind==='menu'?'board':'photo')+'_owner' : '/auth/v1/user';
   const session = await fetch(new URL(path,project.origin), {
     method:reading ? 'POST' : 'GET', redirect:'manual',
     headers:{authorization:request.headers.get('authorization'),apikey:env.SUPABASE_PUBLISHABLE_KEY,
@@ -87,29 +87,30 @@ async function photoLocation(request, env, id, error) {
   const owner = reading ? data : data.id;
   if (reading && !owner) return error(404,'NOT_FOUND','사진을 찾을 수 없어요.');
   if (typeof owner !== 'string' || !/^[a-f0-9-]{36}$/i.test(owner)) throw Error();
-  const key = 'food/' + owner + '/' + id + '.png';
+  const key = kind + '/' + owner + '/' + id + '.png';
   return {owner,key};
 }
 
-export async function photoProof(request, env, id, error, capture=false) {
+export async function photoProof(request, env, id, error, capture=false, kind='food') {
   if (!/^[a-f0-9]{64}$/.test(env.PHOTO_SIGNING_KEY ?? ''))
     return error(503,'PHOTO_DISABLED','사진 저장소 연결을 준비 중입니다.');
-  const location = await photoLocation(request,env,id,error);
+  const location = await photoLocation(request,env,id,error,kind);
   if (location instanceof Response) return location;
   const photo = await env.FOOD_PHOTOS.head(location.key);
   const hash = photo?.customMetadata?.sha256;
-  if (!hash) return error(422,'UPLOAD_NOT_READY','음식 사진을 먼저 저장해 주세요.');
+  if (!hash) return error(422,'UPLOAD_NOT_READY','사진을 먼저 저장해 주세요.');
   const encoder = new TextEncoder();
   const key = await crypto.subtle.importKey('raw',encoder.encode(env.PHOTO_SIGNING_KEY),
     {name:'HMAC',hash:'SHA-256'},false,['sign']);
   const parts = capture ? ['capture',location.owner,id,photo.uploaded.getTime()] : [location.owner,id,hash];
+  if (kind==='menu') parts.unshift('menu');
   const proof = await crypto.subtle.sign('HMAC',key,encoder.encode(parts.join(':')));
   const hex = Array.from(new Uint8Array(proof),b=>b.toString(16).padStart(2,'0')).join('');
   return capture ? {uploaded_input:photo.uploaded.getTime(),signature_input:hex} : {hash_input:hash,proof_input:hex};
 }
 
-export async function privatePhoto(request, env, id, error) {
-  const location = await photoLocation(request,env,id,error);
+export async function privatePhoto(request, env, id, error, kind='food') {
+  const location = await photoLocation(request,env,id,error,kind);
   if (location instanceof Response) return location;
   const {key} = location;
   const headers = {'cache-control':'private, no-store'};

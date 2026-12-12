@@ -42,6 +42,7 @@ create or replace function food_diary.exploration_missions(actor uuid,today date
 returns table(code text,label text,starts date,target integer,reward integer,progress integer,version integer)
 language sql stable set search_path='' as $$
   with rules(code,label,starts,target,reward,version) as (values
+    ('weekly_board','이번 주 새 메뉴판 승인',date_trunc('week',today::timestamp)::date,1,50,1),
     ('weekly_stores','이번 주 식당 3곳 기록',date_trunc('week',today::timestamp)::date,3,50,1),
     ('monthly_stores','이번 달 식당 10곳 기록',date_trunc('month',today::timestamp)::date,10,300,1),
     ('monthly_contributions','이번 달 서로 다른 메뉴 10개 승인',date_trunc('month',today::timestamp)::date,10,300,1)
@@ -57,6 +58,12 @@ language sql stable set search_path='' as $$
   )
   select x.code,x.label,x.starts,x.target,x.reward,
     case when c.member_id is not null then x.target
+      when x.code='weekly_board' then (exists(
+        select from food_diary.menu_decisions d join food_diary.menu_candidates m on m.id=d.candidate_id
+          join food_diary.menu_boards b on b.candidate_id=m.id
+        where m.contributor_id=actor and d.approved
+          and d.reviewed_at >= (x.starts::timestamp at time zone 'Asia/Seoul')
+          and d.reviewed_at < ((today+1)::timestamp at time zone 'Asia/Seoul')))::integer
       when x.code='monthly_contributions' then least(x.target,(
         select count(distinct d.menu_id)::integer from food_diary.menu_decisions d
         join food_diary.menu_candidates m on m.id=d.candidate_id
@@ -81,7 +88,7 @@ begin
   if found then
     insert into food_diary.record_mission_credits(member_id,mission,period_start,rule_version,xp)
       select actor,code,starts,version,reward from food_diary.exploration_missions(actor,day)
-      where code='monthly_contributions' and progress>=target on conflict do nothing;
+      where code in ('monthly_contributions','weekly_board') and progress>=target on conflict do nothing;
   end if;
   return new;
 end $$;
@@ -168,7 +175,7 @@ begin
     'badges',(select coalesce(jsonb_agg(b.label order by b.priority),'[]'::jsonb)
       from (values ('daily_record','첫 음식 기록',1),('weekly_days','한 주 3일',2),
         ('monthly_days','한 달 10일',3),('weekly_stores','한 주 식당 3곳',4),
-        ('monthly_stores','한 달 식당 10곳',5),('monthly_contributions','메뉴 기여자',6)) b(code,label,priority)
+        ('monthly_stores','한 달 식당 10곳',5),('monthly_contributions','메뉴 기여자',6),('weekly_board','메뉴판 기여자',7)) b(code,label,priority)
       where exists(select from food_diary.record_mission_credits c
         where c.member_id=actor and c.mission=b.code and c.rule_version=1)) || earned,
     'missions',(select jsonb_agg(jsonb_build_object('name',label,'current',progress,'target',target,'rewardXp',reward)

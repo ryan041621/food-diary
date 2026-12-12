@@ -89,6 +89,11 @@ class DiaryApi {
   Future<Json> verifyVisit(String visit, Json evidence) =>
       _json('PUT', '/visits/$visit/verification', data: evidence, key: requestKey());
 
+  Future<void> putBoard(String id, MealPhoto photo) async {
+    await _request('PUT',origin.resolve('/v1/menu-boards/$id'),
+        bytes:photo.bytes,headers:{'Content-Type':photo.contentType});
+  }
+
   Future<void> putFoodPhoto(String id, MealPhoto photo) async {
     await _request('PUT', origin.resolve('/v1/food-photos/$id'),
         bytes: photo.bytes, headers: {'Content-Type': photo.contentType});
@@ -170,6 +175,11 @@ class MealPhoto {
   final String name;
   final String contentType;
   final Uint8List bytes;
+}
+
+String photoIdKey() {
+  final value = requestKey();
+  return '${value.substring(0, 8)}-${value.substring(8, 12)}-4${value.substring(13, 16)}-8${value.substring(17, 20)}-${value.substring(20, 32)}';
 }
 
 String requestKey() {

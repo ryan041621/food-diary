@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
 import 'growth_card.dart';
+import 'menu_queue.dart';
 import 'rankings.dart';
 import 'public_feed.dart';
 import 'report_queue.dart';
@@ -315,6 +316,10 @@ class _HostedVisitsState extends State<HostedVisits> {
             OutlinedButton(onPressed: busy ? null : () => Navigator.push(context,
               MaterialPageRoute<void>(builder: (_) => ReportQueue(api: widget.api, canAct: role == 'moderator'))),
               child: Text(role == 'moderator' ? '신고 검토' : '신고 감사')),
+          if (profile?['moderationRole'] == 'moderator')
+            OutlinedButton(onPressed: busy ? null : () => Navigator.push(context,
+              MaterialPageRoute<void>(builder: (_) => MenuQueue(api: widget.api))),
+              child: const Text('메뉴 제안 검토')),
           GrowthCard(key: ValueKey(growthVersion), api: widget.api),
           TextField(controller: query, enabled: !busy, maxLength: 120,
             decoration: const InputDecoration(labelText: '식당 이름, 주소, 메뉴 또는 가격'),

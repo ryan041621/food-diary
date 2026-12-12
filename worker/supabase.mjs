@@ -30,6 +30,10 @@ export default {
     const requestId = crypto.randomUUID();
     const error = (status, code, message) => Response.json({code, message, requestId}, {status});
     const photo = ['GET','PUT'].includes(request.method) && path === '/v1/food-photos/' + id && uuid.test(id);
+    const board = ['GET','PUT'].includes(request.method) && path==='/v1/menu-boards/'+id && uuid.test(id);
+    const submitMenu = request.method==='POST' && path==='/v1/menu-submissions';
+    const menuQueue = request.method==='GET' && path==='/v1/admin/menus';
+    const decideMenu = request.method==='POST' && path==='/v1/admin/menus/'+id && uuid.test(id);
     const saveReview = request.method === 'POST' && path === '/v1/reviews';
     const changeReview = ['PATCH','DELETE'].includes(request.method) && path === '/v1/reviews/'+id && uuid.test(id);
     const reviewVisit = request.method === 'GET' && /^\/v1\/visits\/([^/]+)\/reviews$/.exec(path)?.[1];
@@ -57,11 +61,11 @@ export default {
     const verify = request.method==='PUT' && /^\/v1\/visits\/([^/]+)\/verification$/.exec(path)?.[1];
     const ranking = request.method==='GET' && path==='/v1/rankings';
     const regions = request.method==='GET' && path==='/v1/ranking-regions';
-    if (!ranking && !regions && !uuid.test(capture || verify) && !notices && !appeal && !resolveAppeal && !adminList && !moderate && !social && !publicRead && !blocks && !block && !profile && !progress && !reviews && !saveReview && !changeReview && !photo && !menus && !register && !create && !search && !list && !read) return error(404, 'NOT_FOUND', '경로를 확인해 주세요.');
+    if (!board && !submitMenu && !menuQueue && !decideMenu && !ranking && !regions && !uuid.test(capture || verify) && !notices && !appeal && !resolveAppeal && !adminList && !moderate && !social && !publicRead && !blocks && !block && !profile && !progress && !reviews && !saveReview && !changeReview && !photo && !menus && !register && !create && !search && !list && !read) return error(404, 'NOT_FOUND', '경로를 확인해 주세요.');
     const authorization = request.headers.get('authorization');
     if (((!ranking && !regions && !publicRead && !listComments) || authorization !== null) && !/^Bearer \S+$/i.test(authorization ?? '')) return error(401, 'UNAUTHORIZED', '로그인이 필요합니다.');
-    if (photo) {
-      try { return await privatePhoto(request,env,id.toLowerCase(),error); }
+    if (photo || board) {
+      try { return await privatePhoto(request,env,id.toLowerCase(),error,board?"menu":"food"); }
       catch { return error(503,'PHOTO_UNAVAILABLE','사진 저장소에 연결할 수 없어요.'); }
     }
     let payload = list ? {} : {visit_id: id};
@@ -247,6 +251,39 @@ export default {
     try {
       const project = new URL(env.SUPABASE_URL);
       if (project.protocol !== 'https:' || !env.SUPABASE_PUBLISHABLE_KEY) throw Error();
+      if (menuQueue) {
+        rpc='food_diary_menu_queue';
+        payload={};
+      }
+      if (decideMenu) {
+        const data=await request.json().catch(()=>null);
+        const key=request.headers.get('Idempotency-Key');
+        if (!key || key.length<16 || key.length>128 || typeof data?.approve!=='boolean' || typeof data.reason!=='string' || !data.reason.trim() || data.reason.length>500)
+          return error(400,'VALIDATION_ERROR','결정과 검토 사유를 확인해 주세요.');
+        rpc='food_diary_decide_menu';
+        payload={candidate_input:id,key_input:key,approve_input:data.approve,reason_input:data.reason.trim()};
+      }
+      if (submitMenu) {
+        const key=request.headers.get('Idempotency-Key');
+        const data=await request.json().catch(()=>null);
+        const item=data?.candidate;
+        const ids=data?.menuBoardUploadIds===undefined?[]:data.menuBoardUploadIds;
+        if (!key || key.length<16 || key.length>128 || typeof data?.storeId!=='string' || !uuid.test(data.storeId)
+          || typeof item?.name!=='string' || !item.name.trim() || item.name.length>120
+          || (item.priceKrw!==null && (!Number.isInteger(item.priceKrw) || item.priceKrw<0 || item.priceKrw>2147483647))
+          || !Array.isArray(ids) || ids.length>6 || ids.some(v=>typeof v!=='string' || !uuid.test(v))
+          || new Set(ids.map(v=>v.toLowerCase())).size!==ids.length)
+          return error(400,'VALIDATION_ERROR','메뉴와 가격, 중복 없는 메뉴판 사진 6장 이하를 확인해 주세요.');
+        const boards=[];
+        for (const value of ids) {
+          const id=value.toLowerCase();
+          const proof=await photoProof(request,env,id,error,false,'menu');
+          if (proof instanceof Response) return proof;
+          boards.push({id,...proof});
+        }
+        rpc='food_diary_submit_board';
+        payload={store_input:data.storeId,name_input:item.name.trim(),price_input:item.priceKrw,boards_input:boards,key_input:key};
+      }
       if (capture || verify) {
         const key = request.headers.get('Idempotency-Key');
         if (!key || key.length<16 || key.length>128) return error(400,'VALIDATION_ERROR','요청 키를 확인해 주세요.');
@@ -302,6 +339,9 @@ export default {
         body:JSON.stringify(payload),
       });
       if (response.status === 401 || response.status === 403) return error(response.status, 'UNAUTHORIZED', '접근 권한을 확인해 주세요.');
+      if ((decideMenu || submitMenu) && response.status===404) return error(404,'NOT_FOUND','식당 또는 제안을 찾을 수 없어요.');
+      if (decideMenu && response.status===409) return error(409,'MENU_CLOSED','이미 처리된 제안입니다.');
+      if (submitMenu && response.status===409) return error(409,'MENU_CONFLICT','이미 제출한 메뉴 또는 사진을 확인해 주세요.');
       if (ranking && response.status===404) return error(404,'NOT_FOUND','지역을 찾을 수 없어요.');
       if (ranking && response.status===400) return error(400,'VALIDATION_ERROR','기간을 확인해 주세요.');
       if (response.status === 404 && (saveReview || changeReview))
@@ -345,7 +385,7 @@ export default {
       if (profile && visit?.needsNickname === true)
         return error(404,'PROFILE_REQUIRED','닉네임을 설정해 주세요.');
       if (!visit) return error(404, 'NOT_FOUND', '방문 기록을 찾을 수 없습니다.');
-      return Response.json(visit, {status:report || appeal ? 202 : capture || create || saveReview || (commentId && !listComments) ? 201 : 200, headers:{'cache-control':'private, no-store'}});
+      return Response.json(visit, {status:submitMenu || report || appeal ? 202 : capture || create || saveReview || (commentId && !listComments) ? 201 : 200, headers:{'cache-control':'private, no-store'}});
     } catch {
       return error(503, 'PROVIDER_UNAVAILABLE', 'Supabase 연결 또는 DB 설정을 확인해 주세요.');
     }

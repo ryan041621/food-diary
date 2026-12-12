@@ -357,6 +357,10 @@
           "candidate": {
             "$ref": "#/components/schemas/MenuCandidate"
           },
+          "menuBoardUploadIds": {
+            "type": "array", "uniqueItems": true, "maxItems": 6,
+            "items": {"type": "string", "format": "uuid"}
+          },
           "scanJobId": {
             "type": "string",
             "format": "uuid"
@@ -2297,6 +2301,44 @@
             }
           }
         }
+      }
+    },
+    "/menu-boards/{photoId}": {
+      "put": {
+        "operationId": "uploadMenuBoard",
+        "summary": "검토용 메뉴판 한 장 업로드",
+        "parameters": [{"name":"photoId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],
+        "requestBody": {"required":true,"content":{"image/png":{"schema":{"type":"string","format":"binary"}}}},
+        "responses": {"201":{"description":"저장됨"},"200":{"description":"동일 사진 재시도"},"409":{"description":"교체 불가"}}
+      },
+      "get": {
+        "operationId": "getMenuBoard",
+        "summary": "작성자 또는 검토 중인 담당자의 메뉴판 조회",
+        "parameters": [{"name":"photoId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],
+        "responses": {"200":{"description":"메뉴판","content":{"image/png":{"schema":{"type":"string","format":"binary"}}}},"404":{"description":"조회 불가"}}
+      }
+    },
+    "/admin/menus": {
+      "get": {
+        "operationId": "getMenuQueue",
+        "summary": "검토 대기 중인 타인의 메뉴 제안 최대 20건",
+        "responses": {"200":{"description":"제안, 메뉴판 ID 및 투표 집계"},"403":{"description":"검토 권한 없음"}}
+      }
+    },
+    "/admin/menus/{candidateId}": {
+      "post": {
+        "operationId": "decideMenu",
+        "summary": "메뉴 승인 또는 반려",
+        "parameters": [
+          {"name":"candidateId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},
+          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":16,"maxLength":128}}
+        ],
+        "requestBody": {"required":true,"content":{"application/json":{"schema":{
+          "type":"object","required":["approve","reason"],"properties":{
+            "approve":{"type":"boolean"},"reason":{"type":"string","minLength":1,"maxLength":500}
+          }
+        }}}},
+        "responses": {"200":{"description":"결정 완료","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Submission"}}}},"403":{"description":"검토 권한 없음"},"409":{"description":"기존 결정과 충돌"}}
       }
     },
     "/menu-submissions": {

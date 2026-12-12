@@ -6,11 +6,6 @@ import 'diary_api.dart';
 import 'meal_photo.dart';
 import 'food_photo.dart';
 
-String _photoId() {
-  final value = requestKey();
-  return '${value.substring(0, 8)}-${value.substring(8, 12)}-4${value.substring(13, 16)}-8${value.substring(17, 20)}-${value.substring(20, 32)}';
-}
-
 class VisitReviews extends StatefulWidget {
   const VisitReviews({
     super.key,
@@ -36,7 +31,7 @@ class _VisitReviewsState extends State<VisitReviews> {
   MealPhoto? photo;
   Json? evidence;
   late String status = widget.visit['verification'] as String? ?? 'general';
-  String photoId = _photoId();
+  String photoId = photoIdKey();
   String key = requestKey();
   bool busy = false;
   String message = '';
@@ -85,7 +80,7 @@ class _VisitReviewsState extends State<VisitReviews> {
     if (chosen == null) return;
     evidence = null;
     photo = chosen;
-    photoId = _photoId();
+    photoId = photoIdKey();
     key = requestKey();
   }
 
@@ -106,7 +101,7 @@ class _VisitReviewsState extends State<VisitReviews> {
       final shot = await widget.capture();
       if (shot == null || !mounted) return;
       photo = shot.photo;
-      photoId = _photoId();
+      photoId = photoIdKey();
       key = requestKey();
       final position = shot.position;
       evidence = position == null
