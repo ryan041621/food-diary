@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
 import 'food_photo.dart';
+import 'discussion.dart';
 
 class PublicFeed extends StatefulWidget {
   const PublicFeed({super.key, required this.api, this.viewer});
@@ -77,7 +78,9 @@ class _PublicFeedState extends State<PublicFeed> {
       builder: (ctx) => AlertDialog(
         title: Text("${item['nickname']}님을 ${enable ? '차단' : '차단 해제'}할까요?"),
         content: enable
-            ? const Text('로그인 상태에서 서로의 공개 리뷰가 보이지 않아요. 비회원에게는 공개 리뷰가 계속 보입니다.')
+            ? const Text(
+                '서로의 팔로우와 좋아요가 해제되고 로그인 상태에서 서로의 공개 리뷰가 보이지 않아요. 비회원에게는 공개 리뷰가 계속 보입니다.',
+              )
             : null,
         actions: [
           TextButton(
@@ -104,6 +107,36 @@ class _PublicFeedState extends State<PublicFeed> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('차단 설정을 저장하지 못했어요. 다시 시도해 주세요.')),
       );
+    }
+  }
+
+  Future<void> react(Json item, bool like) async {
+    final enabled = item[like ? 'liked' : 'following'] != true;
+    final path = like
+        ? "/reviews/${item['id']}/like"
+        : "/members/${item['memberId']}/follow";
+    setState(() => busy = true);
+    try {
+      await widget.api.react(path, enabled);
+      if (!mounted) return;
+      if (like) {
+        item['liked'] = enabled;
+        item['likeCount'] =
+            (item['likeCount'] as int? ?? 0) + (enabled ? 1 : -1);
+      } else {
+        for (final other in items) {
+          if (other['memberId'] == item['memberId'])
+            other['following'] = enabled;
+        }
+      }
+    } catch (e) {
+      if (!mounted) return;
+      if (e is ApiFailure && e.status == 404) items.remove(item);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e is ApiFailure ? e.message : '다시 시도해 주세요.')),
+      );
+    } finally {
+      if (mounted) setState(() => busy = false);
     }
   }
 
@@ -145,6 +178,53 @@ class _PublicFeedState extends State<PublicFeed> {
                 ),
                 if (item['body'] case final String body when body.isNotEmpty)
                   Text(body),
+                Wrap(
+                  children: [
+                    TextButton(
+                      onPressed: busy
+                          ? null
+                          : () => Navigator.push(
+                              context,
+                              MaterialPageRoute<void>(
+                                builder: (_) => Discussion(
+                                  api: widget.api,
+                                  viewer: widget.viewer,
+                                  reviewId: item['id'] as String,
+                                ),
+                              ),
+                            ),
+                      child: const Text('댓글'),
+                    ),
+                    TextButton(
+                      onPressed: busy || widget.viewer == null
+                          ? null
+                          : () => react(item, true),
+                      child: Text(
+                        "${item['liked'] == true ? '좋아요 취소' : '좋아요'} ${item['likeCount'] ?? 0}",
+                      ),
+                    ),
+                    if (widget.viewer != null &&
+                        widget.viewer != item['memberId']) ...[
+                      TextButton(
+                        onPressed: busy ? null : () => react(item, false),
+                        child: Text(
+                          item['following'] == true ? '팔로우 취소' : '팔로우',
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: busy
+                            ? null
+                            : () => reportContent(
+                                context,
+                                widget.api,
+                                'review',
+                                item['id'] as String,
+                              ),
+                        child: const Text('신고'),
+                      ),
+                    ],
+                  ],
+                ),
               ],
             ),
           ),

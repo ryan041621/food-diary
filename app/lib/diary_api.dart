@@ -71,6 +71,10 @@ class DiaryApi {
     return get('/me');
   }
 
+  Future<void> react(String path, bool enabled) async {
+    await _request(enabled ? 'PUT' : 'DELETE', origin.resolve('/v1$path'));
+  }
+
   Future<void> blockMember(String id, bool enabled) async {
     await _request(enabled ? 'PUT' : 'DELETE', origin.resolve('/v1/members/$id/block'));
   }

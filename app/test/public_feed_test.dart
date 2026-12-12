@@ -14,6 +14,9 @@ void main() {
       bool blocked = false;
       String? query;
       int photos = 0;
+      final keys = <String?>[];
+      final reactions = <String>[];
+      Json? report;
       final api = DiaryApi(
         Uri.parse('https://worker.example'),
         MockClient((request) async {
@@ -43,6 +46,22 @@ void main() {
             case '/v1/reviews/r/photo':
               photos++;
               return http.Response('', 404);
+            case '/v1/members/a/follow':
+            case '/v1/reviews/r/like':
+              reactions.add(request.method);
+              return http.Response('', 204);
+            case '/v1/reviews/r/comments':
+              if (request.method == 'GET')
+                return http.Response('{"items":[],"nextCursor":null}', 200);
+              keys.add(request.headers['Idempotency-Key']);
+              if (keys.length == 1) return http.Response('{}', 503);
+              return http.Response(
+                '{"id":"c","memberId":"b","nickname":"Reader","body":"Great"}',
+                201,
+              );
+            case '/v1/reports':
+              report = jsonDecode(request.body) as Json;
+              return http.Response('{"id":"s","status":"pending"}', 202);
             case '/v1/me/blocks':
               return http.Response(
                 jsonEncode({
@@ -86,6 +105,30 @@ void main() {
       await tester.pumpAndSettle();
       expect(query, '서울 & 카페');
       await open('b');
+      await tap('좋아요 0');
+      await tap('좋아요 취소 1');
+      await tap('팔로우');
+      await tap('팔로우 취소');
+      expect(reactions, ['PUT', 'DELETE', 'PUT', 'DELETE']);
+      await tap('댓글');
+      await tester.enterText(find.byType(TextField), 'Great');
+      await tap('등록');
+      expect(find.text('Great'), findsOneWidget);
+      await tap('등록');
+      expect(keys.length, 2);
+      expect(keys.first, isNotNull);
+      expect(keys.first, keys.last);
+      expect(find.text('Reader'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      await tap('신고');
+      await tester.enterText(find.byType(TextField).last, 'spam');
+      await tap('신고 접수');
+      expect(report, {
+        'entityType': 'review',
+        'entityId': 'r',
+        'reason': 'spam',
+      });
       await tap('차단');
       await tap('확인');
       expect(blocked, isTrue);

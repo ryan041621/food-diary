@@ -37,18 +37,46 @@ export default {
     const feed = request.method === 'GET' && path === '/v1/feed';
     const detail = request.method === 'GET' && /^\/v1\/reviews\/([^/]+)(\/photo)?$/.exec(path);
     const publicRead = feed || (detail && uuid.test(detail[1]));
+    const reaction = ['PUT','DELETE'].includes(request.method) &&
+      /^\/v1\/(members|reviews)\/([^/]+)\/(follow|like)$/.exec(path);
+    const commentId = ['GET','POST'].includes(request.method) && /^\/v1\/reviews\/([^/]+)\/comments$/.exec(path)?.[1];
+    const report = request.method === 'POST' && path === '/v1/reports';
+    const listComments = commentId && request.method === 'GET';
+    const social = reaction || commentId || report;
+    if ((reaction && (!uuid.test(reaction[2]) || (reaction[1]==='members') !== (reaction[3]==='follow')))
+      || (commentId && !uuid.test(commentId))) return error(400,'VALIDATION_ERROR','대상을 확인해 주세요.');
     const block = ['PUT','DELETE'].includes(request.method) && /^\/v1\/members\/([^/]+)\/block$/.exec(path)?.[1];
     const blocks = request.method === 'GET' && path === '/v1/me/blocks';
     if (block && !uuid.test(block)) return error(400,'VALIDATION_ERROR','대상을 확인해 주세요.');
-    if (!publicRead && !blocks && !block && !profile && !progress && !reviews && !saveReview && !changeReview && !photo && !menus && !register && !create && !search && !list && !read) return error(404, 'NOT_FOUND', '경로를 확인해 주세요.');
+    if (!social && !publicRead && !blocks && !block && !profile && !progress && !reviews && !saveReview && !changeReview && !photo && !menus && !register && !create && !search && !list && !read) return error(404, 'NOT_FOUND', '경로를 확인해 주세요.');
     const authorization = request.headers.get('authorization');
-    if ((!publicRead || authorization !== null) && !/^Bearer \S+$/i.test(authorization ?? '')) return error(401, 'UNAUTHORIZED', '로그인이 필요합니다.');
+    if (((!publicRead && !listComments) || authorization !== null) && !/^Bearer \S+$/i.test(authorization ?? '')) return error(401, 'UNAUTHORIZED', '로그인이 필요합니다.');
     if (photo) {
       try { return await privatePhoto(request,env,id.toLowerCase(),error); }
       catch { return error(503,'PHOTO_UNAVAILABLE','사진 저장소에 연결할 수 없어요.'); }
     }
     let payload = list ? {} : {visit_id: id};
     let rpc;
+    if (reaction) {
+      rpc='food_diary_react';
+      payload={kind_input:reaction[3],target_input:reaction[2],enabled_input:request.method==='PUT'};
+    } else if (listComments) {
+      rpc='food_diary_comments';
+      payload={review_input:commentId,cursor_input:new URL(request.url).searchParams.get('cursor')};
+    } else if (report || commentId) {
+      const key = request.headers.get('Idempotency-Key');
+      const data = await request.json().catch(()=>null);
+      const value = report ? data?.reason : data?.body;
+      const fields = report ? ['entityType','entityId','reason'] : ['body'];
+      if (!key || key.length<16 || key.length>128 || typeof value!=='string' || !value.trim()
+        || [...value.trim()].length>(report?1000:500) || Object.keys(data).some(k=>!fields.includes(k))
+        || (report && (!['review','comment','member','store','menu'].includes(data.entityType)
+          || typeof data.entityId!=='string' || !uuid.test(data.entityId))))
+        return error(400,'VALIDATION_ERROR','입력 내용을 확인해 주세요.');
+      rpc=report?'food_diary_report':'food_diary_comment';
+      payload=report?{kind_input:data.entityType,target_input:data.entityId,reason_input:value.trim(),key_input:key}
+        :{review_input:commentId,body_input:value.trim(),key_input:key};
+    }
     if (publicRead) {
       const params = new URL(request.url).searchParams;
       const region = feed ? params.get('regionId') : null;
@@ -192,12 +220,13 @@ export default {
       if (response.status === 409 && rpc === 'food_diary_vote_menu')
         return error(409, 'VOTE_CLOSED', '이미 처리된 제안이에요. 메뉴를 다시 열어 주세요.');
       if (response.status === 409) return error(409, 'IDEMPOTENCY_CONFLICT', '다른 요청에서 사용한 키입니다.');
+      if (social && response.status===404) return error(404,'NOT_FOUND','더 이상 접근할 수 없어요.');
       if (block && response.status === 404) return error(404,'NOT_FOUND','회원을 찾을 수 없어요.');
-      if ((publicRead || block) && response.status === 400) return error(400,'VALIDATION_ERROR','요청 내용을 확인해 주세요.');
+      if ((publicRead || block || social) && response.status === 400) return error(400,'VALIDATION_ERROR','요청 내용을 확인해 주세요.');
       if (profile && response.status === 400) return error(400,'VALIDATION_ERROR','프로필 입력값을 확인해 주세요.');
       if (response.status === 400) return error(400, 'VALIDATION_ERROR', '방문 입력값을 확인해 주세요.');
       if (!response.ok) throw Error();
-      if (block) return new Response(null,{status:204});
+      if (block || reaction) return new Response(null,{status:204});
       const visit = await response.json();
       if (publicRead) {
         const item = visit.items[0];
@@ -219,7 +248,7 @@ export default {
       if (profile && visit?.needsNickname === true)
         return error(404,'PROFILE_REQUIRED','닉네임을 설정해 주세요.');
       if (!visit) return error(404, 'NOT_FOUND', '방문 기록을 찾을 수 없습니다.');
-      return Response.json(visit, {status:create || saveReview ? 201 : 200, headers:{'cache-control':'private, no-store'}});
+      return Response.json(visit, {status:report ? 202 : create || saveReview || (commentId && !listComments) ? 201 : 200, headers:{'cache-control':'private, no-store'}});
     } catch {
       return error(503, 'PROVIDER_UNAVAILABLE', 'Supabase 연결 또는 DB 설정을 확인해 주세요.');
     }

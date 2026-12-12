@@ -637,6 +637,9 @@
             "type": "string",
             "format": "uuid"
           },
+          "liked": {"type": "boolean"},
+          "likeCount": {"type": "integer", "minimum": 0},
+          "following": {"type": "boolean"},
           "memberId": {"type": "string", "format": "uuid"},
           "nickname": {"type": "string"},
           "storeName": {"type": "string"},
@@ -907,6 +910,7 @@
             "type": "string",
             "format": "uuid"
           },
+          "nickname": {"type": "string"},
           "memberId": {
             "type": "string",
             "format": "uuid"

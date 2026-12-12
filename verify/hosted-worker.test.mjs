@@ -42,6 +42,25 @@ test('Workers runtime forwards authenticated visit creation to the Supabase RPC'
   assert.equal((await me({nickname:' Ryan ',favoriteFood:' Soup '})).status,200);
   assert.equal(upstream.url,'https://project.example/rest/v1/rpc/food_diary_put_profile');
   assert.deepEqual(upstream.data,{nickname_input:'Ryan',favorite_input:'Soup',region_input:null,region_id_input:null});
+  const social = (path,method,body,auth=true) => worker.dispatchFetch('http://localhost/v1/'+path,{
+    method,headers:{...(auth?{Authorization:'Bearer test'}:{}),'Idempotency-Key':storeId},body:JSON.stringify(body),
+  });
+  for (const [path,kind] of [['members/'+storeId+'/follow','follow'],['reviews/'+storeId+'/like','like']]){
+    for (const method of ['PUT','DELETE']){
+      assert.equal((await social(path,method)).status,204);
+      assert.deepEqual(upstream.data,{kind_input:kind,target_input:storeId,enabled_input:method==='PUT'});
+    }
+  }
+  const discussion='reviews/'+storeId+'/comments';
+  assert.equal((await social(discussion,'GET',undefined,false)).status,200);
+  assert.equal(upstream.auth,null);
+  assert.equal((await social(discussion,'POST',{body:'hey'},false)).status,401);
+  assert.equal((await social(discussion,'POST',{body:' '})).status,400);
+  assert.equal((await social(discussion,'POST',{body:' hi '})).status,201);
+  assert.equal(upstream.data.body_input,'hi');
+  assert.equal(upstream.data.key_input,storeId);
+  assert.equal((await social('reports','POST',{entityType:'review',entityId:storeId,reason:'spam'})).status,202);
+  assert.equal(upstream.data.reason_input,'spam');
 
   const progress = await worker.dispatchFetch('http://localhost/v1/me/progress',{headers:{Authorization:'Bearer test'}});
   assert.equal(progress.status,200);

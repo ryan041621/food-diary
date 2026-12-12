@@ -4,6 +4,41 @@ alter table food_diary.stores add column if not exists region_id uuid;
 create index if not exists review_feed_order on food_diary.reviews(created_at desc,id desc)
   where deleted_at is null and hidden_at is null and visibility='public';
 
+create table if not exists food_diary.follows (
+  follower uuid not null references food_diary.members,
+  followed uuid not null references food_diary.members,
+  primary key(follower,followed), check(follower<>followed)
+);
+create table if not exists food_diary.likes (
+  review_id uuid not null references food_diary.reviews,
+  member_id uuid not null references food_diary.members,
+  primary key(review_id,member_id)
+);
+create table if not exists food_diary.comments (
+  id uuid primary key default gen_random_uuid(),
+  seq bigint generated always as identity unique,
+  member_id uuid not null references food_diary.members,
+  review_id uuid not null references food_diary.reviews,
+  body text not null check(length(trim(body)) between 1 and 500),
+  request_key text not null,
+  created_at timestamptz not null default now(),
+  hidden_at timestamptz,
+  unique(member_id,request_key)
+);
+create index if not exists comments_by_review on food_diary.comments(review_id,seq desc) where hidden_at is null;
+create table if not exists food_diary.reports (
+  id uuid primary key default gen_random_uuid(),
+  reporter uuid not null references food_diary.members,
+  entity_type text not null check(entity_type in ('review','member','comment','store','menu')),
+  entity_id uuid not null,
+  reason text not null check(length(trim(reason)) between 1 and 1000),
+  request_key text not null,
+  status text not null default 'pending' check(status in ('pending','closed')),
+  created_at timestamptz not null default now(),
+  unique(reporter,request_key)
+);
+revoke all on food_diary.follows,food_diary.likes,food_diary.comments,food_diary.reports from public,anon,authenticated;
+
 create table if not exists food_diary.blocks (
   blocker uuid not null references food_diary.members,
   blocked uuid not null references food_diary.members,
@@ -24,11 +59,16 @@ declare actor uuid := auth.uid();
 begin
   if actor is null then raise sqlstate 'PT401'; end if;
   if member_input is null or actor=member_input or enabled_input is null then raise sqlstate 'PT400'; end if;
+  perform pg_advisory_xact_lock(hashtext(least(actor,member_input)::text),hashtext(greatest(actor,member_input)::text));
   if enabled_input then
     if not exists(select from food_diary.members where id=actor and profile_completed)
       or not exists(select from food_diary.members where id=member_input and profile_completed)
       then raise sqlstate 'PT404'; end if;
     insert into food_diary.blocks values(actor,member_input) on conflict do nothing;
+    delete from food_diary.follows where (follower=actor and followed=member_input)
+      or (follower=member_input and followed=actor);
+    delete from food_diary.likes l using food_diary.reviews r where l.review_id=r.id and
+      ((l.member_id=actor and r.member_id=member_input) or (l.member_id=member_input and r.member_id=actor));
   else
     delete from food_diary.blocks where blocker=actor and blocked=member_input;
   end if;
@@ -65,6 +105,10 @@ begin
       select r.id,r.created_at,jsonb_strip_nulls(jsonb_build_object(
         'id',r.id,'memberId',m.id,'nickname',m.nickname,'storeId',s.id,'storeName',s.name,
         'menuId',u.id,'menuName',u.name,'stars',r.stars,'tags',r.tags,'body',r.body,
+        'liked',exists(select from food_diary.likes l where l.review_id=r.id and l.member_id=auth.uid()),
+        'likeCount',(select count(*) from food_diary.likes l where l.review_id=r.id
+          and not food_diary.blocked_pair(auth.uid(),l.member_id)),
+        'following',exists(select from food_diary.follows f where f.follower=auth.uid() and f.followed=m.id),
         'visibility','public','foodUploadId',r.food_asset_id,'createdAt',r.created_at
       )) as item
       from food_diary.reviews r join food_diary.members m on m.id=r.member_id
