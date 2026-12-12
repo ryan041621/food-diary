@@ -91,7 +91,7 @@ async function photoLocation(request, env, id, error) {
   return {owner,key};
 }
 
-export async function photoProof(request, env, id, error) {
+export async function photoProof(request, env, id, error, capture=false) {
   if (!/^[a-f0-9]{64}$/.test(env.PHOTO_SIGNING_KEY ?? ''))
     return error(503,'PHOTO_DISABLED','사진 저장소 연결을 준비 중입니다.');
   const location = await photoLocation(request,env,id,error);
@@ -102,9 +102,10 @@ export async function photoProof(request, env, id, error) {
   const encoder = new TextEncoder();
   const key = await crypto.subtle.importKey('raw',encoder.encode(env.PHOTO_SIGNING_KEY),
     {name:'HMAC',hash:'SHA-256'},false,['sign']);
-  const proof = await crypto.subtle.sign('HMAC',key,encoder.encode([location.owner,id,hash].join(':')));
-  return {hash_input:hash,proof_input:Array.from(new Uint8Array(proof),
-    b=>b.toString(16).padStart(2,'0')).join('')};
+  const parts = capture ? ['capture',location.owner,id,photo.uploaded.getTime()] : [location.owner,id,hash];
+  const proof = await crypto.subtle.sign('HMAC',key,encoder.encode(parts.join(':')));
+  const hex = Array.from(new Uint8Array(proof),b=>b.toString(16).padStart(2,'0')).join('');
+  return capture ? {uploaded_input:photo.uploaded.getTime(),signature_input:hex} : {hash_input:hash,proof_input:hex};
 }
 
 export async function privatePhoto(request, env, id, error) {

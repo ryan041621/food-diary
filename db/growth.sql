@@ -87,7 +87,11 @@ begin
       where exists(select from food_diary.record_mission_credits c
         where c.member_id=actor and c.mission=b.code and c.rule_version=1)),
     'missions',(select jsonb_agg(jsonb_build_object('name',label,'current',progress,'target',target,'rewardXp',reward)
-      order by target) from food_diary.record_missions(actor,today)));
+      order by target,code) from (
+        select code,label,progress,target,reward from food_diary.record_missions(actor,today)
+        union all select 'daily_verify','오늘 방문 인증',count(*)::integer,1,10
+          from food_diary.record_mission_credits where member_id=actor and period_start=today and mission='daily_verify'
+      ) missions));
 end
 $$;
 revoke all on function public.food_diary_progress() from public,anon;

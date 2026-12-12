@@ -86,6 +86,9 @@ class DiaryApi {
   Future<Json> post(String path, Json data, String key) =>
       _json('POST', path, data: data, key: key);
 
+  Future<Json> verifyVisit(String visit, Json evidence) =>
+      _json('PUT', '/visits/$visit/verification', data: evidence, key: requestKey());
+
   Future<void> putFoodPhoto(String id, MealPhoto photo) async {
     await _request('PUT', origin.resolve('/v1/food-photos/$id'),
         bytes: photo.bytes, headers: {'Content-Type': photo.contentType});

@@ -53,7 +53,9 @@ export default {
     const notices=request.method==='GET' && ['/v1/me/sanctions','/v1/admin/appeals'].includes(path);
     const appeal=request.method==='POST' && path==='/v1/appeals';
     const resolveAppeal=request.method==='POST' && /^\/v1\/admin\/appeals\/([^/]+)\/actions$/.exec(path)?.[1];
-    if (!notices && !appeal && !resolveAppeal && !adminList && !moderate && !social && !publicRead && !blocks && !block && !profile && !progress && !reviews && !saveReview && !changeReview && !photo && !menus && !register && !create && !search && !list && !read) return error(404, 'NOT_FOUND', '경로를 확인해 주세요.');
+    const capture = request.method==='POST' && /^\/v1\/visits\/([^/]+)\/capture-token$/.exec(path)?.[1];
+    const verify = request.method==='PUT' && /^\/v1\/visits\/([^/]+)\/verification$/.exec(path)?.[1];
+    if (!uuid.test(capture || verify) && !notices && !appeal && !resolveAppeal && !adminList && !moderate && !social && !publicRead && !blocks && !block && !profile && !progress && !reviews && !saveReview && !changeReview && !photo && !menus && !register && !create && !search && !list && !read) return error(404, 'NOT_FOUND', '경로를 확인해 주세요.');
     const authorization = request.headers.get('authorization');
     if (((!publicRead && !listComments) || authorization !== null) && !/^Bearer \S+$/i.test(authorization ?? '')) return error(401, 'UNAUTHORIZED', '로그인이 필요합니다.');
     if (photo) {
@@ -230,6 +232,25 @@ export default {
     try {
       const project = new URL(env.SUPABASE_URL);
       if (project.protocol !== 'https:' || !env.SUPABASE_PUBLISHABLE_KEY) throw Error();
+      if (capture || verify) {
+        const key = request.headers.get('Idempotency-Key');
+        if (!key || key.length<16 || key.length>128) return error(400,'VALIDATION_ERROR','요청 키를 확인해 주세요.');
+        payload={visit_input:capture || verify,key_input:key};
+        rpc='food_diary_capture';
+        if (verify) {
+          const data=await request.json().catch(()=>null);
+          if (!data || Object.keys(data).length!==5 || !uuid.test(data.uploadId) || !uuid.test(data.captureToken)
+            || typeof data.uploadId!=='string' || typeof data.captureToken!=='string'
+            || ![data.latitude,data.longitude,data.accuracyM].every(Number.isFinite)
+            || Math.abs(data.latitude)>90 || Math.abs(data.longitude)>180 || data.accuracyM<0)
+            return error(400,'VALIDATION_ERROR','촬영 정보를 확인해 주세요.');
+          const proof=await photoProof(request,env,data.uploadId.toLowerCase(),error,true);
+          if (proof instanceof Response) return proof;
+          rpc='food_diary_verify';
+          Object.assign(payload,proof,{photo_input:data.uploadId,token_input:data.captureToken,
+            lat_input:data.latitude,lon_input:data.longitude,accuracy_input:data.accuracyM});
+        }
+      }
       if (reviews) {
         rpc = 'food_diary_visit_reviews';
         payload = {visit_input:reviewVisit};
@@ -307,7 +328,7 @@ export default {
       if (profile && visit?.needsNickname === true)
         return error(404,'PROFILE_REQUIRED','닉네임을 설정해 주세요.');
       if (!visit) return error(404, 'NOT_FOUND', '방문 기록을 찾을 수 없습니다.');
-      return Response.json(visit, {status:report || appeal ? 202 : create || saveReview || (commentId && !listComments) ? 201 : 200, headers:{'cache-control':'private, no-store'}});
+      return Response.json(visit, {status:report || appeal ? 202 : capture || create || saveReview || (commentId && !listComments) ? 201 : 200, headers:{'cache-control':'private, no-store'}});
     } catch {
       return error(503, 'PROVIDER_UNAVAILABLE', 'Supabase 연결 또는 DB 설정을 확인해 주세요.');
     }

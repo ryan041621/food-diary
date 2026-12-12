@@ -102,4 +102,89 @@ void main() {
     await tap('확인');
     expect(items, isEmpty);
   });
+
+  for (final scenario in ['denied', 'replace', 'failure', 'verified']) {
+    testWidgets('optional GPS capture $scenario', (tester) async {
+      final png = base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
+      );
+      final photo = MealPhoto('test.png', 'image/png', png);
+      int saved = 0, verified = 0;
+      String? uploadId;
+      final api = DiaryApi(
+        Uri.parse('https://example.org'),
+        MockClient((req) async {
+          final path = req.url.path;
+          if (path.endsWith('/menus'))
+            return http.Response('{"menus":[{"id":"m","name":"Soup"}]}', 200);
+          if (path.endsWith('/capture-token'))
+            return http.Response('{"token":"ticket"}', 201);
+          if (path.contains('/food-photos/')) return http.Response('{}', 201);
+          if (path == '/v1/reviews') {
+            saved++;
+            final body = jsonDecode(req.body) as Json;
+            expect(body.containsKey('latitude'), isFalse);
+            uploadId = body['foodUploadId'] as String;
+            return http.Response('{"xpGranted":40}', 201);
+          }
+          if (path.endsWith('/verification')) {
+            verified++;
+            expect(saved, 1);
+            expect(req.method, 'PUT');
+            expect(jsonDecode(req.body)['uploadId'], uploadId);
+            return http.Response(
+              '{"verification":"verified"}',
+              scenario == 'failure' ? 503 : 200,
+            );
+          }
+          return http.Response('{"items":[]}', 200);
+        }),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          home: VisitReviews(
+            api: api,
+            visit: {
+              'id': 'v',
+              'storeId': 's',
+              'storeName': 'Cafe',
+              'recordedDate': koreanDate(DateTime.now()),
+            },
+            pickPhoto: () async => photo,
+            capture: () async => (
+              photo: photo,
+              position: scenario == 'denied'
+                  ? null
+                  : <String, dynamic>{
+                      'latitude': 37,
+                      'longitude': 127,
+                      'accuracyM': 4,
+                    },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Future<void> tap(Finder finder) async {
+        if (finder.evaluate().isEmpty)
+          await tester.drag(find.byType(ListView), const Offset(0, -350));
+        await tester.pumpAndSettle();
+        await tester.ensureVisible(finder);
+        await tester.pumpAndSettle();
+        await tester.tap(finder);
+        await tester.pumpAndSettle();
+      }
+
+      await tap(find.text('Soup'));
+      await tap(find.byTooltip('4점'));
+      await tap(find.text('위치 사용에 동의하고 촬영'));
+      if (scenario == 'replace') await tap(find.text('사진 교체'));
+      await tap(find.text('비공개 리뷰 저장'));
+      expect(saved, 1);
+      expect(verified, ['verified', 'failure'].contains(scenario) ? 1 : 0);
+      if (scenario == 'failure')
+        expect(find.textContaining('리뷰는 저장됐어요'), findsOneWidget);
+      if (scenario == 'verified') expect(find.text('인증된 방문'), findsOneWidget);
+    });
+  }
 }

@@ -51,6 +51,9 @@ test('Workers runtime forwards authenticated visit creation to the Supabase RPC'
       assert.deepEqual(upstream.data,{kind_input:kind,target_input:storeId,enabled_input:method==='PUT'});
     }
   }
+  assert.equal((await social('visits/'+storeId+'/capture-token','POST',{})).status,201);
+  assert.equal(upstream.url,'https://project.example/rest/v1/rpc/food_diary_capture');
+  assert.equal((await social('visits/'+storeId+'/verification','PUT',{})).status,400);
   const discussion='reviews/'+storeId+'/comments';
   assert.equal((await social(discussion,'GET',undefined,false)).status,200);
   assert.equal(upstream.auth,null);
@@ -138,6 +141,7 @@ test('private R2 food photos validate, strip metadata and prevent replacement an
     bindings:{PHOTO_SIGNING_KEY:secret,SUPABASE_URL:'https://project.example',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test'},
     r2Buckets:['FOOD_PHOTOS'],
     outboundService:async request=>{
+      if(request.url.endsWith('/rpc/food_diary_verify')) return Response.json(await request.json());
       if(request.url.endsWith('/rpc/food_diary_feed')) {
         const token = request.headers.get('authorization');
         if(token==='Bearer invalid')return new Response(null,{status:401});
@@ -182,6 +186,14 @@ test('private R2 food photos validate, strip metadata and prevent replacement an
   assert.equal((await submit('b')).status,422);
   assert.equal(submitted,undefined);
   assert.equal((await submit('a')).status,201);
+  const verify = user=>worker.dispatchFetch('http://localhost/v1/visits/'+submitted.visit_input+'/verification',{
+    method:'PUT',headers:{authorization:'Bearer '+user,'Idempotency-Key':id},
+    body:JSON.stringify({uploadId:id,captureToken:id,latitude:37,longitude:127,accuracyM:4}),
+  });
+  assert.equal((await verify('b')).status,422);
+  const evidence=await (await verify('a')).json();
+  assert.ok(Number.isSafeInteger(evidence.uploaded_input));
+  assert.match(evidence.signature_input,/^[0-9a-f]{64}$/);
   const photo = await send('a');
   assert.equal(photo.headers.get('cache-control'),'private, no-store');
   const clean = Buffer.from(await photo.arrayBuffer());

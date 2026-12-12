@@ -1,3 +1,5 @@
+import 'capture_stub.dart' if (dart.library.js_interop) 'capture_web.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
@@ -14,8 +16,10 @@ class VisitReviews extends StatefulWidget {
     super.key,
     required this.api,
     required this.visit,
+    this.capture = captureMeal,
     this.pickPhoto = pickMealPhoto,
   });
+  final Future<({MealPhoto photo, Json? position})?> Function() capture;
   final DiaryApi api;
   final Json visit;
   final Future<MealPhoto?> Function() pickPhoto;
@@ -30,6 +34,8 @@ class _VisitReviewsState extends State<VisitReviews> {
   String? menuId;
   int stars = 0;
   MealPhoto? photo;
+  Json? evidence;
+  late String status = widget.visit['verification'] as String? ?? 'general';
   String photoId = _photoId();
   String key = requestKey();
   bool busy = false;
@@ -77,9 +83,39 @@ class _VisitReviewsState extends State<VisitReviews> {
   Future<void> selectPhoto() async {
     final chosen = await widget.pickPhoto();
     if (chosen == null) return;
+    evidence = null;
     photo = chosen;
     photoId = _photoId();
     key = requestKey();
+  }
+
+  Future<void> takePhoto() async {
+    Json ticket;
+    try {
+      ticket = await widget.api.post(
+        "/visits/${widget.visit['id']}/capture-token",
+        {},
+        requestKey(),
+      );
+    } catch (_) {
+      message = '인증을 시작할 수 없어요. 오늘 방문과 식당 위치 등록 여부를 확인해 주세요. 일반 사진은 선택할 수 있어요.';
+      return;
+    }
+    if (!mounted) return;
+    try {
+      final shot = await widget.capture();
+      if (shot == null || !mounted) return;
+      photo = shot.photo;
+      photoId = _photoId();
+      key = requestKey();
+      final position = shot.position;
+      evidence = position == null
+          ? null
+          : {...position, 'captureToken': ticket['token'], 'uploadId': photoId};
+      if (position == null) message = '위치 확인이 안 돼서 사진만 첨부했어요.';
+    } catch (_) {
+      message = '촬영할 수 없어요. 음식 사진을 직접 선택해 주세요.';
+    }
   }
 
   Future<void> save() async {
@@ -106,6 +142,25 @@ class _VisitReviewsState extends State<VisitReviews> {
     };
     final bonus = result['missionXp'] as int? ?? 0;
     if (bonus > 0) message += ' · 미션 +$bonus XP';
+    final proof = evidence;
+    evidence = null;
+    if (proof != null) {
+      try {
+        final result = await widget.api.verifyVisit(
+          widget.visit['id'] as String,
+          proof,
+        );
+        status = result['verification'] as String;
+        message += switch (status) {
+          'verified' => ' · 방문 인증 완료',
+          'pending' => ' · 재방문 검토 대기',
+          _ => ' · 인증 조건 미충족으로 일반 기록 유지',
+        };
+      } catch (_) {
+        message += ' · 인증 결과를 확인하지 못했어요. 리뷰는 저장됐어요.';
+      }
+    }
+    if (!mounted) return;
     key = requestKey();
     body.clear();
     photo = null;
@@ -184,6 +239,8 @@ class _VisitReviewsState extends State<VisitReviews> {
           padding: const EdgeInsets.all(16),
           children: [
             Text("방문 날짜 · ${widget.visit['recordedDate']}"),
+            if (status == 'verified') const Text('인증된 방문'),
+            if (status == 'pending') const Text('재방문 검토 중'),
             if (busy) const LinearProgressIndicator(),
             if (message.isNotEmpty) Text(message),
             if (reload && !busy)
@@ -236,6 +293,23 @@ class _VisitReviewsState extends State<VisitReviews> {
                 onPressed: busy ? null : () => run(selectPhoto),
                 child: Text(photo == null ? '음식 사진 1장 선택' : '사진 교체'),
               ),
+              if (widget.visit['recordedDate'] == koreanDate(DateTime.now()) &&
+                  status == 'general') ...[
+                const Text(
+                  '방문 인증은 선택 사항이에요. 촬영 시 위치를 한 번 확인하고 저장할 때 거리 판정에만 사용해요. 5분 안에 저장해 주세요.',
+                ),
+                TextButton(
+                  onPressed: busy ? null : () => run(takePhoto),
+                  child: const Text('위치 사용에 동의하고 촬영'),
+                ),
+              ],
+              if (evidence != null)
+                TextButton(
+                  onPressed: busy
+                      ? null
+                      : () => setState(() => evidence = null),
+                  child: const Text('위치 빼고 사진만 사용'),
+                ),
               TextField(
                 controller: body,
                 enabled: !busy,
