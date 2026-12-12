@@ -289,6 +289,17 @@
             "minimum": -180,
             "maximum": 180
           },
+          "correctionOf": {
+            "type": "object",
+            "description": "같은 식당의 오기를 정정할 때만 원본 정보를 포함",
+            "properties": {
+              "id": {"type":"string","format":"uuid"},
+              "name": {"type":"string","minLength":1,"maxLength":120},
+              "address": {"type":"string","minLength":1,"maxLength":240}
+            },
+            "required": ["id","name","address"],
+            "additionalProperties": false
+          },
           "evidenceUploadId": {
             "type": "string",
             "format": "uuid"
@@ -2403,7 +2414,7 @@
       "get": {"operationId": "myStoreRequests", "summary": "내 식당 신청 내역", "responses": {"200": {"description": "처리 결과"}, "403": {"description": "권한 없음"}}},
       "post": {
         "operationId": "submitStore",
-        "summary": "독립 수집 음식점 등록 요청",
+        "summary": "독립 수집 음식점 등록 또는 정보 수정 요청",
         "parameters": [
           {
             "name": "Idempotency-Key",

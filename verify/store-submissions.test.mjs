@@ -75,7 +75,38 @@ test("private evidence, independent store decisions and legacy registration cuto
   assert.equal((await submit(args)).status,'accepted');
   assert.equal((await one('select public.food_diary_progress()')).contributionXp,50);
   assert.ok((await list(false)).every(x=>x.reason==='checked' && !('reviewer' in x)));
+  const visit=await one("select public.food_diary_create_visit($1,(now() at time zone 'Asia/Seoul')::date,1500,$2)",[store,crypto.randomUUID()]);
+  const change=(params,old='Cafe',address='street')=>one(
+    'select public.food_diary_submit_store($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',[...params,store,old,address]);
+  await assert.rejects(change(make('New')),{code:'PT409'});
+  await assert.rejects(change(make('Cafe').with(1,'street')),{code:'PT400'});
+  await assert.rejects(change(make('Fresh'),'Stale'),{code:'PT409'});
+  const edit=make('Fresh').with(1,'street');
+  const correction=await change(edit);
+  const competing=await change(make('Another'));
+  assert.deepEqual(await change(edit),correction);
+  await assert.rejects(submit(edit),{code:'PT409'});
+  await assert.rejects(decide(correction.id,true),{code:'PT403'});
+  await subject(mod);
+  assert.deepEqual((await list()).find(r=>r.id===correction.id).correctionOf,{id:store,name:'Cafe',address:'street'});
+  const approved=await decide(correction.id,true);
+  assert.equal(approved.storeId,store);
+  assert.deepEqual(await decide(correction.id,true),approved);
+  await assert.rejects(decide(competing.id,true),{code:'PT409'});
+  await decide(competing.id,false);
+  for(const [before,after] of [['Fresh','Updated'],['Updated','Final']]){
+    await subject(author);
+    const next=await change(make(after).with(1,'street'),before);
+    await subject(mod);
+    await decide(next.id,true);
+  }
+  await subject(author);
+  assert.equal((await change(edit)).status,'accepted');
+  assert.equal((await one('select public.food_diary_progress()')).contributionXp,90);
+  assert.equal((await one("select public.food_diary_search_stores('Final')")).stores[0].id,store);
   await db.exec('reset role');
+  assert.equal(await one('select store_id from visits where id=$1',[visit.id]),store);
+  assert.equal(await one('select paid_krw from visits where id=$1',[visit.id]),1500);
   assert.equal(await one("select count(*)::int from stores where address='Road'"),1);
   assert.equal(await one("select count(*)::int from store_locations"),0);
 });

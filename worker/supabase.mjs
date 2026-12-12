@@ -344,12 +344,17 @@ export default {
             || !Number.isFinite(data.lat) || Math.abs(data.lat)>90 || !Number.isFinite(data.lng) || Math.abs(data.lng)>180
             || typeof data.evidenceUploadId!=='string' || !uuid.test(data.evidenceUploadId))
             return error(400,'VALIDATION_ERROR','식당 정보와 좌표, 증거 사진을 확인해 주세요.');
+          const original=data.correctionOf;
+          if (original!==undefined && (!uuid.test(original?.id) || !valid(original.name,120) || !valid(original.address,240)
+            || (original.name===data.name.trim() && original.address===data.address.trim())))
+            return error(400,'VALIDATION_ERROR','기존 식당과 수정할 정보를 확인해 주세요.');
           const photo=data.evidenceUploadId.toLowerCase();
           const proof=await photoProof(request,env,photo,error,false,'store');
           if (proof instanceof Response) return proof;
           rpc='food_diary_submit_store';
           payload={name_input:data.name.trim(),address_input:data.address.trim(),lat_input:data.lat,
-            lng_input:data.lng,photo_input:photo,key_input:key,...proof};
+            lng_input:data.lng,photo_input:photo,key_input:key,...proof,
+            ...(original ? {correction_input:original.id,old_name:original.name,old_address:original.address} : {})};
         } else {
           if (!valid(data?.reason,500) || typeof data.approve!=='boolean')
             return error(400,'VALIDATION_ERROR','검토 사유와 승인 여부를 확인해 주세요.');
@@ -462,7 +467,7 @@ export default {
       if(withdraw && response.status===403) return error(403,'REAUTH_REQUIRED','같은 계정으로 5분 안에 다시 인증해 주세요.');
       if (response.status === 401 || response.status === 403) return error(response.status, 'UNAUTHORIZED', '접근 권한을 확인해 주세요.');
       if ((submitStore || decideStore) && [404,409].includes(response.status))
-        return error(response.status,'STORE_CONFLICT','중복 식당·사진이거나 처리된 요청입니다. 목록을 확인해 주세요.');
+        return error(response.status,'STORE_CONFLICT','중복되거나 이미 변경된 정보입니다. 식당과 신청 내역을 다시 확인해 주세요.');
       if ((location || decideRevisit) && [404,409].includes(response.status))
         return error(response.status,'REVIEW_CHANGED','정보가 바뀌었거나 심사할 수 없습니다. 다시 불러와 주세요.');
       if (response.status===410) return error(410,'STORE_RETIRED','이전·병합·폐업 처리된 식당입니다. 식당을 다시 검색해 주세요.');

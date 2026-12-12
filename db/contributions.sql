@@ -21,7 +21,7 @@ declare
   local_day date:=(at_time at time zone 'Asia/Seoul')::date;
 begin
   select points,maximum into strict reward,cap from (values
-    ('board',20,3),('store',50,2),('menu',10,5),('price',10,3),('vote',5,5)
+    ('board',20,3),('store',50,2),('correction',20,2),('menu',10,5),('price',10,3),('vote',5,5)
   ) rules(label,points,maximum) where label=category;
   perform from food_diary.members where id=actor for no key update;
   if not found or exists(select from food_diary.withdrawals where member_id=actor) then return; end if;
@@ -35,7 +35,8 @@ end $$;
 create or replace function food_diary.credit_store_submission()
 returns trigger language plpgsql set search_path='' as $$
 begin
-  perform food_diary.credit_change(new.author,new.id,'store',new.decided_at);
+  perform food_diary.credit_change(new.author,new.id,
+    case when new.correction_id is null then 'store' else 'correction' end,new.decided_at);
   return new;
 end $$;
 drop trigger if exists credit_store_submission on food_diary.store_submissions;

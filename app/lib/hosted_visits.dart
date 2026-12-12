@@ -411,7 +411,7 @@ class _HostedVisitsState extends State<HostedVisits> {
               builder: (_) => StoreRequests(api: widget.api))), child: const Text('내 식당 신청')),
             if (profile?['moderationRole'] != null)
               TextButton(onPressed: busy ? null : () => Navigator.push(context, MaterialPageRoute<void>(
-                builder: (_) => StoreRequests(api: widget.api, admin: true))), child: const Text('식당 등록 검토')),
+                builder: (_) => StoreRequests(api: widget.api, admin: true))), child: const Text('식당 등록·수정 검토')),
             if (stores != null)
               TextButton(onPressed: busy ? null : () => Navigator.push(context, MaterialPageRoute<void>(
                 builder: (_) => StoreRequests(api: widget.api, initialName: query.text.trim()))), child: const Text('새 식당 등록')),
@@ -437,6 +437,10 @@ class _HostedVisitsState extends State<HostedVisits> {
               onTap: busy ? null : () => setState(() { selected = store; stores = null; registering = false; })),
           if (selected != null)
             Text(['선택한 식당', selected!['name'], if (selected!['address'] != null) selected!['address']].join(' · ')),
+          if (widget.api.reviewsEnabled && selected?['address'] != null)
+            TextButton(onPressed: busy ? null : () => Navigator.push(context, MaterialPageRoute<void>(
+              builder: (_) => StoreRequests(api: widget.api, correctionOf: selected))),
+              child: const Text('식당 정보 수정 제안')),
           if (selected case final store?)
             TextButton(onPressed: busy ? null : () => Navigator.push(context,
               MaterialPageRoute<void>(builder: (_) => StoreMenus(api: widget.api, store: store))),

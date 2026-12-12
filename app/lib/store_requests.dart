@@ -10,11 +10,13 @@ class StoreRequests extends StatefulWidget {
     required this.api,
     this.admin = false,
     this.initialName,
+    this.correctionOf,
     this.pick = pickMealPhoto,
   });
   final DiaryApi api;
   final bool admin;
   final String? initialName;
+  final Json? correctionOf;
   final Future<MealPhoto?> Function() pick;
   @override
   State<StoreRequests> createState() => _StoreRequestsState();
@@ -24,7 +26,9 @@ class _StoreRequestsState extends State<StoreRequests> {
   final fields = List.generate(4, (_) => TextEditingController());
   final reason = TextEditingController();
   bool busy = false;
-  late bool form = widget.initialName != null && !widget.admin;
+  late bool form =
+      (widget.initialName != null || widget.correctionOf != null) &&
+      !widget.admin;
   String key = requestKey(), photoId = photoIdKey(), message = '';
   MealPhoto? photo;
   List<Json> items = [];
@@ -33,7 +37,9 @@ class _StoreRequestsState extends State<StoreRequests> {
   @override
   void initState() {
     super.initState();
-    fields.first.text = widget.initialName ?? '';
+    fields.first.text =
+        widget.correctionOf?['name'] as String? ?? widget.initialName ?? '';
+    fields[1].text = widget.correctionOf?['address'] as String? ?? '';
     if (!form) run(load);
   }
 
@@ -75,6 +81,13 @@ class _StoreRequestsState extends State<StoreRequests> {
 
   Future<void> submit() async {
     final values = fields.map((f) => f.text.trim()).toList();
+    final original = widget.correctionOf;
+    if (original != null &&
+        values.first == original['name'] &&
+        values[1] == original['address']) {
+      message = '수정할 식당 이름이나 주소를 입력해 주세요.';
+      return;
+    }
     final lat = double.tryParse(values[2]), lng = double.tryParse(values[3]);
     if (values.contains('') ||
         lat == null ||
@@ -95,6 +108,10 @@ class _StoreRequestsState extends State<StoreRequests> {
       'lat': lat,
       'lng': lng,
       'evidenceUploadId': photoId,
+      if (original != null)
+        'correctionOf': {
+          for (final field in ['id', 'name', 'address']) field: original[field],
+        },
     }, key);
     if (!mounted) return;
     form = false;
@@ -148,9 +165,11 @@ class _StoreRequestsState extends State<StoreRequests> {
     appBar: AppBar(
       title: Text(
         form
-            ? '새 식당 등록'
+            ? widget.correctionOf == null
+                  ? '새 식당 등록'
+                  : '식당 정보 수정 제안'
             : widget.admin
-            ? '식당 등록 검토'
+            ? '식당 등록·수정 검토'
             : '내 식당 신청',
       ),
       actions: [
@@ -170,6 +189,10 @@ class _StoreRequestsState extends State<StoreRequests> {
           children: [
             if (busy) const LinearProgressIndicator(),
             if (form) ...[
+              if (widget.correctionOf case final Json original) ...[
+                Text("기존 정보 · ${original['name']} · ${original['address']}"),
+                const Text('같은 장소의 상호나 주소 오기만 수정해 주세요. 실제 이전·폐업은 별도 관리 대상입니다.'),
+              ],
               const Text(
                 '직접 확인한 식당 정보와 식당 위치를 입력하세요. 지도 검색 결과를 복사하거나 내 현재 위치를 입력하지 마세요.',
               ),
@@ -199,7 +222,9 @@ class _StoreRequestsState extends State<StoreRequests> {
               ),
               FilledButton(
                 onPressed: busy ? null : () => run(submit),
-                child: const Text('등록 검토 요청'),
+                child: Text(
+                  widget.correctionOf == null ? '등록 검토 요청' : '수정 검토 요청',
+                ),
               ),
             ],
             if (message.isNotEmpty) Text(message),
@@ -211,8 +236,18 @@ class _StoreRequestsState extends State<StoreRequests> {
                 title: Text(
                   "${row['name']} · ${const {'accepted': '승인', 'pending': '검토 중', 'rejected': '반려'}[row['status']]}",
                 ),
-                subtitle: Text(row['address'] as String),
+                subtitle: Text(
+                  row['correctionOf'] != null
+                      ? "수정 제안 · ${row['address']}"
+                      : row['address'] as String,
+                ),
                 children: [
+                  if (row['correctionOf'] case final Json original) ...[
+                    Text("수정 전 · ${original['name']} · ${original['address']}"),
+                    Text("수정 후 · ${row['name']} · ${row['address']}"),
+                    if (widget.admin && row['status'] == 'pending')
+                      const Text('실제 이전이나 다른 식당으로의 변경은 반려해 주세요.'),
+                  ],
                   if (row['reason'] != null) Text("검토 사유 · ${row['reason']}"),
                   if (row['decidedAt'] != null)
                     Text(

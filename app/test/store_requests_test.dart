@@ -73,6 +73,66 @@ void main() {
       expect(find.text('Cafe · 검토 중'), findsOneWidget);
     },
   );
+  testWidgets(
+    'correction sends only original store fields and shows the change',
+    (t) async {
+      t.view.physicalSize = const Size(800, 1400);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.resetPhysicalSize);
+      addTearDown(t.view.resetDevicePixelRatio);
+      const old = {'id': 'abc', 'name': 'Cafe', 'address': 'Road'};
+      final posts = <Json>[];
+      final api = DiaryApi(
+        Uri.parse('https://worker.example'),
+        MockClient((r) async {
+          if (r.method == 'PUT') return http.Response('{}', 201);
+          if (r.method == 'POST') {
+            posts.add(jsonDecode(r.body) as Json);
+            return http.Response('{}', 202);
+          }
+          return http.Response(
+            jsonEncode({
+              'items': [
+                {
+                  'id': 'a',
+                  'name': 'Updated',
+                  'address': 'Road',
+                  'status': 'pending',
+                  'correctionOf': old,
+                },
+              ],
+            }),
+            200,
+          );
+        }),
+      );
+      await t.pumpWidget(
+        MaterialApp(
+          home: StoreRequests(
+            api: api,
+            correctionOf: {...old, 'price': 2000},
+            pick: () async => MealPhoto('x.png', 'image/png', png),
+          ),
+        ),
+      );
+      await t.tap(find.text('수정 검토 요청'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('수정할 식당'), findsOneWidget);
+      for (final (i, value) in ['Updated', 'Road', '37', '127'].indexed) {
+        await t.enterText(find.byType(TextField).at(i), value);
+      }
+      await t.tap(find.text('간판 사진 선택'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('수정 검토 요청'));
+      await t.pumpAndSettle();
+      expect(posts.single['correctionOf'], old);
+      expect(posts.single['name'], 'Updated');
+      await t.tap(find.text('Updated · 검토 중'));
+      await t.pumpAndSettle();
+      expect(find.text('수정 전 · Cafe · Road'), findsOneWidget);
+      expect(find.text('수정 후 · Updated · Road'), findsOneWidget);
+    },
+  );
   testWidgets('moderator records a reason and reloads history', (t) async {
     bool done = false;
     final api = DiaryApi(

@@ -278,14 +278,18 @@ test('private R2 food photos validate, strip metadata and prevent replacement an
   assert.equal((await receipt('a')).status,404);
   const storeEvidence=(user,body)=>worker.dispatchFetch('http://localhost/v1/store-evidence/'+id,{
     method:body?'PUT':'GET',headers:{authorization:'Bearer '+user,'content-type':'image/png'},body});
-  const submitStore=(user,lat)=>worker.dispatchFetch('http://localhost/v1/store-submissions',{
+  const submitStore=(user,lat,correctionOf)=>worker.dispatchFetch('http://localhost/v1/store-submissions',{
     method:'POST',headers:{authorization:'Bearer '+user,'Idempotency-Key':id},
-    body:JSON.stringify({name:'Cafe',address:'Road',lat,lng:127,evidenceUploadId:id})});
+    body:JSON.stringify({name:'Cafe',address:'Road',lat,lng:127,evidenceUploadId:id,correctionOf})});
   assert.equal((await storeEvidence('a',original)).status,201);
   assert.equal((await storeEvidence('b')).status,404);
   assert.equal((await storeEvidence('a')).status,200);
   assert.equal((await submitStore('b',37)).status,422);
   assert.equal((await submitStore('a',91)).status,400);
+  assert.equal((await submitStore('a',37,{id,name:'Cafe',address:'Road'})).status,400);
+  const correction=await (await submitStore('a',37,{id,name:'Old',address:'Road'})).json();
+  assert.equal(correction.correction_input,id);
+  assert.equal(correction.old_name,'Old');
   const storeResponse=await submitStore('a',37);
   assert.equal(storeResponse.status,202);
   const signed=await storeResponse.json();
