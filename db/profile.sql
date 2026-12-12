@@ -15,7 +15,7 @@ revoke all on food_diary.staff from public,anon,authenticated;
 create or replace function public.food_diary_profile()
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare
-  actor uuid := auth.uid();
+  actor uuid := food_diary.active_uid();
   profile jsonb;
 begin
   if actor is null then raise sqlstate 'PT401'; end if;
@@ -31,7 +31,7 @@ create or replace function public.food_diary_put_profile(
   nickname_input text, favorite_input text, region_input text, region_id_input uuid
 ) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
-  actor uuid := auth.uid();
+  actor uuid := food_diary.active_uid();
   chosen text := trim(nickname_input);
   food text := nullif(trim(favorite_input),'');
   region text := nullif(trim(region_input),'');

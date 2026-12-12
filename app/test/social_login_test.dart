@@ -116,4 +116,22 @@ void main() {
     expect(find.text('닉네임 (필수)'), findsOneWidget);
     expect(calls, 1);
   });
+  testWidgets(
+    'social reauthentication returns to confirmation without submitting',
+    (t) async {
+      await flow('/').start(api, 'google', withdrawal: 'private-ticket');
+      expect(sent.toString(), isNot(contains('private-ticket')));
+      await t.pumpWidget(
+        MaterialApp(
+          home: HostedVisits(api: api, social: flow('/?code=abc')),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(find.text('회원 탈퇴 확정'), findsOneWidget);
+      expect(calls, 1);
+      await t.tap(find.text('취소'));
+      await t.pumpAndSettle();
+      expect(find.text('닉네임 (필수)'), findsOneWidget);
+    },
+  );
 }

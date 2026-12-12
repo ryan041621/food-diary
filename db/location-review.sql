@@ -16,7 +16,7 @@ revoke all on food_diary.location_history from public,anon,authenticated;
 create or replace function public.food_diary_location(store_input uuid)
 returns jsonb language plpgsql stable security definer set search_path='' as $$
 begin
-  if not exists(select from food_diary.staff where member_id=auth.uid() and role in ('moderator','auditor'))
+  if not exists(select from food_diary.staff where member_id=food_diary.active_uid() and role in ('moderator','auditor'))
     then raise sqlstate 'PT403'; end if;
   return (select jsonb_build_object('latitude',l.latitude,'longitude',l.longitude,
       'province',p.name,'district',d.name,'town',n.name,'version',coalesce(h.version,0),
@@ -32,7 +32,7 @@ create or replace function public.food_diary_set_location(store_input uuid,versi
   lat_input double precision,lon_input double precision,province_input text,district_input text,town_input text,reason_input text)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare
-  actor uuid:=auth.uid();
+  actor uuid:=food_diary.active_uid();
   prior jsonb;
   names text[]:=array[trim(province_input),trim(district_input),trim(town_input)];
   parent uuid;
@@ -73,7 +73,7 @@ end $$;
 create or replace function public.food_diary_revisit_queue()
 returns jsonb language plpgsql stable security definer set search_path='' as $$
 begin
-  if not exists(select from food_diary.staff where member_id=auth.uid() and role='moderator')
+  if not exists(select from food_diary.staff where member_id=food_diary.active_uid() and role='moderator')
     then raise sqlstate 'PT403'; end if;
   return jsonb_build_object('items',coalesce((select jsonb_agg(jsonb_build_object(
     'visitId',q.id,'storeName',q.name,'address',q.address,'minutesApart',q.minutes,
@@ -87,7 +87,7 @@ begin
           where x.visit_id=v.id and x.kind='revoke_xp' and x.overturned_at is null)) eligible
       from food_diary.visits v join food_diary.captures c on c.visit_id=v.id and c.outcome='pending'
       join food_diary.reviews r on r.food_asset_id=c.photo_id join food_diary.stores s on s.id=v.store_id
-      where v.verification='pending' and v.member_id<>auth.uid()
+      where v.verification='pending' and v.member_id<>food_diary.active_uid()
       order by c.issued_at,v.id limit 20
     ) q),'[]'::jsonb));
 end $$;

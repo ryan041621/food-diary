@@ -1,3 +1,4 @@
+import 'withdrawal.dart';
 import 'store_requests.dart';
 import 'social_login.dart';
 import 'package:material_ui/material_ui.dart';
@@ -79,7 +80,10 @@ class _HostedVisitsState extends State<HostedVisits> {
     }
   }
 
+  String loginEmail = "";
+
   void logout() {
+    loginEmail = "";
     widget.api.signOut();
     signedIn = false;
     nickname.clear();
@@ -110,15 +114,37 @@ class _HostedVisitsState extends State<HostedVisits> {
     final social = widget.social;
     if (social != null) {
       run(() async {
-        if (await social.initialize(widget.api)) await finishLogin();
+        if (await social.initialize(widget.api)) {
+          if (!mounted) return;
+          if (social.withdrawalChallenge case final String token) {
+            if (await withdraw(challenge: token)) return;
+          }
+          await finishLogin();
+        }
       });
     }
+  }
+
+  Future<bool> withdraw({String? challenge}) async {
+    final done = await Navigator.push<bool>(context, MaterialPageRoute<bool>(
+      builder: (_) => Withdrawal(api: widget.api, email: loginEmail, social: widget.social, challenge: challenge)));
+    if (mounted && done == true) {
+      setState(() {
+        logout();
+        email.clear();
+        password.clear();
+        message = '탈퇴 요청이 접수되어 계정 접근을 차단했어요. 인증 계정과 사진 삭제는 처리 중입니다.';
+      });
+    }
+    return done == true;
   }
 
   Future<void> login() async {
     final secret = password.text;
     password.clear();
-    await widget.api.loginWithPassword(email.text, secret);
+    final address = email.text.trim();
+    await widget.api.loginWithPassword(address, secret);
+    loginEmail = address;
     await finishLogin();
   }
 
@@ -341,6 +367,7 @@ class _HostedVisitsState extends State<HostedVisits> {
             TextButton(onPressed: busy ? null : () => setState(() { editing = false; message = ''; }), child: const Text('취소'))
           else
             TextButton(onPressed: busy ? null : () => setState(() { logout(); message = ''; }), child: const Text('로그아웃')),
+          TextButton(onPressed: busy ? null : () => withdraw(), child: const Text('회원 탈퇴')),
         ] else if (profile == null) ...[
           if (!busy) OutlinedButton(onPressed: () => run(loadProfile), child: const Text('프로필 다시 불러오기')),
           TextButton(onPressed: busy ? null : () => setState(() { logout(); message = ''; }), child: const Text('로그아웃')),

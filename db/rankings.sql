@@ -116,7 +116,7 @@ begin
     select coalesce(jsonb_agg(jsonb_build_object('rank',s.place,'memberId',s.member_id,
       'nickname',m.nickname,'xp',s.xp) order by s.place,s.member_id),'[]'::jsonb)
     from food_diary.rank_scores(starts,ends,region_input) s join food_diary.members m on m.id=s.member_id
-    where not food_diary.blocked_pair(auth.uid(),s.member_id)));
+    where not food_diary.blocked_pair(food_diary.active_uid(),s.member_id)));
 end $$;
 revoke all on function food_diary.snapshot_region(),food_diary.mark_public(),food_diary.rank_scores(date,date,uuid),
   food_diary.weekly_rank(uuid,date),public.food_diary_regions(uuid),public.food_diary_rankings(text,uuid,date)

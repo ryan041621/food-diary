@@ -22,7 +22,7 @@ create or replace function public.food_diary_save_review(
   stars_input numeric, body_input text, visibility_input text, key_input text
 ) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
-  owner_id uuid := auth.uid();
+  owner_id uuid := food_diary.active_uid();
   store uuid;
   signing_key text;
   previous food_diary.review_requests%rowtype;
@@ -77,8 +77,8 @@ returns jsonb language sql stable security definer set search_path = '' as $$
       'body',r.body,'visibility',r.visibility,'foodUploadId',r.food_asset_id)
       order by r.created_at desc,r.id)
     from food_diary.reviews r join food_diary.menus m on m.id = r.menu_id
-    where r.visit_id = v.id and r.member_id = auth.uid() and r.deleted_at is null
-  ),'[]'::jsonb)) from food_diary.visits v where v.id = visit_input and v.member_id = auth.uid()
+    where r.visit_id = v.id and r.member_id = food_diary.active_uid() and r.deleted_at is null
+  ),'[]'::jsonb)) from food_diary.visits v where v.id = visit_input and v.member_id = food_diary.active_uid()
 $$;
 
 create or replace function public.food_diary_change_review(review_input uuid, action_input text)
@@ -88,7 +88,7 @@ begin
   update food_diary.reviews set
     visibility = case when action_input = 'delete' then 'private' else action_input end,
     deleted_at = case when action_input = 'delete' then now() end
-    where member_id = auth.uid() and id = review_input and deleted_at is null;
+    where member_id = food_diary.active_uid() and id = review_input and deleted_at is null;
   if not found then raise sqlstate 'PT404'; end if;
   return jsonb_build_object('id',review_input);
 end
@@ -101,7 +101,7 @@ grant execute on function public.food_diary_save_review(uuid,uuid,uuid,text,text
 create or replace function public.food_diary_photo_owner(photo_input uuid)
 returns uuid language sql stable security definer set search_path = '' as $$
   select member_id from food_diary.reviews
-  where member_id = auth.uid() and food_asset_id = photo_input and deleted_at is null
+  where member_id = food_diary.active_uid() and food_asset_id = photo_input and deleted_at is null
 $$;
 revoke all on function public.food_diary_photo_owner(uuid) from public, anon;
 grant execute on function public.food_diary_photo_owner(uuid) to authenticated;

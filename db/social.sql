@@ -9,7 +9,7 @@ revoke all on function food_diary.visible_author(uuid) from public,anon,authenti
 create or replace function public.food_diary_react(kind_input text,target_input uuid,enabled_input boolean)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare
-  actor uuid := auth.uid();
+  actor uuid := food_diary.active_uid();
   other uuid;
 begin
   if actor is null then raise sqlstate 'PT401'; end if;
@@ -54,7 +54,7 @@ begin
       select c.seq,jsonb_build_object('id',c.id,'memberId',c.member_id,'nickname',m.nickname,'body',c.body) item
       from food_diary.comments c join food_diary.members m on m.id=c.member_id
       where c.review_id=review_input and c.hidden_at is null and (cursor_input is null or c.seq<cursor_input::bigint)
-        and not food_diary.blocked_pair(auth.uid(),c.member_id)
+        and not food_diary.blocked_pair(food_diary.active_uid(),c.member_id)
         and not food_diary.blocked_pair(author,c.member_id)
       order by c.seq desc limit 21
     ), shown as (select * from page order by seq desc limit 20)
@@ -67,7 +67,7 @@ $$;
 create or replace function public.food_diary_comment(review_input uuid,body_input text,key_input text)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare
-  actor uuid := auth.uid();
+  actor uuid := food_diary.active_uid();
   saved food_diary.comments;
   nickname_value text;
 begin
@@ -93,7 +93,7 @@ $$;
 create or replace function public.food_diary_report(kind_input text,target_input uuid,reason_input text,key_input text)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare
-  actor uuid := auth.uid();
+  actor uuid := food_diary.active_uid();
   saved food_diary.reports;
   allowed boolean;
 begin

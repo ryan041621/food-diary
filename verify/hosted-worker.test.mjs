@@ -49,6 +49,14 @@ test('Workers runtime forwards authenticated visit creation to the Supabase RPC'
   const social = (path,method,body,auth=true) => worker.dispatchFetch('http://localhost/v1/'+path,{
     method,headers:{...(auth?{Authorization:'Bearer test'}:{}),'Idempotency-Key':storeId},body:JSON.stringify(body),
   });
+  assert.equal((await social('me/withdrawal-challenge','POST',{},false)).status,401);
+  assert.equal((await social('me/withdrawal-challenge','POST',{})).status,200);
+  assert.deepEqual(upstream.data,{});
+  const approval={challenge:storeId,confirm:true};
+  for(const bad of [{confirm:false},{challenge:'bad'},{memberId:storeId}])
+    assert.equal((await social('me/withdrawal','PUT',{...approval,...bad})).status,400);
+  assert.equal((await social('me/withdrawal','PUT',approval)).status,202);
+  assert.deepEqual(upstream.data,{challenge_input:storeId});
   for (const [path,kind] of [['members/'+storeId+'/follow','follow'],['reviews/'+storeId+'/like','like']]){
     for (const method of ['PUT','DELETE']){
       assert.equal((await social(path,method)).status,204);
@@ -182,7 +190,7 @@ function png(pixel, metadata = false) {
 
 test('private R2 food photos validate, strip metadata and prevent replacement and cross-account reads', async t => {
   const source = name => readFile(new URL('../worker/' + name, import.meta.url), 'utf8');
-  const users = {a:crypto.randomUUID(), b:crypto.randomUUID()};
+  const users = {a:crypto.randomUUID(), b:crypto.randomUUID(),closed:crypto.randomUUID()};
   const secret = 'a'.repeat(64);
   let submitted, deleted = false, receiptPatch,ack;
   const worker = new Miniflare({
@@ -222,6 +230,10 @@ test('private R2 food photos validate, strip metadata and prevent replacement an
         return Response.json(allowed ? users.a : null);
       }
       if(request.url.endsWith('/rpc/food_diary_save_review')) {submitted = await request.json(); return Response.json({xpGranted:40});}
+      if(request.url.endsWith('/rpc/food_diary_upload_actor')){
+        const actor=request.headers.get('authorization').split(' ')[1];
+        return actor==='closed'?new Response(null,{status:401}):Response.json({id:users[actor]});
+      }
       assert.equal(request.url,'https://project.example/auth/v1/user');
       const id = users[request.headers.get('authorization').split(' ')[1]];
       return id ? Response.json({id}) : new Response(null,{status:401});
@@ -285,6 +297,7 @@ test('private R2 food photos validate, strip metadata and prevent replacement an
   assert.equal(proposal.status,202);
   const [proof]=(await proposal.json()).boards_input;
   assert.equal(proof.proof_input,createHmac('sha256',secret).update(['menu',users.a,id,proof.hash_input].join(':')).digest('hex'));
+  assert.equal((await send('closed',original)).status,401);
   const saved = await send('a',original);
   assert.equal(saved.status,201,await saved.text());
   assert.equal((await send('a',png([0,1,2,3,255]))).status,200);

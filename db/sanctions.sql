@@ -53,7 +53,7 @@ create or replace function public.food_diary_hold_xp(report_input uuid,action_in
   reason_input text,version_input integer,key_input text)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare
-  actor uuid:=auth.uid();
+  actor uuid:=food_diary.active_uid();
   ticket food_diary.reports;
   prior food_diary.admin_audit;
   target food_diary.reviews;
@@ -66,7 +66,7 @@ begin
     then raise sqlstate 'PT400'; end if;
   select * into ticket from food_diary.reports where id=report_input for update;
   if not found then raise sqlstate 'PT404'; end if;
-  select * into prior from food_diary.admin_audit where admin_audit.actor=auth.uid() and request_key=key_input;
+  select * into prior from food_diary.admin_audit where admin_audit.actor=food_diary.active_uid() and request_key=key_input;
   if found then
     if (prior.report_id,prior.version,prior.action,prior.reason) is distinct from
       (report_input,version_input+1,action_input,trim(reason_input)) then raise sqlstate 'PT409'; end if;
@@ -132,7 +132,7 @@ declare
   visit uuid;
   amount integer;
 begin
-  perform 1 from food_diary.staff where member_id=auth.uid() and role='moderator' for share;
+  perform 1 from food_diary.staff where member_id=food_diary.active_uid() and role='moderator' for share;
   if not found then raise sqlstate 'PT403'; end if;
   if action_input is null or action_input not in ('warn','restrict','revoke_xp')
     or reason_input is null or reason_input !~ '[^[:space:]]' or length(reason_input)>1000
@@ -141,7 +141,7 @@ begin
     then raise sqlstate 'PT400'; end if;
   select * into ticket from food_diary.reports where id=report_input for update;
   if not found then raise sqlstate 'PT404'; end if;
-  select * into prior from food_diary.admin_audit where actor=auth.uid() and request_key=key_input;
+  select * into prior from food_diary.admin_audit where actor=food_diary.active_uid() and request_key=key_input;
   if found then
     if prior.report_id<>report_input or prior.version<>version_input+1 or prior.action<>action_input
       or prior.reason<>trim(reason_input) or days_input is distinct from
@@ -156,7 +156,7 @@ begin
     when 'member' then target:=ticket.entity_id;
     else raise sqlstate 'PT400';
   end case;
-  if target is null or target=auth.uid() then raise sqlstate 'PT403'; end if;
+  if target is null or target=food_diary.active_uid() then raise sqlstate 'PT403'; end if;
   if action_input='revoke_xp' then
     if visit is null then raise sqlstate 'PT400'; end if;
     perform 1 from food_diary.visits where id=visit and member_id=target for update;
@@ -168,7 +168,7 @@ begin
       case when action_input='revoke_xp' then visit end,amount);
   update food_diary.reports set status='closed',version=version+1 where id=report_input;
   insert into food_diary.admin_audit(report_id,version,actor,action,reason,request_key)
-    values(report_input,version_input+1,auth.uid(),action_input,trim(reason_input),key_input);
+    values(report_input,version_input+1,food_diary.active_uid(),action_input,trim(reason_input),key_input);
   return jsonb_build_object('id',report_input,'status','closed','version',version_input+1);
 exception when unique_violation then raise sqlstate 'PT409';
 end
@@ -177,8 +177,8 @@ $$;
 create or replace function public.food_diary_sanctions(admin_input boolean)
 returns jsonb language plpgsql stable security definer set search_path='' as $$
 begin
-  if auth.uid() is null then raise sqlstate 'PT401'; end if;
-  if admin_input and not exists(select from food_diary.staff where member_id=auth.uid())
+  if food_diary.active_uid() is null then raise sqlstate 'PT401'; end if;
+  if admin_input and not exists(select from food_diary.staff where member_id=food_diary.active_uid())
     then raise sqlstate 'PT403'; end if;
   return (select jsonb_build_object('items',coalesce(jsonb_agg(jsonb_build_object(
     'id',s.id,'kind',s.kind,'reason',s.reason,'createdAt',s.created_at,'expiresAt',s.expires_at,
@@ -187,7 +187,7 @@ begin
     order by s.created_at desc,s.id),'[]'::jsonb))
     from food_diary.sanctions s join food_diary.reports r on r.id=s.report_id
     left join food_diary.appeals a on s.id=a.sanction_id
-    where case when admin_input then a.id is not null and a.decision is null else s.member_id=auth.uid() end);
+    where case when admin_input then a.id is not null and a.decision is null else s.member_id=food_diary.active_uid() end);
 end
 $$;
 
@@ -195,15 +195,15 @@ create or replace function public.food_diary_appeal(sanction_input uuid,reason_i
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare result uuid;
 begin
-  if auth.uid() is null then raise sqlstate 'PT401'; end if;
+  if food_diary.active_uid() is null then raise sqlstate 'PT401'; end if;
   if reason_input is null or length(reason_input)>1000 or reason_input !~ '[^[:space:]]'
     or key_input is null or length(key_input) not between 16 and 128 then raise sqlstate 'PT400'; end if;
-  if not exists(select from food_diary.sanctions where id=sanction_input and member_id=auth.uid())
+  if not exists(select from food_diary.sanctions where id=sanction_input and member_id=food_diary.active_uid())
     then raise sqlstate 'PT404'; end if;
   insert into food_diary.appeals(sanction_id,member_id,reason,request_key)
-    values(sanction_input,auth.uid(),trim(reason_input),key_input) on conflict do nothing returning id into result;
+    values(sanction_input,food_diary.active_uid(),trim(reason_input),key_input) on conflict do nothing returning id into result;
   if not found then
-    select id into result from food_diary.appeals where member_id=auth.uid() and request_key=key_input
+    select id into result from food_diary.appeals where member_id=food_diary.active_uid() and request_key=key_input
       and sanction_id=sanction_input and reason=trim(reason_input);
     if not found then raise sqlstate 'PT409'; end if;
   end if;
@@ -219,16 +219,16 @@ declare
   ticket uuid;
   prior food_diary.admin_audit;
 begin
-  perform 1 from food_diary.staff where member_id=auth.uid() and role='moderator' for share;
+  perform 1 from food_diary.staff where member_id=food_diary.active_uid() and role='moderator' for share;
   if not found then raise sqlstate 'PT403'; end if;
   if action_input is null or action_input not in ('accept','reject') or version_input is null
     or reason_input is null or length(reason_input)>1000 or reason_input !~ '[^[:space:]]'
     or key_input is null or length(key_input) not between 16 and 128 then raise sqlstate 'PT400'; end if;
   select * into appeal from food_diary.appeals where id=appeal_input for update;
   if not found then raise sqlstate 'PT404'; end if;
-  if appeal.member_id=auth.uid() then raise sqlstate 'PT403'; end if;
+  if appeal.member_id=food_diary.active_uid() then raise sqlstate 'PT403'; end if;
   select report_id into ticket from food_diary.sanctions where id=appeal.sanction_id;
-  select * into prior from food_diary.admin_audit where actor=auth.uid() and request_key=key_input;
+  select * into prior from food_diary.admin_audit where actor=food_diary.active_uid() and request_key=key_input;
   if found then
     if prior.report_id<>ticket or prior.action<>action_input or prior.reason<>trim(reason_input)
       or prior.version<>version_input+1 then raise sqlstate 'PT409'; end if;
@@ -242,7 +242,7 @@ begin
       update food_diary.sanctions set overturned_at=now() where id=appeal.sanction_id;
     end if;
     insert into food_diary.admin_audit(report_id,version,actor,action,reason,request_key)
-      values(ticket,version_input+1,auth.uid(),action_input,trim(reason_input),key_input);
+      values(ticket,version_input+1,food_diary.active_uid(),action_input,trim(reason_input),key_input);
   end if;
   return jsonb_build_object('id',appeal_input,'status',action_input);
 exception when unique_violation then raise sqlstate 'PT409';

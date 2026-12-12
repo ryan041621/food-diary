@@ -20,6 +20,7 @@ class SocialLogin {
   final void Function(String) navigate;
   final void Function() clean;
   List<String> providers = [];
+  String? withdrawalChallenge;
   static const invalid = ApiFailure(
     400,
     'INVALID_CALLBACK',
@@ -27,6 +28,7 @@ class SocialLogin {
   );
 
   Future<bool> initialize(DiaryApi api) async {
+    withdrawalChallenge = null;
     final params = page.queryParametersAll;
     final callback =
         params.containsKey('code') ||
@@ -62,10 +64,15 @@ class SocialLogin {
         page.origin != api.origin.origin)
       throw invalid;
     await api.exchangeCode(config, codes.single, state['verifier'] as String);
+    withdrawalChallenge = state['withdrawal'] as String?;
     return true;
   }
 
-  Future<void> start(DiaryApi api, String provider) async {
+  Future<void> start(
+    DiaryApi api,
+    String provider, {
+    String? withdrawal,
+  }) async {
     final config = await api.authConfig();
     if (page.scheme != 'https' ||
         page.origin != api.origin.origin ||
@@ -83,6 +90,7 @@ class SocialLogin {
         'project': config.project.origin,
         'time': DateTime.now().millisecondsSinceEpoch,
         'verifier': verifier,
+        if (withdrawal != null) 'withdrawal': withdrawal,
       }),
     );
     navigate(

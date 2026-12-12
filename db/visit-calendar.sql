@@ -6,7 +6,7 @@ returns jsonb language plpgsql stable security definer set search_path = '' as $
 declare
   first_day date;
 begin
-  if auth.uid() is null then raise sqlstate 'PT401' using message = 'Login required'; end if;
+  if food_diary.active_uid() is null then raise sqlstate 'PT401' using message = 'Login required'; end if;
   if month_input is null or month_input !~ '^[1-9][0-9]{3}-(0[1-9]|1[0-2])$' then
     raise sqlstate 'PT400' using message = 'Invalid month';
   end if;
@@ -23,7 +23,7 @@ begin
       ), '[]'::jsonb))
       order by v.recorded_date desc, v.created_at desc, v.id desc), '[]'::jsonb))
     from food_diary.visits v join food_diary.stores s on s.id = v.store_id
-    where v.member_id = auth.uid() and v.recorded_date >= first_day
+    where v.member_id = food_diary.active_uid() and v.recorded_date >= first_day
       and v.recorded_date < first_day + interval '1 month'
   );
 end

@@ -143,7 +143,7 @@ revoke all on function food_diary.level_for_xp(bigint),food_diary.record_mission
 create or replace function public.food_diary_progress()
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare
-  actor uuid := auth.uid();
+  actor uuid := food_diary.active_uid();
   today date := (now() at time zone 'Asia/Seoul')::date;
   total bigint;
   lvl integer;

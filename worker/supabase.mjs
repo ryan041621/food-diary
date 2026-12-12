@@ -27,6 +27,8 @@ export default {
     const menus = menuRoute && uuid.test(menuRoute[1]) && (request.method === 'POST' || (!menuRoute[2] && request.method === 'GET'));
     const register = request.method === 'POST' && path === '/v1/stores';
     const search = request.method === 'GET' && path === '/v1/search';
+    const beginWithdrawal=request.method==='POST' && path==='/v1/me/withdrawal-challenge';
+    const withdraw=request.method==='PUT' && path==='/v1/me/withdrawal';
     const profile = ['GET','PUT'].includes(request.method) && path === '/v1/me';
     const progress = request.method === 'GET' && path === '/v1/me/progress';
     const list = request.method === 'GET' && path === '/v1/visits';
@@ -79,7 +81,7 @@ export default {
     const verify = request.method==='PUT' && /^\/v1\/visits\/([^/]+)\/verification$/.exec(path)?.[1];
     const ranking = request.method==='GET' && path==='/v1/rankings';
     const regions = request.method==='GET' && path==='/v1/ranking-regions';
-    if (!evidence && !submitStore && !requests && !decideStore && !location && !revisits && !decideRevisit && !storeDetail && !storeAction && !history && !receipt && !expense && !board && !submitMenu && !menuQueue && !decideMenu && !ranking && !regions && !uuid.test(capture || verify) && !notices && !appeal && !resolveAppeal && !adminList && !moderate && !social && !publicRead && !blocks && !block && !profile && !progress && !reviews && !saveReview && !changeReview && !photo && !menus && !register && !create && !search && !list && !read) return error(404, 'NOT_FOUND', '경로를 확인해 주세요.');
+    if (!withdraw && !beginWithdrawal && !evidence && !submitStore && !requests && !decideStore && !location && !revisits && !decideRevisit && !storeDetail && !storeAction && !history && !receipt && !expense && !board && !submitMenu && !menuQueue && !decideMenu && !ranking && !regions && !uuid.test(capture || verify) && !notices && !appeal && !resolveAppeal && !adminList && !moderate && !social && !publicRead && !blocks && !block && !profile && !progress && !reviews && !saveReview && !changeReview && !photo && !menus && !register && !create && !search && !list && !read) return error(404, 'NOT_FOUND', '경로를 확인해 주세요.');
     const authorization = request.headers.get('authorization');
     if (((!storeDetail && !ranking && !regions && !publicRead && !listComments) || authorization !== null) && !/^Bearer \S+$/i.test(authorization ?? '')) return error(401, 'UNAUTHORIZED', '로그인이 필요합니다.');
     if (photo || board || receipt || evidence) {
@@ -225,6 +227,21 @@ export default {
     if (block) {
       rpc = 'food_diary_block';
       payload = {member_input:block,enabled_input:request.method==='PUT'};
+    }
+    if (beginWithdrawal || withdraw) {
+      const data=await request.json().catch(()=>null);
+      if(beginWithdrawal){
+        const key=request.headers.get('Idempotency-Key');
+        if(!key || key.length<16 || key.length>128 || !data || Object.keys(data).length)
+          return error(400,'VALIDATION_ERROR','탈퇴 요청을 다시 시작해 주세요.');
+        rpc='food_diary_begin_withdrawal';
+        payload={};
+      } else {
+        if(typeof data?.challenge!=='string' || !uuid.test(data.challenge) || data.confirm!==true || Object.keys(data).length!==2)
+          return error(400,'VALIDATION_ERROR','탈퇴 확인이 필요합니다.');
+        rpc='food_diary_withdraw';
+        payload={challenge_input:data.challenge};
+      }
     }
     if (profile) {
       rpc = 'food_diary_profile';
@@ -439,6 +456,7 @@ export default {
         headers:{...(authorization ? {authorization} : {}), apikey:env.SUPABASE_PUBLISHABLE_KEY, 'content-type':'application/json'},
         body:JSON.stringify(payload),
       });
+      if(withdraw && response.status===403) return error(403,'REAUTH_REQUIRED','같은 계정으로 5분 안에 다시 인증해 주세요.');
       if (response.status === 401 || response.status === 403) return error(response.status, 'UNAUTHORIZED', '접근 권한을 확인해 주세요.');
       if ((submitStore || decideStore) && [404,409].includes(response.status))
         return error(response.status,'STORE_CONFLICT','중복 식당·사진이거나 처리된 요청입니다. 목록을 확인해 주세요.');
@@ -511,7 +529,7 @@ export default {
         return error(404,'PROFILE_REQUIRED','닉네임을 설정해 주세요.');
       if ((location || storeDetail) && !visit) return error(404,'NOT_FOUND','영업 중인 식당을 찾을 수 없어요.');
       if (!visit) return error(404, 'NOT_FOUND', '방문 기록을 찾을 수 없습니다.');
-      return Response.json(visit, {status:submitStore || submitMenu || report || appeal ? 202 : capture || create || saveReview || (commentId && !listComments) ? 201 : 200, headers:{'cache-control':'private, no-store'}});
+      return Response.json(visit, {status:withdraw || submitStore || submitMenu || report || appeal ? 202 : capture || create || saveReview || (commentId && !listComments) ? 201 : 200, headers:{'cache-control':'private, no-store'}});
     } catch {
       return error(503, 'PROVIDER_UNAVAILABLE', 'Supabase 연결 또는 DB 설정을 확인해 주세요.');
     }

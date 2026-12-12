@@ -16,7 +16,7 @@ declare
   store_address text := trim(address_input);
   saved food_diary.stores;
 begin
-  if auth.uid() is null then raise sqlstate 'PT401' using message = 'Login required'; end if;
+  if food_diary.active_uid() is null then raise sqlstate 'PT401' using message = 'Login required'; end if;
   if coalesce(length(store_name), 0) not between 1 and 120
     or coalesce(length(store_address), 0) not between 1 and 240 then
     raise sqlstate 'PT400' using message = 'Invalid store';

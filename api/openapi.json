@@ -1163,6 +1163,34 @@
     }
   },
   "paths": {
+    "/me/withdrawal-challenge": {
+      "post": {
+        "operationId":"beginWithdrawal",
+        "summary":"재인증 전 현재 세션에서 탈퇴 확인 요청",
+        "parameters":[{"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":16,"maxLength":128}}],
+        "requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","additionalProperties":false}}}},
+        "responses":{
+          "200":{"description":"5분간 유효한 확인 요청","content":{"application/json":{"schema":{"type":"object","properties":{"challenge":{"type":"string","format":"uuid"}},"required":["challenge"]}}}},
+          "401":{"description":"로그인 필요"}
+        }
+      }
+    },
+    "/me/withdrawal": {
+      "put": {
+        "operationId":"confirmWithdrawal",
+        "summary":"다시 인증한 동일 회원의 탈퇴 처리",
+        "requestBody":{"required":true,"content":{"application/json":{"schema":{
+          "type":"object","additionalProperties":false,"required":["challenge","confirm"],
+          "properties":{"challenge":{"type":"string","format":"uuid"},"confirm":{"type":"boolean","enum":[true]}}
+        }}}},
+        "responses":{
+          "202":{"description":"앱 접근 차단, 외부 계정과 사진 삭제 처리 중"},
+          "400":{"description":"확인값 누락"},
+          "401":{"description":"로그인 필요"},
+          "403":{"description":"동일 계정 재인증 필요 또는 확인 시간 초과"}
+        }
+      }
+    },
     "/me": {
       "get": {
         "operationId": "getProfile",

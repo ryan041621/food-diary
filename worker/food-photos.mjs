@@ -87,6 +87,13 @@ async function photoLocation(request, env, id, error, kind) {
   const owner = reading ? data : data.id;
   if (reading && !owner) return error(404,'NOT_FOUND','사진을 찾을 수 없어요.');
   if (typeof owner !== 'string' || !/^[a-f0-9-]{36}$/i.test(owner)) throw Error();
+  if (!reading) {
+    const check=await fetch(new URL('/rest/v1/rpc/food_diary_upload_actor',project.origin),{
+      method:'POST',redirect:'manual',headers:{authorization:request.headers.get('authorization'),
+        apikey:env.SUPABASE_PUBLISHABLE_KEY,'content-type':'application/json'},body:'{}',
+    });
+    if(!check.ok || (await check.json()).id!==owner) return error(401,'UNAUTHORIZED','계정 상태를 확인해 주세요.');
+  }
   const key = kind + '/' + owner + '/' + id + '.png';
   return {owner,key};
 }

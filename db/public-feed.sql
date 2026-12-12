@@ -55,7 +55,7 @@ revoke all on function food_diary.blocked_pair(uuid,uuid) from public,anon,authe
 
 create or replace function public.food_diary_block(member_input uuid, enabled_input boolean)
 returns jsonb language plpgsql security definer set search_path='' as $$
-declare actor uuid := auth.uid();
+declare actor uuid := food_diary.active_uid();
 begin
   if actor is null then raise sqlstate 'PT401'; end if;
   if member_input is null or actor=member_input or enabled_input is null then raise sqlstate 'PT400'; end if;
@@ -80,7 +80,7 @@ create or replace function public.food_diary_blocks()
 returns jsonb language sql stable security definer set search_path='' as $$
   select jsonb_build_object('items',coalesce(jsonb_agg(jsonb_build_object(
     'id',m.id,'nickname',m.nickname) order by m.nickname,m.id),'[]'::jsonb))
-  from food_diary.blocks b join food_diary.members m on m.id=b.blocked where b.blocker=auth.uid()
+  from food_diary.blocks b join food_diary.members m on m.id=b.blocked where b.blocker=food_diary.active_uid()
 $$;
 
 -- Feed, detail and photo requests use this single visibility check.
@@ -105,16 +105,16 @@ begin
       select r.id,r.created_at,jsonb_strip_nulls(jsonb_build_object(
         'id',r.id,'memberId',m.id,'nickname',m.nickname,'storeId',s.id,'storeName',s.name,
         'menuId',u.id,'menuName',u.name,'stars',r.stars,'tags',r.tags,'body',r.body,
-        'liked',exists(select from food_diary.likes l where l.review_id=r.id and l.member_id=auth.uid()),
+        'liked',exists(select from food_diary.likes l where l.review_id=r.id and l.member_id=food_diary.active_uid()),
         'likeCount',(select count(*) from food_diary.likes l where l.review_id=r.id
-          and not food_diary.blocked_pair(auth.uid(),l.member_id)),
-        'following',exists(select from food_diary.follows f where f.follower=auth.uid() and f.followed=m.id),
+          and not food_diary.blocked_pair(food_diary.active_uid(),l.member_id)),
+        'following',exists(select from food_diary.follows f where f.follower=food_diary.active_uid() and f.followed=m.id),
         'visibility','public','foodUploadId',r.food_asset_id,'createdAt',r.created_at
       )) as item
       from food_diary.reviews r join food_diary.members m on m.id=r.member_id
       join food_diary.stores s on s.id=r.store_id join food_diary.menus u on u.id=r.menu_id
       where r.deleted_at is null and r.hidden_at is null and r.visibility='public' and m.profile_completed
-        and not food_diary.blocked_pair(auth.uid(),r.member_id)
+        and not food_diary.blocked_pair(food_diary.active_uid(),r.member_id)
         and (review_input is null or r.id=review_input)
         and (region_input is null or s.region_id=region_input)
         and (term='' or strpos(lower(m.nickname),term)>0 or strpos(lower(s.name),term)>0

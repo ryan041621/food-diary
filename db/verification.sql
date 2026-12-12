@@ -31,7 +31,7 @@ revoke all on food_diary.revisit_decisions from public,anon,authenticated;
 create or replace function public.food_diary_capture(visit_input uuid,key_input text)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare
-  actor uuid := auth.uid();
+  actor uuid := food_diary.active_uid();
   ticket food_diary.captures%rowtype;
   today date := (now() at time zone 'Asia/Seoul')::date;
 begin
@@ -58,7 +58,7 @@ create or replace function public.food_diary_verify(visit_input uuid,key_input t
   lat_input double precision,lon_input double precision,accuracy_input double precision)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare
-  actor uuid := auth.uid();
+  actor uuid := food_diary.active_uid();
   v food_diary.visits%rowtype;
   ticket food_diary.captures%rowtype;
   loc food_diary.store_locations%rowtype;
@@ -121,7 +121,7 @@ grant execute on function public.food_diary_capture(uuid,text),
 create or replace function public.food_diary_decide_revisit(visit_input uuid,approve_input boolean,reason_input text)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare
-  actor uuid := auth.uid();
+  actor uuid := food_diary.active_uid();
   v food_diary.visits%rowtype;
   decision text := case when approve_input then 'verified' else 'general' end;
 begin

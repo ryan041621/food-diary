@@ -29,7 +29,7 @@ create or replace function public.food_diary_store_action(source_input uuid,acti
   target_input uuid,address_input text,reason_input text,key_input text)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare
-  actor_id uuid:=auth.uid();
+  actor_id uuid:=food_diary.active_uid();
   src food_diary.stores;
   dest uuid:=target_input;
   prior food_diary.store_events;
@@ -87,7 +87,7 @@ end $$;
 create or replace function public.food_diary_store_history(query_input text)
 returns jsonb language plpgsql stable security definer set search_path='' as $$
 begin
-  if not exists(select from food_diary.staff where member_id=auth.uid() and role in ('moderator','auditor'))
+  if not exists(select from food_diary.staff where member_id=food_diary.active_uid() and role in ('moderator','auditor'))
     then raise sqlstate 'PT403'; end if;
   if query_input is null or length(query_input)>120 then raise sqlstate 'PT400'; end if;
   return jsonb_build_object('items',coalesce((select jsonb_agg(to_jsonb(q) order by q."decidedAt" desc,q.id) from (

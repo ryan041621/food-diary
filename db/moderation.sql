@@ -21,7 +21,7 @@ revoke all on food_diary.admin_audit from public,anon,authenticated;
 create or replace function public.food_diary_admin_reports(status_input text,cursor_input text)
 returns jsonb language plpgsql stable security definer set search_path='' as $$
 begin
-  if not exists(select from food_diary.staff where member_id=auth.uid() and role in ('moderator','auditor'))
+  if not exists(select from food_diary.staff where member_id=food_diary.active_uid() and role in ('moderator','auditor'))
     then raise sqlstate 'PT403'; end if;
   if status_input is null or status_input not in ('pending','closed') or
     (cursor_input is not null and cursor_input !~ '^[1-9][0-9]{0,17}$') then raise sqlstate 'PT400'; end if;
@@ -62,7 +62,7 @@ create or replace function public.food_diary_moderate(
   report_input uuid, action_input text, reason_input text, version_input integer, key_input text
 ) returns jsonb language plpgsql security definer set search_path='' as $$
 declare
-  operator_id uuid := auth.uid();
+  operator_id uuid := food_diary.active_uid();
   ticket food_diary.reports;
   prior food_diary.admin_audit;
   hiding boolean := action_input='hide';

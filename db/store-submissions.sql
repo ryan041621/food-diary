@@ -19,7 +19,7 @@ create or replace function public.food_diary_submit_store(name_input text,addres
   lat_input double precision,lng_input double precision,photo_input uuid,hash_input text,proof_input text,key_input text)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare
-  actor uuid:=auth.uid();
+  actor uuid:=food_diary.active_uid();
   s food_diary.store_submissions;
   secret_key text;
   n text:=trim(name_input);
@@ -57,14 +57,14 @@ end $$;
 create or replace function public.food_diary_evidence_owner(photo_input uuid)
 returns uuid language sql stable security definer set search_path='' as $$
   select author from food_diary.store_submissions where photo=photo_input and
-    (author=auth.uid() or (decided_at is null and exists(select from food_diary.staff
-      where member_id=auth.uid() and role='moderator')))
+    (author=food_diary.active_uid() or (decided_at is null and exists(select from food_diary.staff
+      where member_id=food_diary.active_uid() and role='moderator')))
 $$;
 
 create or replace function public.food_diary_store_requests(admin_input boolean)
 returns jsonb language plpgsql stable security definer set search_path='' as $$
 declare
-  actor uuid:=auth.uid();
+  actor uuid:=food_diary.active_uid();
   staff_role text;
 begin
   if actor is null then raise sqlstate 'PT401'; end if;
@@ -92,7 +92,7 @@ end $$;
 create or replace function public.food_diary_decide_store(submission_input uuid,approve_input boolean,reason_input text)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare
-  actor uuid:=auth.uid();
+  actor uuid:=food_diary.active_uid();
   s food_diary.store_submissions;
   target uuid;
 begin

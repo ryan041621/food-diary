@@ -16,7 +16,7 @@ create or replace function public.food_diary_submit_board(store_input uuid,name_
   price_input integer,boards_input jsonb,key_input text)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare
-  actor uuid:=auth.uid();
+  actor uuid:=food_diary.active_uid();
   prior food_diary.menu_candidates;
   candidate uuid;
   signing_key text;
@@ -71,15 +71,15 @@ end $$;
 create or replace function public.food_diary_board_owner(photo_input uuid)
 returns uuid language sql stable security definer set search_path='' as $$
   select c.contributor_id from food_diary.menu_boards b join food_diary.menu_candidates c on c.id=b.candidate_id
-    where b.id=photo_input and (c.contributor_id=auth.uid() or (
-      exists(select from food_diary.staff where member_id=auth.uid() and role='moderator')
+    where b.id=photo_input and (c.contributor_id=food_diary.active_uid() or (
+      exists(select from food_diary.staff where member_id=food_diary.active_uid() and role='moderator')
       and not exists(select from food_diary.menu_decisions d where d.candidate_id=c.id)))
 $$;
 
 create or replace function public.food_diary_menu_queue()
 returns jsonb language plpgsql stable security definer set search_path='' as $$
 begin
-  if not exists(select from food_diary.staff where member_id=auth.uid() and role='moderator')
+  if not exists(select from food_diary.staff where member_id=food_diary.active_uid() and role='moderator')
     then raise sqlstate 'PT403'; end if;
   return jsonb_build_object('items',coalesce((select jsonb_agg(to_jsonb(q) order by q."createdAt",q.id) from (
     select c.id,c.created_at as "createdAt",s.name as "storeName",s.address,s.state as "storeState",c.name,c.price_krw as "priceKrw",
@@ -87,7 +87,7 @@ begin
       (select count(*) from food_diary.menu_votes where candidate_id=c.id and agrees) as agreements,
       (select count(*) from food_diary.menu_votes where candidate_id=c.id and not agrees) as disagreements
     from food_diary.menu_candidates c join food_diary.stores s on s.id=c.store_id
-    where c.contributor_id<>auth.uid() and not exists(select from food_diary.menu_decisions d where d.candidate_id=c.id)
+    where c.contributor_id<>food_diary.active_uid() and not exists(select from food_diary.menu_decisions d where d.candidate_id=c.id)
     order by c.created_at,c.id limit 20
   ) q),'[]'::jsonb));
 end $$;
@@ -95,7 +95,7 @@ end $$;
 create or replace function public.food_diary_decide_menu(candidate_input uuid,approve_input boolean,reason_input text,key_input text)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare
-  actor uuid:=auth.uid();
+  actor uuid:=food_diary.active_uid();
   author_id uuid;
   prior food_diary.menu_decisions;
 begin

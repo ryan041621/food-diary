@@ -17,7 +17,7 @@ alter table food_diary.visits add column if not exists expense_version integer n
 create or replace function public.food_diary_receipt_owner(photo_input uuid)
 returns uuid language sql stable security definer set search_path='' as $$
   select r.member_id from food_diary.receipts r join food_diary.visits v on v.id=r.visit_id
-    where r.id=photo_input and r.member_id=auth.uid() and v.member_id=auth.uid() and r.retired_at is null
+    where r.id=photo_input and r.member_id=food_diary.active_uid() and v.member_id=food_diary.active_uid() and r.retired_at is null
 $$;
 
 create or replace function public.food_diary_visit(visit_id uuid)
@@ -26,21 +26,21 @@ returns jsonb language sql stable security definer set search_path='' as $$
     'paidKrw',v.paid_krw,'verification',v.verification,'expenseVersion',v.expense_version,'receiptUploadId',r.id)
   from food_diary.visits v join food_diary.stores s on s.id=v.store_id
     left join food_diary.receipts r on r.visit_id=v.id and r.member_id=v.member_id and r.retired_at is null
-  where v.id=$1 and v.member_id=auth.uid()
+  where v.id=$1 and v.member_id=food_diary.active_uid()
 $$;
 
 create or replace function food_diary.expense_response(target uuid)
 returns jsonb language sql stable set search_path='' as $$
   select jsonb_build_object('visit',public.food_diary_visit(target),'retired',array(
     select 'receipt/'||member_id||'/'||id||'.png' from food_diary.receipts
-    where member_id=auth.uid() and retired_at is not null and erased_at is null
+    where member_id=food_diary.active_uid() and retired_at is not null and erased_at is null
     order by retired_at limit 20))
 $$;
 revoke all on function food_diary.expense_response(uuid) from public,anon,authenticated;
 
 create or replace function public.food_diary_ack_receipts(ids_input uuid[])
 returns void language sql security definer set search_path='' as $$
-  update food_diary.receipts set erased_at=now() where member_id=auth.uid()
+  update food_diary.receipts set erased_at=now() where member_id=food_diary.active_uid()
     and id=any(ids_input) and retired_at is not null and erased_at is null
 $$;
 revoke all on function public.food_diary_ack_receipts(uuid[]) from public,anon;
@@ -50,7 +50,7 @@ create or replace function public.food_diary_edit_expense(visit_input uuid,versi
   patch_input jsonb,hash_input text,proof_input text)
 returns jsonb language plpgsql security definer set search_path='' as $$
 declare
-  actor uuid:=auth.uid();
+  actor uuid:=food_diary.active_uid();
   v food_diary.visits;
   previous uuid;
   chosen uuid;

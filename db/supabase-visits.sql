@@ -1,4 +1,24 @@
 begin;
+-- Keep a denial marker while Supabase sessions and external deletion jobs expire.
+create table if not exists food_diary.withdrawals (
+  member_id uuid primary key,
+  requested_at timestamptz not null default now(),
+  auth_removed_at timestamptz,
+  media_removed_at timestamptz
+);
+revoke all on food_diary.withdrawals from public,anon,authenticated;
+create or replace function food_diary.active_uid()
+returns uuid language plpgsql security definer set search_path='' as $$
+declare actor uuid:=auth.uid();
+begin
+  if actor is null then return null; end if;
+  perform pg_advisory_xact_lock_shared(58341,hashtext(actor::text));
+  if exists(select from food_diary.withdrawals where member_id=actor)
+    then raise sqlstate 'PT401'; end if;
+  return actor;
+end $$;
+revoke all on function food_diary.active_uid() from public,anon,authenticated;
+
 alter table food_diary.visits add column if not exists request_key text;
 alter table food_diary.visits add column if not exists created_at timestamptz default now();
 create unique index if not exists visits_member_request_key on food_diary.visits(member_id, request_key);
@@ -21,7 +41,7 @@ create or replace function public.food_diary_visit(
 ) returns jsonb language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('id', v.id, 'storeId', store_id, 'storeName', s.name, 'recordedDate', recorded_date,
     'paidKrw', paid_krw, 'verification', verification)
-  from food_diary.visits v join food_diary.stores s on s.id = v.store_id where v.id = visit_id and member_id = auth.uid()
+  from food_diary.visits v join food_diary.stores s on s.id = v.store_id where v.id = visit_id and member_id = food_diary.active_uid()
 $$;
 
 create or replace function public.food_diary_recent_visits()
@@ -33,7 +53,7 @@ returns jsonb language sql stable security definer set search_path = '' as $$
     select jsonb_build_object('month', to_char(p.start_date, 'YYYY-MM'),
       'paidKrw', coalesce(sum(v.paid_krw), 0), 'visitCount', count(v.id),
       'withAmount', count(v.paid_krw))
-    from period p left join food_diary.visits v on v.member_id = auth.uid()
+    from period p left join food_diary.visits v on v.member_id = food_diary.active_uid()
       and v.recorded_date >= p.start_date and v.recorded_date < p.start_date + interval '1 month'
     group by p.start_date
   ), 'previousMonths', (
@@ -43,7 +63,7 @@ returns jsonb language sql stable security definer set search_path = '' as $$
         coalesce(sum(v.paid_krw), 0) as "paidKrw", count(*) as "visitCount",
         count(v.paid_krw) as "withAmount"
       from food_diary.visits v cross join period p
-      where v.member_id = auth.uid() and v.recorded_date < p.start_date
+      where v.member_id = food_diary.active_uid() and v.recorded_date < p.start_date
       group by to_char(v.recorded_date, 'YYYY-MM')
     ) m
   ), 'items', coalesce(jsonb_agg(
@@ -52,7 +72,7 @@ returns jsonb language sql stable security definer set search_path = '' as $$
   from (
     select v.id, s.name, recorded_date, paid_krw, created_at from food_diary.visits v
     join food_diary.stores s on s.id = v.store_id
-    where member_id = auth.uid()
+    where member_id = food_diary.active_uid()
     order by recorded_date desc, created_at desc, v.id desc limit 20
   ) recent
 $$;
@@ -63,7 +83,7 @@ create or replace function public.food_diary_create_visit(
   store_id_input uuid, recorded_date_input date, paid_krw_input integer, request_key_input text
 ) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
-  actor uuid := auth.uid();
+  actor uuid := food_diary.active_uid();
   saved food_diary.visits;
 begin
   if actor is null then raise sqlstate 'PT401' using message = 'Login required'; end if;

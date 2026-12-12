@@ -94,9 +94,9 @@ returns jsonb language sql stable security definer set search_path = '' as $$
     'toVerify', coalesce((select jsonb_agg(to_jsonb(pending) order by pending.id) from (
       select c.id, c.name, c.price_krw as "priceKrw"
       from food_diary.menu_candidates c
-      where c.store_id = store_input and c.contributor_id <> auth.uid()
+      where c.store_id = store_input and c.contributor_id <> food_diary.active_uid()
         and not exists(select 1 from food_diary.menu_decisions d where d.candidate_id = c.id)
-        and not exists(select 1 from food_diary.menu_votes v where v.candidate_id = c.id and v.voter_id = auth.uid())
+        and not exists(select 1 from food_diary.menu_votes v where v.candidate_id = c.id and v.voter_id = food_diary.active_uid())
       order by c.created_at, c.id limit 20
     ) pending), '[]'::jsonb),
     'menus', coalesce((select jsonb_agg(jsonb_build_object('id', m.id, 'name', m.name,
@@ -110,26 +110,26 @@ returns jsonb language sql stable security definer set search_path = '' as $$
         order by m.name, m.id)
       from food_diary.menus m where store_id = store_input), '[]'::jsonb),
     'submitted', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'name', name, 'priceKrw', price_krw) order by created_at desc, id)
-      from food_diary.menu_candidates c where store_id = store_input and contributor_id = auth.uid()
+      from food_diary.menu_candidates c where store_id = store_input and contributor_id = food_diary.active_uid()
         and not exists(select 1 from food_diary.menu_decisions d where d.candidate_id = c.id)), '[]'::jsonb)
     , 'reviewed', coalesce((select jsonb_agg(jsonb_build_object('name', c.name, 'approved', d.approved, 'priceKrw', c.price_krw)
         order by d.reviewed_at desc, c.id)
       from food_diary.menu_candidates c join food_diary.menu_decisions d on d.candidate_id = c.id
-      where c.store_id = store_input and c.contributor_id = auth.uid()), '[]'::jsonb)
+      where c.store_id = store_input and c.contributor_id = food_diary.active_uid()), '[]'::jsonb)
   ) from food_diary.stores where id = store_input
 $$;
 
 create or replace function public.food_diary_propose_menu(store_input uuid, name_input text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 begin
-  if auth.uid() is null then raise sqlstate 'PT401' using message = 'Login required'; end if;
+  if food_diary.active_uid() is null then raise sqlstate 'PT401' using message = 'Login required'; end if;
   if coalesce(length(trim(name_input)), 0) not between 1 and 120
      or not exists(select 1 from food_diary.stores where id = store_input) then
     raise sqlstate 'PT400' using message = 'Invalid menu';
   end if;
   if not exists(select 1 from food_diary.menus where store_id = store_input and lower(trim(name)) = lower(trim(name_input))) then
     insert into food_diary.menu_candidates(store_id, contributor_id, name)
-      values(store_input, auth.uid(), trim(name_input)) on conflict do nothing;
+      values(store_input, food_diary.active_uid(), trim(name_input)) on conflict do nothing;
   end if;
   return public.food_diary_store_menus(store_input);
 end
@@ -141,14 +141,14 @@ create or replace function public.food_diary_propose_menu_price(
 declare
   prior food_diary.menu_candidates;
 begin
-  if auth.uid() is null then raise sqlstate 'PT401' using message = 'Login required'; end if;
+  if food_diary.active_uid() is null then raise sqlstate 'PT401' using message = 'Login required'; end if;
   if coalesce(length(trim(name_input)),0) not between 1 and 120 or price_input is null or price_input < 0
     or coalesce(length(key_input),0) not between 16 and 128
     or not exists(select 1 from food_diary.stores where id = store_input) then
     raise sqlstate 'PT400' using message = 'Invalid price proposal';
   end if;
-  perform pg_advisory_xact_lock(hashtext(auth.uid()::text), hashtext(key_input));
-  select * into prior from food_diary.menu_candidates where contributor_id = auth.uid() and request_key = key_input;
+  perform pg_advisory_xact_lock(hashtext(food_diary.active_uid()::text), hashtext(key_input));
+  select * into prior from food_diary.menu_candidates where contributor_id = food_diary.active_uid() and request_key = key_input;
   if found then
     if (prior.store_id, prior.name, prior.price_krw) is distinct from (store_input, trim(name_input), price_input) then
       raise sqlstate 'PT409' using message = 'Idempotency conflict';
@@ -156,10 +156,10 @@ begin
   else
     perform pg_advisory_xact_lock(hashtext(store_input::text), hashtext(lower(trim(name_input))));
     if not exists(select 1 from food_diary.menu_candidates c where c.store_id = store_input
-      and c.contributor_id = auth.uid() and lower(trim(c.name)) = lower(trim(name_input)) and c.price_krw = price_input
+      and c.contributor_id = food_diary.active_uid() and lower(trim(c.name)) = lower(trim(name_input)) and c.price_krw = price_input
       and not exists(select 1 from food_diary.menu_decisions d where d.candidate_id = c.id)) then
       insert into food_diary.menu_candidates(store_id, contributor_id, name, price_krw, request_key)
-        values(store_input, auth.uid(), trim(name_input), price_input, key_input);
+        values(store_input, food_diary.active_uid(), trim(name_input), price_input, key_input);
     end if;
   end if;
   return public.food_diary_store_menus(store_input);
@@ -176,20 +176,20 @@ declare
   author uuid;
   previous_vote boolean;
 begin
-  if auth.uid() is null then raise sqlstate 'PT401' using message = 'Login required'; end if;
+  if food_diary.active_uid() is null then raise sqlstate 'PT401' using message = 'Login required'; end if;
   select contributor_id into author from food_diary.menu_candidates
     where id = candidate_input and store_id = store_input for update;
   if not found or agrees_input is null then raise sqlstate 'PT400' using message = 'Invalid vote'; end if;
-  if author = auth.uid() then raise sqlstate 'PT403' using message = 'Self vote'; end if;
+  if author = food_diary.active_uid() then raise sqlstate 'PT403' using message = 'Self vote'; end if;
   select agrees into previous_vote from food_diary.menu_votes
-    where candidate_id = candidate_input and voter_id = auth.uid();
+    where candidate_id = candidate_input and voter_id = food_diary.active_uid();
   if found then
     if previous_vote <> agrees_input then raise sqlstate 'PT409' using message = 'Already voted'; end if;
   elsif exists(select 1 from food_diary.menu_decisions where candidate_id = candidate_input) then
     raise sqlstate 'PT409' using message = 'Review closed';
   else
     insert into food_diary.menu_votes(candidate_id, voter_id, agrees)
-      values(candidate_input, auth.uid(), agrees_input);
+      values(candidate_input, food_diary.active_uid(), agrees_input);
   end if;
   return public.food_diary_store_menus(store_input);
 end
