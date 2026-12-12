@@ -170,7 +170,7 @@ test('Workers runtime forwards authenticated visit creation to the Supabase RPC'
 
 import { crc32, deflateSync } from 'node:zlib';
 
-function png(pixel, metadata = false) {
+function png(pixel, metadata = false,width=1,height=1,color=6) {
   function block(type, data) {
     const out = Buffer.alloc(12 + data.length);
     out.writeUInt32BE(data.length);
@@ -179,9 +179,13 @@ function png(pixel, metadata = false) {
     out.writeUInt32BE(crc32(out.subarray(4,-4)), out.length-4);
     return out;
   }
+  const header=Buffer.from('00000001000000010806000000','hex');
+  header[9]=color;
+  header.writeUInt32BE(width,0);
+  header.writeUInt32BE(height,4);
   return Buffer.concat([
     Buffer.from('89504e470d0a1a0a','hex'),
-    block('IHDR', Buffer.from('00000001000000010806000000','hex')),
+    block('IHDR', header),
     ...(metadata ? [block('eXIf',Buffer.from('private-location'))] : []),
     block('IDAT',deflateSync(Buffer.from(pixel))),
     block('IEND',Buffer.alloc(0)),
@@ -349,4 +353,64 @@ test('private R2 food photos validate, strip metadata and prevent replacement an
   const hash = createHash('sha256').update(clean).digest('hex');
   assert.equal(submitted.hash_input,hash);
   assert.equal(submitted.proof_input,createHmac('sha256',secret).update([users.a,id,hash].join(':')).digest('hex'));
+
+  const patternId=crypto.randomUUID();
+  const picture=png(checkerRows(1),false,36,32);
+  const put=await worker.dispatchFetch('http://localhost/v1/food-photos/'+patternId,{
+    method:'PUT',headers:{authorization:'Bearer a','content-type':'image/png'},body:picture});
+  assert.equal(put.status,201);
+  assert.equal((await submit('a',{foodUploadId:patternId})).status,201);
+  const bits='1010101001010101'.repeat(4);
+  const signature=createHmac('sha256',secret).update([users.a,patternId,submitted.hash_input,bits].join(':')).digest('hex');
+  assert.equal(submitted.proof_input,bits+':'+signature);
+});
+
+import {sanitizePhoto} from '../worker/food-photos.mjs';
+
+function checkerRows(filter,shift=0){
+  const raw=[];
+  for(let y=0;y<32;y++){
+    raw.push(filter);
+    let prior=0;
+    for(let x=0;x<36;x++){
+      const value=(((x>>2)+(y>>2))%2?220:20)+shift;
+      const channel=filter?value-prior:value;
+      raw.push(channel,channel,channel,filter&&x?0:255);
+      prior=value;
+    }
+  }
+  return Uint8Array.from(raw);
+}
+
+test('normalized food photos distinguish exact duplicates from advisory visual matches',async()=>{
+  async function compute(rows,color=6){
+    const info={};
+    const file=await sanitizePhoto(new Blob([png(rows,false,36,32,color)]).stream(),info);
+    return {pattern:info.pattern,hash:createHash('sha256').update(Buffer.from(file)).digest('hex')};
+  }
+  const base=await compute(checkerRows(0));
+  assert.equal(base.pattern,'1010101001010101'.repeat(4));
+  assert.deepEqual(await compute(checkerRows(1)),base);
+  const rgba=checkerRows(0);
+  const rgb=rgba.filter((_,i)=>i%145===0 || i%145%4!==0);
+  assert.deepEqual(await compute(rgb,2),base);
+  for(const filter of [2,3,4]){
+    const encoded=rgba.slice();
+    for(let i=0;i<rgba.length;i++){
+      if(i%145===0){encoded[i]=filter;continue;}
+      const left=i%145>4?rgba[i-4]:0,up=i>=145?rgba[i-145]:0;
+      const diag=i%145>4&&i>=145?rgba[i-149]:0;
+      const p=left+up-diag;
+      const nearest=[left,up,diag].sort((a,b)=>Math.abs(a-p)-Math.abs(b-p))[0];
+      encoded[i]-=filter===2?up:filter===3?Math.floor((left+up)/2):nearest;
+    }
+    assert.deepEqual(await compute(encoded),base);
+  }
+  const brighter=await compute(checkerRows(1,10));
+  assert.equal(brighter.pattern,base.pattern);
+  assert.notEqual(brighter.hash,base.hash);
+  assert.equal((await compute(checkerRows(0).with(4,0))).pattern,undefined);
+  const uniform=checkerRows(0);
+  for(let i=0;i<uniform.length;i++) if(i%145%4) uniform[i]=10;
+  assert.equal((await compute(uniform)).pattern,undefined);
 });

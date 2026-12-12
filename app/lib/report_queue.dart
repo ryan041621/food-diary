@@ -96,6 +96,74 @@ class _ReportQueueState extends State<ReportQueue> {
     await load();
   }
 
+  Future<void> compare(Json pair) async {
+    late final images = Future.wait([
+      for (final field in ['reported', 'candidate'])
+        widget.api.photo(
+          widget.api.origin
+              .resolve("/v1/reviews/${pair[field]}/photo")
+              .toString(),
+        ),
+    ]);
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('공개 사진 비교'),
+        content: SizedBox(
+          width: 560,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  "같은 작성자의 다른 방문 사진입니다. 밝기 변화 64개 중 ${pair['distance']}개가 다릅니다.",
+                ),
+                const Text('구도가 비슷하면 다른 음식도 일치할 수 있어요. 사진 유사도만으로 제재하지 마세요.'),
+                FutureBuilder(
+                  future: images,
+                  builder: (_, state) {
+                    if (state.hasError)
+                      return const Text('사진을 확인할 수 없어요. 공개 상태가 바뀌었을 수 있습니다.');
+                    if (!state.hasData) return const LinearProgressIndicator();
+                    return Wrap(
+                      spacing: 12,
+                      runSpacing: 12,
+                      children: [
+                        for (final (i, bytes) in state.requireData.indexed)
+                          Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(i == 0 ? '신고된 리뷰' : '비교 후보'),
+                              InteractiveViewer(
+                                child: Image.memory(
+                                  bytes,
+                                  width: 220,
+                                  height: 180,
+                                  fit: BoxFit.contain,
+                                  errorBuilder: (_, _, _) =>
+                                      const Text('사진을 표시할 수 없어요.'),
+                                ),
+                              ),
+                            ],
+                          ),
+                      ],
+                    );
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('닫기'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget entry(Json item) {
     final kind = item['entityType'];
     final history = objects(item['history']);
@@ -115,6 +183,12 @@ class _ReportQueueState extends State<ReportQueue> {
             const Divider(),
             Text(item['content'] as String? ?? '비공개 또는 삭제된 콘텐츠입니다.'),
             if (held) const Text('방문 XP 보류 중 · 신고 종결 시 보류가 끝납니다.'),
+            if (item['photoComparison'] case final Json pair
+                when widget.canAct && !closed)
+              OutlinedButton(
+                onPressed: busy ? null : () => compare(pair),
+                child: const Text('유사 사진 비교'),
+              ),
             if (history.isNotEmpty)
               ExpansionTile(
                 tilePadding: EdgeInsets.zero,

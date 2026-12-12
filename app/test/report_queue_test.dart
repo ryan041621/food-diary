@@ -224,4 +224,59 @@ void main() {
       expect(find.text('처리 이력 2건'), findsOneWidget);
     },
   );
+  testWidgets('photo hints load on demand and handle a change to private', (
+    t,
+  ) async {
+    final reads = <String>[];
+    final api = DiaryApi(
+      Uri.parse('https://worker.example'),
+      MockClient((r) async {
+        if (r.url.path == '/v1/admin/reports') {
+          return http.Response(
+            jsonEncode({
+              'items': [
+                {
+                  'id': 'r',
+                  'entityType': 'review',
+                  'content': 'review',
+                  'version': 1,
+                  'createdAt': '2026-12-11T23:00:00Z',
+                  'reason': 'abuse',
+                  'history': [],
+                  'photoComparison': {
+                    'reported': 'first',
+                    'candidate': 'next',
+                    'distance': 3,
+                  },
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        expect(r.method, 'GET');
+        reads.add(r.url.path);
+        return http.Response('{}', 404);
+      }),
+    );
+    for (final moderator in [false, true]) {
+      await t.pumpWidget(
+        MaterialApp(
+          home: ReportQueue(
+            key: ValueKey(moderator),
+            api: api,
+            canAct: moderator,
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(find.text('유사 사진 비교'), moderator ? findsOneWidget : findsNothing);
+    }
+    expect(reads, isEmpty);
+    await t.tap(find.text('유사 사진 비교'));
+    await t.pumpAndSettle();
+    expect(reads, ['/v1/reviews/first/photo', '/v1/reviews/next/photo']);
+    expect(find.textContaining('사진을 확인할 수 없어요'), findsOneWidget);
+    expect(find.textContaining('제재하지 마세요'), findsOneWidget);
+  });
 }

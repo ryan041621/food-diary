@@ -30,7 +30,58 @@ async function bounded(stream, limit) {
   return bytes.subarray(0, used);
 }
 
-export async function sanitizePhoto(stream) {
+// Compare horizontal gradients on a 9 x 8 luminance grid. Decode PNG row
+// predictors before averaging. Never derive this signal for non-food uploads.
+function paeth(a,b,c) {
+  const da=Math.abs(b-c), db=Math.abs(a-c), dc=Math.abs(a+b-2*c);
+  return da<=db && da<=dc?a:db<=dc?b:c;
+}
+// Normalize food uploads before computing their exact digest as well. A change
+// of lossless PNG predictor or adding an opaque alpha channel is not a new meal.
+function decodeFood(rows,width,height,channels){
+  const stride=width*channels+1;
+  const rgba=channels===4?rows:new Uint8Array((width*4+1)*height);
+  for(let y=0;y<height;y++){
+    const start=y*stride+1,filter=rows[start-1];
+    rows[start-1]=0;
+    if(filter) for(let c=start;c<start+stride-1;c++){
+      const left=c>=start+channels?rows[c-channels]:0,up=y?rows[c-stride]:0;
+      rows[c]+=filter===1?left:filter===2?up:filter===3?(left+up)>>>1:
+        paeth(left,up,c>=start+channels&&y?rows[c-stride-channels]:0);
+    }
+    if(channels===3) for(let x=0;x<width;x++){
+      const src=start+x*3,dst=y*(width*4+1)+1+x*4;
+      rgba[dst]=rows[src];rgba[dst+1]=rows[src+1];rgba[dst+2]=rows[src+2];rgba[dst+3]=255;
+    }
+  }
+  return rgba;
+}
+function foodPattern(pixels,width,height) {
+  if(width<36 || height<32) return null;
+  const sums=new Float64Array(72),counts=new Uint32Array(72);
+  for(let y=0;y<height;y++){
+    const start=y*(width*4+1)+1,group=Math.floor(y*8/height)*9;
+    for(let x=0;x<width;x++){
+      const pos=start+x*4;
+      if(pixels[pos+3]!==255) return null;
+      const cell=group+Math.floor(x*9/width);
+      sums[cell]+=(77*pixels[pos]+150*pixels[pos+1]+29*pixels[pos+2])/256;
+      counts[cell]++;
+    }
+  }
+  for(let i=0;i<72;i++) sums[i]/=counts[i];
+  let bits='',rising=0,falling=0;
+  for(let i=0;i<72;i++) if(i%9!==8){
+    const diff=sums[i+1]-sums[i];
+    bits+=diff>0?'1':'0';
+    if(diff>=8) rising++;
+    if(diff<=-8) falling++;
+  }
+  // Low-detail images and simple gradients are too ambiguous.
+  return rising>=12 && falling>=12 ? bits : null;
+}
+
+export async function sanitizePhoto(stream, metadata=null) {
   const file = await bounded(stream, maxBytes);
   if (!signature.every((b,i) => file[i] === b)) throw Error();
   const view = new DataView(file.buffer, 0, file.length);
@@ -61,9 +112,15 @@ export async function sanitizePhoto(stream) {
   if (!width || !height || width > 1024 || height > 1024 || header[8] !== 8 ||
       ![2,6].includes(header[9]) || header[10] || header[11] || header[12]) throw Error();
   const stride = 1 + width * (header[9] === 2 ? 3 : 4);
-  const rows = await bounded(new Blob(blocks).stream().pipeThrough(new DecompressionStream('deflate')), stride * height);
+  let rows = await bounded(new Blob(blocks).stream().pipeThrough(new DecompressionStream('deflate')), stride * height);
   if (rows.length !== stride * height) throw Error();
   for (let i=0; i<rows.length; i+=stride) if (rows[i] > 4) throw Error();
+  if(metadata){
+    rows=decodeFood(rows,width,height,header[9]===2?3:4);
+    header[9]=6;
+    const pattern=foodPattern(rows,width,height);
+    if(pattern) metadata.pattern=pattern;
+  }
   // Rebuild with only structural chunks. Never copy camera metadata or extra compressed bytes.
   const compressed = await bounded(new Blob([rows]).stream().pipeThrough(new CompressionStream('deflate')), maxBytes);
   return new Blob([signature,chunk('IHDR',header),chunk('IDAT',compressed),chunk('IEND',new Uint8Array())]).arrayBuffer();
@@ -110,10 +167,13 @@ export async function photoProof(request, env, id, error, capture=false, kind='f
   const key = await crypto.subtle.importKey('raw',encoder.encode(env.PHOTO_SIGNING_KEY),
     {name:'HMAC',hash:'SHA-256'},false,['sign']);
   const parts = capture ? ['capture',location.owner,id,photo.uploaded.getTime()] : [location.owner,id,hash];
+  const pattern=kind==='food' && !capture && /^[01]{64}$/.test(photo.customMetadata.pattern??'')
+    ? photo.customMetadata.pattern : null;
+  if(pattern) parts.push(pattern);
   if (kind!=='food') parts.unshift(kind);
   const proof = await crypto.subtle.sign('HMAC',key,encoder.encode(parts.join(':')));
   const hex = Array.from(new Uint8Array(proof),b=>b.toString(16).padStart(2,'0')).join('');
-  return capture ? {uploaded_input:photo.uploaded.getTime(),signature_input:hex} : {hash_input:hash,proof_input:hex};
+  return capture ? {uploaded_input:photo.uploaded.getTime(),signature_input:hex} : {hash_input:hash,proof_input:pattern?pattern+':'+hex:hex};
 }
 
 export async function privatePhoto(request, env, id, error, kind='food') {
@@ -126,17 +186,18 @@ export async function privatePhoto(request, env, id, error, kind='food') {
     if (!photo) return error(404,'NOT_FOUND','사진을 찾을 수 없어요.');
     return new Response(photo.body,{headers:{...headers,'content-type':'image/png','x-content-type-options':'nosniff'}});
   }
+  const metadata={};
   let bytes;
   try {
     if (request.headers.get('content-type') !== 'image/png') throw Error();
-    bytes = await sanitizePhoto(request.body);
+    bytes = await sanitizePhoto(request.body,kind==='food'?metadata:null);
   } catch {
     return error(400,'PHOTO_INVALID','다른 사진을 선택해 주세요.');
   }
   const hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),
     b=>b.toString(16).padStart(2,'0')).join('');
   const result = await env.FOOD_PHOTOS.put(key,bytes,{
-    onlyIf:{etagDoesNotMatch:'*'}, customMetadata:{sha256:hash}, httpMetadata:{contentType:'image/png'},
+    onlyIf:{etagDoesNotMatch:'*'}, customMetadata:{sha256:hash,...metadata}, httpMetadata:{contentType:'image/png'},
   });
   if (!result && (await env.FOOD_PHOTOS.head(key))?.customMetadata?.sha256 !== hash)
     return error(409,'UPLOAD_CLOSED','이미 저장된 사진은 교체할 수 없어요.');

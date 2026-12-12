@@ -15,7 +15,7 @@
 | BADGE-01 / MISSION-01 | achievements, menu-boards, growth_card | 보상 버전 전환과 과거 보상 유지 확인 |
 | DIARY-01 | receipts, expense_editor, visit_calendar | 운영 영수증 교체와 이전 파일 정리 확인 |
 | SOCIAL-01 | public_feed, supabase-visits, hosted-worker | 두 계정 및 비회원으로 차단·숨김 뒤 직접 URL 검사 |
-| ABUSE-01 / ADMIN-01 | report_queue, verification, store-history, rankings (XP 보류·해제·종결) | 유사 사진 검토, 운영자 권한 분리와 실제 계정 검증 |
+| ABUSE-01 / ADMIN-01 | report_queue, verification, store-history, rankings (XP 보류·해제·종결), similarity | 실제 사진 오탐과 처리 시간, 운영자 권한 분리와 실제 계정 검증 |
 | PRIV-01 / OPS-01 | hosted-worker, meal_photo, receipts, withdrawal, social_login, photo-cleanup (로컬 DB·R2 복구) | 실제 인증 계정·외부 연결·파일 삭제, 운영 보관 기간·백업 복구 및 로그 점검 |
 
 테스트 파일은 저장소의 `verify/<이름>.test.mjs`와 `app/test/<이름>_test.dart`에 있습니다. `npm test`와 app에서 `flutter test`로 재검증합니다. 운영 전 일괄 SQL, 비공개 저장소, 인증 설정과 역할을 확인하고 새 Worker 버전을 적용합니다. 운영 데이터에 테스트용 좌표나 운영자 권한을 자동으로 넣지 않습니다.

@@ -1020,6 +1020,16 @@
           "content": {"type":["string","null"]},
           "reason": {"type":"string"},
           "createdAt": {"type":"string","format":"date-time"},
+          "photoComparison": {
+            "type":["object","null"],
+            "properties":{
+              "reported":{"type":"string","format":"uuid"},
+              "candidate":{"type":"string","format":"uuid"},
+              "distance":{"type":"integer","minimum":0,"maximum":4}
+            },
+            "required":["reported","candidate","distance"],
+            "additionalProperties":false
+          },
           "canRestore": {"type":"boolean"},
           "history": {"type":"array","items":{"type":"object"}},
           "status": {

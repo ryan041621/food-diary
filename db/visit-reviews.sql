@@ -2,6 +2,9 @@ begin;
 create schema if not exists extensions;
 create extension if not exists pgcrypto with schema extensions;
 
+alter table food_diary.food_assets add column if not exists pattern_v1 bit(64);
+create index if not exists member_pattern_candidates on food_diary.food_assets(member_id)
+  where pattern_v1 is not null;
 -- Provision separately. No key is shipped in the migration or returned by RPC.
 create table if not exists food_diary.photo_signing (
   singleton boolean primary key default true check (singleton),
@@ -25,6 +28,8 @@ declare
   owner_id uuid := food_diary.active_uid();
   store uuid;
   signing_key text;
+  pattern text;
+  signature text:=proof_input;
   previous food_diary.review_requests%rowtype;
   payload_json jsonb;
   result_json jsonb;
@@ -37,8 +42,12 @@ begin
     or key_input is null or length(key_input) not between 16 and 128 then raise sqlstate 'PT400'; end if;
   select secret into signing_key from food_diary.photo_signing;
   if signing_key is null then raise sqlstate 'PT503'; end if;
-  if proof_input is distinct from encode(extensions.hmac(
-      owner_id::text || ':' || photo_input::text || ':' || hash_input, signing_key, 'sha256'), 'hex')
+  if proof_input ~ '^[01]{64}:[a-f0-9]{64}$' then
+    pattern:=split_part(proof_input,':',1);
+    signature:=split_part(proof_input,':',2);
+  end if;
+  if signature is distinct from encode(extensions.hmac(
+      owner_id::text || ':' || photo_input::text || ':' || hash_input || coalesce(':'||pattern,''), signing_key, 'sha256'), 'hex')
     then raise sqlstate 'PT403'; end if;
   select store_id into store from food_diary.visits where id = visit_input and member_id = owner_id for update;
   if not found then raise sqlstate 'PT404'; end if;
@@ -56,8 +65,8 @@ begin
     where v.id = visit_input and v.verification = 'general' and v.created_at is not null
       and v.activity_date <> (v.created_at at time zone 'Asia/Seoul')::date
       and not exists(select from food_diary.visit_xp_slots s where s.visit_id=v.id);
-  insert into food_diary.food_assets(id,member_id,storage_key,sha256)
-    values(photo_input,owner_id,'food/' || owner_id || '/' || photo_input || '.png',hash_input);
+  insert into food_diary.food_assets(id,member_id,storage_key,sha256,pattern_v1)
+    values(photo_input,owner_id,'food/' || owner_id || '/' || photo_input || '.png',hash_input,pattern::bit(64));
   insert into food_diary.reviews(member_id,store_id,visit_id,menu_id,food_asset_id,stars,body,visibility)
     values(owner_id,store,visit_input,menu_input,photo_input,stars_input,body_input,visibility_input)
     returning id into review_id;

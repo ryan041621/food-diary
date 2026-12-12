@@ -42,6 +42,21 @@ begin
         when 'menu' then (select name from food_diary.menus where id=p.entity_id)
         when 'member' then (select nickname from food_diary.members where id=p.entity_id)
       end,
+      'photoComparison',case when p.entity_type='review' and p.status='pending'
+        and r.visibility='public' and r.deleted_at is null and r.hidden_at is null
+        and r.member_id<>food_diary.active_uid()
+        and exists(select from food_diary.staff where member_id=food_diary.active_uid() and role='moderator')
+        and not food_diary.blocked_pair(food_diary.active_uid(),r.member_id)
+        then (select jsonb_build_object('reported',r.id,'candidate',other.id,
+            'distance',bit_count(f.pattern_v1 # g.pattern_v1))
+          from food_diary.food_assets f join food_diary.food_assets g on g.member_id=f.member_id
+          join food_diary.reviews other on other.food_asset_id=g.id
+          where f.id=r.food_asset_id and f.pattern_v1 is not null and g.pattern_v1 is not null
+            and other.visit_id<>r.visit_id and other.visibility='public'
+            and other.deleted_at is null and other.hidden_at is null
+            and bit_count(f.pattern_v1 # g.pattern_v1)<=4
+          order by bit_count(f.pattern_v1 # g.pattern_v1),other.created_at desc,other.id limit 1)
+        end,
       'canRestore',coalesce(case when p.entity_type='comment' then c.hidden_by_report=p.id
         when p.entity_type='review' then r.hidden_by_report=p.id end,false),
       'history',coalesce((select jsonb_agg(jsonb_build_object('action',a.action,'reason',a.reason,
