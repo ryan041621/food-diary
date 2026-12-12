@@ -14,6 +14,9 @@ test("directory history preserves old visits, ratings, menus and private spendin
     await db.exec(await readFile(new URL('../db/'+name+'.sql',import.meta.url),'utf8'));
   }
   await db.exec(await pendingSql());
+  const guestSql=await readFile(new URL('../db/guest-search.sql',import.meta.url),'utf8');
+  await db.exec(guestSql);
+  await db.exec(guestSql);
   const one=async(sql,args=[])=>Object.values((await db.query(sql,args)).rows[0])[0];
   const member=name=>one('insert into members(nickname,profile_completed) values($1,true) returning id',[name]);
   const author=await member('author'),mod=await member('mod'),reader=await member('audit');
@@ -30,6 +33,13 @@ test("directory history preserves old visits, ratings, menus and private spendin
   const menu=await one('select food_diary.review_menu_candidate($1,true)',[candidate]);
   const photo=await one("insert into food_assets(member_id,storage_key,sha256) values($1,'image',repeat('a',64)) returning id",[author]);
   const review=await one("insert into reviews(member_id,store_id,visit_id,menu_id,food_asset_id,stars,visibility) values($1,$2,$3,$4,$5,4,'public') returning id",[author,old.id,first.id,menu,photo]);
+  const guest=async q=>(await one('select public.food_diary_guest_search($1)',[q])).stores;
+  await db.exec('set role anon');
+  await assert.rejects(one("select public.food_diary_search_stores('Cafe')"),{code:'42501'});
+  for(const query of [null,'  ','a'.repeat(121)]) await assert.rejects(guest(query),{code:'PT400'});
+  assert.deepEqual(await guest('Cafe'),[dest]);
+  assert.deepEqual(await guest('4500'),[{...old,menu:'Rice',price:4500}]);
+  await db.exec('reset role');
   const action=(src,cmd,target=null,address=null,k=crypto.randomUUID())=>
     one("select public.food_diary_store_action($1,$2,$3,$4,'verified',$5)",[src,cmd,target,address,k]);
   const history=()=>one("select public.food_diary_store_history('')");
@@ -76,6 +86,10 @@ test("directory history preserves old visits, ratings, menus and private spendin
   assert.equal((await history()).items.length,3);
   await subject(author);
   assert.deepEqual(await search('Cafe'),[]);
+  await assert.rejects(guest('Cafe'),{code:'42501'});
+  await db.exec('set role anon');
+  assert.deepEqual(await guest('Cafe'),[]);
+  await db.exec('set role authenticated');
   await assert.rejects(register('Old name','First'),{code:'PT410'});
   await assert.rejects(visit(next),{code:'PT410'});
   assert.equal(await detail(),null);

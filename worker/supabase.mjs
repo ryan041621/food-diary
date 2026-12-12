@@ -86,7 +86,7 @@ export default {
     const regions = request.method==='GET' && path==='/v1/ranking-regions';
     if (!withdraw && !beginWithdrawal && !evidence && !submitStore && !requests && !decideStore && !location && !revisits && !decideRevisit && !storeDetail && !storeAction && !history && !receipt && !expense && !board && !submitMenu && !menuQueue && !decideMenu && !ranking && !regions && !uuid.test(capture || verify) && !notices && !appeal && !resolveAppeal && !adminList && !moderate && !social && !publicRead && !blocks && !block && !profile && !progress && !reviews && !saveReview && !changeReview && !photo && !menus && !register && !create && !search && !list && !read) return error(404, 'NOT_FOUND', '경로를 확인해 주세요.');
     const authorization = request.headers.get('authorization');
-    if (((!storeDetail && !ranking && !regions && !publicRead && !listComments) || authorization !== null) && !/^Bearer \S+$/i.test(authorization ?? '')) return error(401, 'UNAUTHORIZED', '로그인이 필요합니다.');
+    if (((!search && !storeDetail && !ranking && !regions && !publicRead && !listComments) || authorization !== null) && !/^Bearer \S+$/i.test(authorization ?? '')) return error(401, 'UNAUTHORIZED', '로그인이 필요합니다.');
     if (photo || board || receipt || evidence) {
       try { return await privatePhoto(request,env,id.toLowerCase(),error,evidence?"store":receipt?"receipt":board?"menu":"food"); }
       catch { return error(503,'PHOTO_UNAVAILABLE','사진 저장소에 연결할 수 없어요.'); }
@@ -313,8 +313,9 @@ export default {
       payload = {name_input:name, address_input:address};
     }
     if (search) {
-      rpc = 'food_diary_search_stores';
+      rpc = authorization ? 'food_diary_search_stores' : 'food_diary_guest_search';
       const query = new URL(request.url).searchParams.get('q') ?? '';
+      if (!authorization && !query.trim()) return error(400,'VALIDATION_ERROR','검색어를 입력해 주세요.');
       if (query.length > 120) return error(400, 'VALIDATION_ERROR', '검색어를 120자 이내로 입력해 주세요.');
       payload = {query_input:query};
     }
@@ -464,6 +465,8 @@ export default {
         headers:{...(authorization ? {authorization} : {}), apikey:env.SUPABASE_PUBLISHABLE_KEY, 'content-type':'application/json'},
         body:JSON.stringify(payload),
       });
+      if (search && !authorization && response.status === 404)
+        return error(503,'GUEST_SEARCH_PENDING','지금은 공개 리뷰에서만 식당을 검색할 수 있어요.');
       if(withdraw && response.status===403) return error(403,'REAUTH_REQUIRED','같은 계정으로 5분 안에 다시 인증해 주세요.');
       if (response.status === 401 || response.status === 403) return error(response.status, 'UNAUTHORIZED', '접근 권한을 확인해 주세요.');
       if ((submitStore || decideStore) && [404,409].includes(response.status))

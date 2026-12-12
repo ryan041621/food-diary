@@ -20,6 +20,8 @@ test('Workers runtime forwards authenticated visit creation to the Supabase RPC'
     bindings: { OAUTH_PROVIDERS:'google, unknown,custom:naver,google', SUPABASE_URL: 'https://project.example', SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test' },
     outboundService: async request => {
       upstream = {url: request.url, auth: request.headers.get('authorization'), data: await request.json()};
+      if(request.url.endsWith('/rpc/food_diary_guest_search'))return upstream.data.query_input==='pending'
+        ? new Response(null,{status:404}) : Response.json({stores:[]});
       if(request.url.endsWith('/rpc/food_diary_profile'))return Response.json({needsNickname:true});
       return Response.json({id: storeId});
     },
@@ -29,6 +31,17 @@ test('Workers runtime forwards authenticated visit creation to the Supabase RPC'
   assert.deepEqual((await config.json()).providers,['google','custom:naver']);
   assert.equal((await worker.dispatchFetch('http://localhost/v1/search/naver?q=cafe')).status,503);
   assert.equal(upstream,undefined);
+  const search=(q,authorization)=>worker.dispatchFetch('http://localhost/v1/search?q='+encodeURIComponent(q),
+    {headers:authorization?{authorization}:{}});
+  assert.equal((await search('  ')).status,400);
+  assert.equal((await search('Cafe','invalid')).status,401);
+  assert.equal((await search('pending').then(r=>r.json())).code,'GUEST_SEARCH_PENDING');
+  assert.deepEqual(await search('서울 & Cafe').then(r=>r.json()),{stores:[]});
+  assert.equal(upstream.auth,null);
+  assert.equal(upstream.data.query_input,'서울 & Cafe');
+  await search('','Bearer test');
+  assert.match(upstream.url,/food_diary_search_stores$/);
+  assert.equal(upstream.auth,'Bearer test');
   const response = await worker.dispatchFetch('http://localhost/v1/visits', {
     method: 'POST',
     headers: {Authorization: 'Bearer test', 'Idempotency-Key': 'test-create-visit-01'},

@@ -1,3 +1,4 @@
+import 'guest_search.dart';
 import 'public_store.dart';
 import 'diary_hub.dart';
 import 'naver_search.dart';
@@ -409,6 +410,9 @@ class _HostedVisitsState extends State<HostedVisits> {
             decoration: const InputDecoration(labelText: '비밀번호')),
           const SizedBox(height:16),
           FilledButton(onPressed: busy ? null : () => run(login), child: const Text('로그인')),
+          TextButton.icon(onPressed:busy?null:()=>Navigator.push(context,
+            MaterialPageRoute<void>(builder:(_)=>GuestSearch(api:widget.api))),
+            icon:const Icon(Icons.search),label:const Text('로그인 없이 식당 찾기')),
           if (!busy && widget.social?.retryConfig == true)
             OutlinedButton(onPressed: () => run(initializeSocial),
               child: const Text('소셜 로그인 다시 시도')),
