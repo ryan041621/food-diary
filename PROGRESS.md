@@ -8,7 +8,7 @@
 
 ## 현재 작업과 운영 상태
 
-[운영 반영과 사용자 확인 목록](docs/rollout.md)에 [통합 SQL](db/rollout.sql)과 홈페이지 점검을 정리했습니다. 앱 소스 `874b679`로 만든 Cloudflare 후보 버전은 `7ecd660c-d07c-4b27-bdfb-fdbf3bf0a38a`입니다. 최신 확인 시 운영 트래픽 100%는 기존 Worker `9b6b6f8f-92d5-4368-ad4b-bd73474d4c52`입니다. SQL 묶음 적용 기록이 없어 새 앱으로 전환하지 않았습니다. 배포 전에 `node --use-env-proxy scripts/check_bundle.mjs`로 확인합니다.
+[운영 반영과 사용자 확인 목록](docs/rollout.md)에 [통합 SQL](db/rollout.sql)과 홈페이지 점검을 정리했습니다. 앱 소스 `1c7913b`로 만든 Cloudflare 후보 버전은 `f3ce0743-c2b5-4735-8e56-43b37016df3b`입니다. 소셜 로그인 설정 재시도와 기존 공개 사진 URL 권한 검증을 [인수 기록](docs/acceptance.md)에 추가했습니다. 전달된 SQL은 `8860922`와 같습니다. 최신 확인 시 운영 트래픽 100%는 기존 Worker `9b6b6f8f-92d5-4368-ad4b-bd73474d4c52`입니다. SQL 묶음 적용 기록이 없어 새 앱으로 전환하지 않았습니다. 배포 전에 `node --use-env-proxy scripts/check_bundle.mjs`로 확인합니다.
 
 신고 검토 중 방문 XP 보류·해제와 종결 시 자동 해제를 구현했습니다. [API 규칙](docs/api.md#검토-중-방문-xp-보류)과 [랭킹 테스트](verify/rankings.test.mjs)를 참고합니다. [사진 정리와 격리 복구 절차](docs/photo-recovery.md)를 구현하고 로컬 DB와 Miniflare에서 점검했습니다. 운영 예약 실행과 물리 삭제는 비활성 상태입니다.
 
