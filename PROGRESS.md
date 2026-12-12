@@ -35,10 +35,11 @@ flutter test --no-pub
 flutter build web --no-pub
 cd ..
 python3 scripts/package_hosted_web.py
+node scripts/check_hosted_web.mjs
 npx --no-install wrangler deploy --dry-run --config .wrangler/hosted-ui/wrangler.json
 ```
 
-실제 배포 시 마지막 명령에서 `--dry-run`을 빼고 실행합니다. 기존 Supabase 프로젝트에는 방문 및 식당 등록 SQL이 적용되어 있습니다. 로그인 계정과 방문 기록은 이 프로젝트에 보관됩니다.
+실제 전환은 [운영 점검 순서](docs/rollout.md#개발자가-확인할-순서)에 따라 SQL 일치와 설정을 확인한 후 검증된 후보 버전으로 진행합니다. 기존 Supabase 프로젝트에는 방문 및 식당 등록 SQL이 적용되어 있습니다. 로그인 계정과 방문 기록은 이 프로젝트에 보관됩니다.
 
 월별 결제액 집계는 방문 날짜와 한국 시간 기준으로 처리합니다. 이번 달 합계는 운영 화면에서 확인했습니다. 이전 달 집계는 같은 조회 함수의 `previousMonths` 필드로 제공하며, DB 적용 후 앱의 ‘이전 달 지출 보기’에서 확인할 수 있습니다.
 
