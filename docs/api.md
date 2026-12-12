@@ -22,7 +22,7 @@
 - 앱은 방문 상세 또는 월별 달력에서 `GET /v1/visits/{visitId}/reviews`로 본인의 삭제되지 않은 리뷰를 조회합니다.
 - `POST /v1/reviews`는 Idempotency-Key, visitId, menuId, foodUploadId 한 개, 정수 stars, visibility, 선택 body를 받습니다. Worker가 현재 회원의 비공개 객체를 조회하고 회원 UUID·사진 UUID·저장한 SHA-256을 콜론으로 이어 HMAC-SHA256 서명을 생성합니다. 앱에는 서명을 반환하지 않습니다. Supabase도 auth.uid() 기준으로 서명을 검증합니다.
 - 방문 잠금 후 사진, 리뷰, XP, 재시도 결과를 하나의 트랜잭션에 저장합니다. 같은 키로 같은 내용을 다시 보내면 최초 응답을 반환합니다. 다른 입력이나 다른 요청에서 이미 사용한 사진은 409입니다.
-- `PATCH /v1/reviews/{id}`는 본인 리뷰의 visibility만 변경합니다. `DELETE /v1/reviews/{id}`는 본인 리뷰를 비공개로 전환하고 삭제 시각을 기록합니다. 사진 객체 영구 삭제와 공개 피드 제공은 후속 작업입니다.
+- `PATCH /v1/reviews/{id}`는 본인 리뷰의 visibility만 변경합니다. `DELETE /v1/reviews/{id}`는 본인 리뷰를 비공개로 전환하고 삭제 시각을 기록합니다. 사진 객체 영구 삭제는 후속 작업입니다.
 - DB에 extensions.pgcrypto가 필요합니다. 별도 비밀 관리 경로로 32바이트 난수를 소문자 64자리 16진수 문자열로 만들어 Worker secret PHOTO_SIGNING_KEY와 비공개 food_diary.photo_signing의 단일 행 secret에 같은 문자열을 설정합니다. 값은 소스, 배포 로그, 채팅에 남기지 않습니다. Worker에 FOOD_PHOTOS와 키가 모두 있을 때만 앱에 리뷰 진입점을 표시합니다. DB 키가 없을 때 저장은 차단됩니다.
 
 ### 달력과 평점 조회
@@ -45,3 +45,10 @@
 `GET /v1/me`는 인증된 본인의 닉네임과 선택 항목만 반환합니다. 최초 설정이 필요하면 404와 PROFILE_REQUIRED를 반환합니다. 앱은 이 오류에만 설정 화면을 열며, 통신 실패 시에는 재시도 화면을 표시합니다.
 
 `PUT /v1/me`로 nickname(필수, 공백 제거 후 1~30자), favoriteFood와 activityRegion(각 선택, 최대 80자), regionId(선택 UUID)를 저장합니다. 관심 음식과 활동 지역은 빈 문자열 또는 null로 지울 수 있습니다. 회원 식별자는 인증 세션에서 가져옵니다. 활동 지역은 순위 집계에 사용하지 않습니다.
+
+
+### 공개 리뷰와 차단
+
+- `GET /v1/feed`의 q는 음식점·주소·메뉴·닉네임 부분 검색, regionId는 식당 지역 UUID, cursor는 앞 페이지의 nextCursor입니다. 최신순 20건을 제공하며 시각이 같으면 리뷰 UUID로 순서를 정합니다.
+- `GET /v1/reviews/{id}`와 `GET /v1/reviews/{id}/photo`는 피드와 같은 공개 조건을 매번 확인합니다. 사진은 같은 출처의 Worker가 직접 반환하며 R2 주소를 제공하지 않습니다. 유효하지 않은 인증 정보를 익명 요청으로 바꾸지 않습니다.
+- `PUT /v1/members/{id}/block`은 차단, DELETE는 차단 해제입니다. `GET /v1/me/blocks`는 자신이 차단한 회원의 ID와 닉네임만 제공합니다. 차단은 두 계정 사이에 적용되며 비회원의 공개 자료 열람은 가능합니다.

@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
 import 'meal_photo.dart';
-import 'private_food_photo.dart';
+import 'food_photo.dart';
 
 String _photoId() {
   final value = requestKey();
@@ -150,7 +150,7 @@ class _VisitReviewsState extends State<VisitReviews> {
             title: Text("${review['menuName']} · ${review['stars']}점"),
             subtitle: Text(review['body'] as String? ?? ''),
           ),
-          PrivateFoodPhoto(
+          FoodPhoto(
             api: widget.api,
             id: id,
             menuName: review['menuName'] as String,

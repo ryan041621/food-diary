@@ -10,7 +10,7 @@ test('Supabase visit RPC scopes reads and idempotent writes to the authenticated
   const db = new PGlite({extensions:{pgcrypto}});
   t.after(() => db.close());
   await db.exec(`create role anon; create role authenticated; create schema auth;
-    create function auth.uid() returns uuid language sql as $$select current_setting('test.subject')::uuid$$;`);
+    create function auth.uid() returns uuid language sql as $$select nullif(current_setting('test.subject'),'')::uuid$$;`);
   for (const name of ['core','supabase-visits','register-store','menu-candidates','visit-calendar']) {
     await db.exec(await readFile(new URL('../db/' + name + '.sql',import.meta.url),'utf8'));
   }
@@ -157,6 +157,46 @@ test('Supabase visit RPC scopes reads and idempotent writes to the authenticated
   const secondProfile = await put('새 회원');
   assert.notEqual(secondProfile.id,owner);
   assert.deepEqual(await profile(),secondProfile);
+  const feed = async (id=null,q='',cursor=null) => (await db.query(
+    'select public.food_diary_feed($1,null,$2,$3) as feed',[id,cursor,q])).rows[0].feed;
+  const block = (id,on) => db.query('select public.food_diary_block($1,$2)',[id,on]);
+  const publicItem = (await feed()).items[0];
+  assert.equal(publicItem.id,saved.id);
+  assert.equal(publicItem.nickname,'여행자');
+  assert.equal((await feed(null,'여행')).items.length,1);
+  assert.equal((await feed(null,'no match')).items.length,0);
+  for(const key of ['paidKrw','visitId','activityRegion','favoriteFood','recordedDate','storageKey'])
+    assert.ok(!(key in publicItem));
+  await assert.rejects(feed(null,'','bad'),{code:'PT400'});
+  await assert.rejects(block(secondProfile.id,true),{code:'PT400'});
+  await block(owner,true);
+  await block(owner,true);
+  assert.deepEqual((await feed()).items,[]);
+  assert.deepEqual((await feed(saved.id)).items,[]);
+  const blocked = await db.query('select public.food_diary_blocks() as list');
+  assert.deepEqual(blocked.rows[0].list.items,[{id:owner,nickname:'여행자'}]);
+  await block(owner,false);
+  assert.equal((await feed(saved.id)).items.length,1);
+  await db.exec('reset role');
+  await db.query("update food_diary.reviews set hidden_at=now() where id=$1",[saved.id]);
+  assert.deepEqual((await feed(saved.id)).items,[]);
+  assert.equal((await ratings()).storeAverage,null);
+  await db.query("update food_diary.reviews set hidden_at=null where id=$1",[saved.id]);
+  await db.exec("set test.subject=''; set role anon");
+  assert.equal((await feed()).items.length,1);
+  await assert.rejects(block(owner,true),{code:'42501'});
+  await db.exec("set role authenticated");
+  const asMember = id=>db.query("select set_config('test.subject',$1,false)",[id]);
+  await asMember(owner);
+  await block(secondProfile.id,true);
+  await asMember(secondProfile.id);
+  assert.deepEqual((await feed(saved.id)).items,[]);
+  await asMember(owner);
+  await block(secondProfile.id,false);
+  await change('private');
+  assert.deepEqual((await feed(saved.id)).items,[]);
+  await change('public');
+  await asMember(secondProfile.id);
   assert.equal((await progress()).xp,0);
   assert.equal((await progress()).todaySlotsUsed,0);
   assert.deepEqual(await calendar('2026-12'),[]);
@@ -165,6 +205,7 @@ test('Supabase visit RPC scopes reads and idempotent writes to the authenticated
   await assert.rejects(save(),{code:'PT403'});
   await db.query("select set_config('test.subject',$1,false)",[owner]);
   await change('delete');
+  assert.deepEqual((await feed(saved.id)).items,[]);
   assert.equal((await ratings()).storeAverage,null);
   assert.equal(await photoOwner(),null);
   const remaining = (await calendar('2026-12'))[0].reviews;
@@ -241,5 +282,18 @@ test('Supabase visit RPC scopes reads and idempotent writes to the authenticated
   assert.equal((await progress()).title,'한 달의 기록가');
   await db.query("insert into food_diary.visit_xp_ledger(visit_id,event_type,delta) values ($1,'revoked',-40)",[first.visit.id]);
   assert.equal((await progress()).xp,320);
+  await db.query(`with photos as (
+    insert into food_diary.food_assets(member_id,storage_key,sha256)
+    select $1,'page-' || n,lpad(n::text,64,'0') from generate_series(100,120) n returning id
+  )
+  insert into food_diary.reviews(member_id,store_id,visit_id,menu_id,food_asset_id,stars,visibility)
+    select $1,$2,$3,$4,id,4,'public' from photos`,[owner,store.id,first.visit.id,approved.rows[0].id]);
+  const page1 = await feed();
+  assert.equal(page1.items.length,20);
+  assert.ok(page1.nextCursor);
+  const page2 = await feed(null,'',page1.nextCursor);
+  assert.equal(page2.items.length,1);
+  assert.equal(page2.nextCursor,null);
+  assert.equal(new Set([...page1.items,...page2.items].map(r=>r.id)).size,21);
   assert.equal((await progress()).todaySlotsUsed,1);
 });

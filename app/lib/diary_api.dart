@@ -71,6 +71,10 @@ class DiaryApi {
     return get('/me');
   }
 
+  Future<void> blockMember(String id, bool enabled) async {
+    await _request(enabled ? 'PUT' : 'DELETE', origin.resolve('/v1/members/$id/block'));
+  }
+
   Future<Json> putProfile(Json data) => _json('PUT', '/me', data: data);
 
   Future<Json> get(String path) => _json('GET', path);

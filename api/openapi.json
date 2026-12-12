@@ -637,6 +637,11 @@
             "type": "string",
             "format": "uuid"
           },
+          "memberId": {"type": "string", "format": "uuid"},
+          "nickname": {"type": "string"},
+          "storeName": {"type": "string"},
+          "menuName": {"type": "string"},
+          "createdAt": {"type": "string", "format": "date-time"},
           "storeId": {
             "type": "string",
             "format": "uuid"
@@ -3434,6 +3439,43 @@
         }
       }
     },
+    "/reviews/{reviewId}/photo": {
+      "get": {
+        "operationId": "getPublicReviewPhoto",
+        "summary": "공개 리뷰 접근 권한 확인 후 음식 사진 조회",
+        "security": [{}, {"SupabaseBearer": []}],
+        "parameters": [
+          {"name": "reviewId", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+        ],
+        "responses": {
+          "200": {"description": "음식 사진", "content": {"image/png": {"schema": {"type": "string", "format": "binary"}}}},
+          "404": {"description": "조회 가능한 사진 없음"}
+        }
+      }
+    },
+    "/me/blocks": {
+      "get": {
+        "operationId": "myBlocks",
+        "summary": "내가 차단한 회원 목록",
+        "responses": {
+          "200": {
+            "description": "차단한 회원",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {"type": "array", "items": {"$ref": "#/components/schemas/Profile"}}
+                  },
+                  "required": ["items"]
+                }
+              }
+            }
+          },
+          "401": {"description": "인증 필요"}
+        }
+      }
+    },
     "/feed": {
       "get": {
         "operationId": "getFeed",
@@ -3445,6 +3487,7 @@
           }
         ],
         "parameters": [
+          {"name": "q", "in": "query", "schema": {"type": "string", "maxLength": 120}},
           {
             "name": "regionId",
             "in": "query",

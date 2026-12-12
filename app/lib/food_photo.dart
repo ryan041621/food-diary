@@ -4,34 +4,45 @@ import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
 
-class PrivateFoodPhoto extends StatefulWidget {
-  const PrivateFoodPhoto({
+class FoodPhoto extends StatefulWidget {
+  const FoodPhoto({
     super.key,
     required this.api,
     required this.id,
     required this.menuName,
     this.height = 160,
+    this.publicReview = false,
   });
   final DiaryApi api;
   final String id;
   final String menuName;
   final double height;
+  final bool publicReview;
 
   @override
-  State<PrivateFoodPhoto> createState() => _PrivateFoodPhotoState();
+  State<FoodPhoto> createState() => _FoodPhotoState();
 }
 
-class _PrivateFoodPhotoState extends State<PrivateFoodPhoto> {
+class _FoodPhotoState extends State<FoodPhoto> {
   Future<Uint8List>? bytes;
 
   Future<Uint8List> load() => widget.api.photo(
-    widget.api.origin.resolve('/v1/food-photos/${widget.id}').toString(),
+    widget.api.origin
+        .resolve(
+          widget.publicReview
+              ? '/v1/reviews/${widget.id}/photo'
+              : '/v1/food-photos/${widget.id}',
+        )
+        .toString(),
   );
 
   @override
-  void didUpdateWidget(PrivateFoodPhoto oldWidget) {
+  void didUpdateWidget(FoodPhoto oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.id != widget.id || oldWidget.api != widget.api) bytes = null;
+    if (oldWidget.id != widget.id ||
+        oldWidget.api != widget.api ||
+        oldWidget.publicReview != widget.publicReview)
+      bytes = null;
   }
 
   @override

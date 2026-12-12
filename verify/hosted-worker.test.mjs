@@ -98,6 +98,14 @@ test('private R2 food photos validate, strip metadata and prevent replacement an
     bindings:{PHOTO_SIGNING_KEY:secret,SUPABASE_URL:'https://project.example',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test'},
     r2Buckets:['FOOD_PHOTOS'],
     outboundService:async request=>{
+      if(request.url.endsWith('/rpc/food_diary_feed')) {
+        const token = request.headers.get('authorization');
+        if(token==='Bearer invalid')return new Response(null,{status:401});
+        const items = deleted || token==='Bearer b' ? [] : [{
+          id:submitted.visit_input,memberId:users.a,foodUploadId:submitted.photo_input,
+        }];
+        return Response.json({items,nextCursor:null});
+      }
       if(request.url.endsWith('/rpc/food_diary_photo_owner')) {
         const {photo_input} = await request.json();
         const allowed = !deleted && submitted?.photo_input === photo_input && request.headers.get('authorization') === 'Bearer a';
@@ -140,7 +148,24 @@ test('private R2 food photos validate, strip metadata and prevent replacement an
   assert.ok(!clean.includes('private-location'));
   assert.deepEqual(clean.subarray(0,33),original.subarray(0,33));
   assert.equal((await send('b')).status,404);
+  const publicGet = (suffix,user) => worker.dispatchFetch('http://localhost/v1/'+suffix,{
+    headers:user ? {authorization:'Bearer '+user} : {},
+  });
+  const reviewId = submitted.visit_input;
+  const feed = await publicGet('feed');
+  const review = (await feed.json()).items[0];
+  assert.equal(review.photoUrl,'http://localhost/v1/reviews/'+reviewId+'/photo');
+  assert.ok(!('foodUploadId' in review));
+  assert.equal((await publicGet('reviews/'+reviewId)).status,200);
+  const publicPng = await publicGet('reviews/'+reviewId+'/photo');
+  assert.equal(publicPng.headers.get('cache-control'),'private, no-store');
+  assert.deepEqual(Buffer.from(await publicPng.arrayBuffer()),clean);
+  assert.equal((await publicGet('reviews/'+reviewId+'/photo','b')).status,404);
+  assert.equal((await publicGet('reviews/'+reviewId,'b')).status,404);
+  assert.equal((await publicGet('feed','invalid')).status,401);
+  assert.equal((await publicGet('me/blocks')).status,401);
   deleted = true;
+  assert.equal((await publicGet('reviews/'+reviewId+'/photo')).status,404);
   assert.equal((await send('a')).status,404);
   const {createHmac,createHash} = await import('node:crypto');
   const hash = createHash('sha256').update(clean).digest('hex');

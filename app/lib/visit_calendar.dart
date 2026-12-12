@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
 import 'visit_reviews.dart';
-import 'private_food_photo.dart';
+import 'food_photo.dart';
 
 class VisitCalendar extends StatefulWidget {
   const VisitCalendar({
@@ -59,7 +59,7 @@ class _VisitCalendarState extends State<VisitCalendar> {
         children: [
           SizedBox(
             width: 96,
-            child: PrivateFoodPhoto(
+            child: FoodPhoto(
               api: widget.api,
               id: id,
               menuName: name,

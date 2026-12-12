@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
 import 'growth_card.dart';
+import 'public_feed.dart';
 import 'store_menus.dart';
 import 'visit_calendar.dart';
 import 'visit_reviews.dart';
@@ -269,7 +270,12 @@ class _HostedVisitsState extends State<HostedVisits> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('푸드 다이어리')),
+    appBar: AppBar(title: const Text('푸드 다이어리'), actions: [
+      if (!signedIn || profile != null)
+        TextButton(onPressed: busy ? null : () => Navigator.push(context,
+          MaterialPageRoute<void>(builder: (_) => PublicFeed(api: widget.api, viewer: profile?['id'] as String?))),
+          child: const Text('공개 리뷰')),
+    ]),
     body: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 480),
       child: ListView(controller: pageScroll, padding: const EdgeInsets.all(24), children: [
         if (!signedIn) ...[

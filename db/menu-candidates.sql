@@ -1,4 +1,5 @@
 begin;
+alter table food_diary.reviews add column if not exists hidden_at timestamptz;
 
 create table if not exists food_diary.menu_candidates (
   id uuid primary key default gen_random_uuid(),
@@ -77,7 +78,7 @@ returns jsonb language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
     'priceProposalsEnabled', true,
     'storeAverage', (select round(avg(r.stars),1) from food_diary.reviews r
-      where r.store_id = store_input and r.visibility = 'public' and r.deleted_at is null),
+      where r.store_id = store_input and r.visibility = 'public' and r.deleted_at is null and r.hidden_at is null),
     'toVerify', coalesce((select jsonb_agg(to_jsonb(pending) order by pending.id) from (
       select c.id, c.name, c.price_krw as "priceKrw"
       from food_diary.menu_candidates c
@@ -88,7 +89,7 @@ returns jsonb language sql stable security definer set search_path = '' as $$
     ) pending), '[]'::jsonb),
     'menus', coalesce((select jsonb_agg(jsonb_build_object('id', m.id, 'name', m.name,
         'average', (select round(avg(r.stars),1) from food_diary.reviews r
-          where r.store_id = store_input and r.menu_id = m.id and r.visibility = 'public' and r.deleted_at is null),
+          where r.store_id = store_input and r.menu_id = m.id and r.visibility = 'public' and r.deleted_at is null and r.hidden_at is null),
         'prices',
         coalesce((select jsonb_agg(jsonb_build_object('krw', c.price_krw, 'approvedAt', d.reviewed_at)
           order by d.reviewed_at desc, d.candidate_id)
