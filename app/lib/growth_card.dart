@@ -47,6 +47,8 @@ class _GrowthCardState extends State<GrowthCard>
         final n = level - 1;
         final floor = 50 * n * n + (n * n * n + 1) ~/ 2;
         final missions = objects(data['missions']);
+        final badges =
+            (data['badges'] as List?)?.cast<String>() ?? const <String>[];
         return Card(
           margin: const EdgeInsets.only(bottom: 16),
           color: theme.colorScheme.surfaceContainerLow,
@@ -77,6 +79,22 @@ class _GrowthCardState extends State<GrowthCard>
                   next == null ? '최고 레벨 달성' : '다음 레벨까지 ${next - current} XP',
                 ),
                 Text("오늘 방문 보상 ${data['todaySlotsUsed']}/5회 · 한국 시간 기준"),
+                if (data['title'] case final String title)
+                  Text('칭호 · $title', style: theme.textTheme.titleSmall),
+                if (badges.isNotEmpty)
+                  Wrap(
+                    spacing: 6,
+                    children: [
+                      for (final label in badges)
+                        Chip(
+                          avatar: const Icon(
+                            Icons.emoji_events_outlined,
+                            size: 18,
+                          ),
+                          label: Text(label),
+                        ),
+                    ],
+                  ),
                 if (missions.isNotEmpty)
                   ExpansionTile(
                     tilePadding: EdgeInsets.zero,

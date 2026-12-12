@@ -59,6 +59,14 @@
             "minLength": 1,
             "maxLength": 30
           },
+          "favoriteFood": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "activityRegion": {
+            "type": "string",
+            "maxLength": 80
+          },
           "regionId": {
             "type": "string",
             "format": "uuid"
@@ -1038,6 +1046,14 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 30
+          },
+          "favoriteFood": {
+            "type": ["string", "null"],
+            "maxLength": 80
+          },
+          "activityRegion": {
+            "type": ["string", "null"],
+            "maxLength": 80
           },
           "regionId": {
             "type": [

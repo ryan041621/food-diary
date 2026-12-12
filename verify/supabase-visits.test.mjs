@@ -76,6 +76,18 @@ test('Supabase visit RPC scopes reads and idempotent writes to the authenticated
   await assert.rejects(register(' ','Busan'), {code:'PT400'});
   const {rows:[first]} = await db.query(sql,[store.id,5000]);
   const owner = (await db.query("select current_setting('test.subject') as id")).rows[0].id;
+  const profile = async () => (await db.query('select public.food_diary_profile() as p')).rows[0].p;
+  const put = async (name,food=null,region=null) =>
+    (await db.query('select public.food_diary_put_profile($1,$2,$3,null) as p',[name,food,region])).rows[0].p;
+  assert.deepEqual(await profile(),{needsNickname:true});
+  for(const bad of [' ',null,'x'.repeat(31),'name\n']) await assert.rejects(put(bad),{code:'PT400'});
+  await assert.rejects(put('A','x'.repeat(81)),{code:'PT400'});
+  const details = {id:owner,nickname:'기록가',favoriteFood:'냉면',activityRegion:'서울'};
+  assert.deepEqual(await put(' 기록가 ','냉면','서울'),details);
+  assert.deepEqual(await put('기록가','냉면','서울'),details);
+  assert.deepEqual(await profile(),details);
+  assert.deepEqual(await put('여행자'),{id:owner,nickname:'여행자'});
+  assert.equal((await recent()).rows[0].visits.items[0].id,first.visit.id);
   const secret = 'f'.repeat(64);
   const photo = crypto.randomUUID();
   const sign = (id,hash) => createHmac('sha256',secret).update([owner,id,hash].join(':')).digest('hex');
@@ -103,6 +115,8 @@ test('Supabase visit RPC scopes reads and idempotent writes to the authenticated
   assert.equal(saved.missionXp,10);
   const growth = await progress();
   assert.equal(growth.xp,50);
+  assert.deepEqual(growth.badges,['첫 음식 기록']);
+  assert.equal(growth.title,null);
   assert.equal(growth.nextLevelXp,51);
   assert.equal(growth.todaySlotsUsed,1);
   assert.deepEqual(growth.missions.map(m=>m.current),[1,1,1]);
@@ -139,6 +153,10 @@ test('Supabase visit RPC scopes reads and idempotent writes to the authenticated
   assert.equal((await reviews()).items.find(r=>r.id===saved.id).visibility,'public');
   await subject();
   assert.equal(await reviews(),null);
+  assert.deepEqual(await profile(),{needsNickname:true});
+  const secondProfile = await put('새 회원');
+  assert.notEqual(secondProfile.id,owner);
+  assert.deepEqual(await profile(),secondProfile);
   assert.equal((await progress()).xp,0);
   assert.equal((await progress()).todaySlotsUsed,0);
   assert.deepEqual(await calendar('2026-12'),[]);
@@ -219,6 +237,8 @@ test('Supabase visit RPC scopes reads and idempotent writes to the authenticated
   assert.equal(await credit(),0);
   await db.query("select set_config('test.subject',$1,false)",[owner]);
   assert.equal((await progress()).xp,360);
+  assert.deepEqual((await progress()).badges,['첫 음식 기록','한 주 3일','한 달 10일']);
+  assert.equal((await progress()).title,'한 달의 기록가');
   await db.query("insert into food_diary.visit_xp_ledger(visit_id,event_type,delta) values ($1,'revoked',-40)",[first.visit.id]);
   assert.equal((await progress()).xp,320);
   assert.equal((await progress()).todaySlotsUsed,1);

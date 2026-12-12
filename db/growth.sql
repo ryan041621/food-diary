@@ -77,7 +77,14 @@ begin
   return jsonb_build_object('xp',total,'level',lvl,
     'nextLevelXp',case when lvl < 100 then ceil(50*lvl*lvl+0.5*lvl*lvl*lvl)::integer end,
     'todaySlotsUsed',(select count(*) from food_diary.visit_xp_slots where member_id=actor and activity_date=today),
-    'title',null,'badges','[]'::jsonb,
+    'title',(select case max(case mission when 'monthly_days' then 2 when 'weekly_days' then 1 end)
+      when 2 then '한 달의 기록가' when 1 then '꾸준한 기록가' end
+      from food_diary.record_mission_credits where member_id=actor and rule_version=1),
+    'badges',(select coalesce(jsonb_agg(b.label order by b.priority),'[]'::jsonb)
+      from (values ('daily_record','첫 음식 기록',1),('weekly_days','한 주 3일',2),
+        ('monthly_days','한 달 10일',3)) b(code,label,priority)
+      where exists(select from food_diary.record_mission_credits c
+        where c.member_id=actor and c.mission=b.code and c.rule_version=1)),
     'missions',(select jsonb_agg(jsonb_build_object('name',label,'current',progress,'target',target,'rewardXp',reward)
       order by target) from food_diary.record_missions(actor,today)));
 end

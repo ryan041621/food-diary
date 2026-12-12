@@ -18,6 +18,11 @@ class _HostedVisitsState extends State<HostedVisits> {
   final pageScroll = ScrollController();
   final email = TextEditingController();
   final password = TextEditingController();
+  final nickname = TextEditingController();
+  final food = TextEditingController();
+  final region = TextEditingController();
+  Json? profile;
+  bool editing = false;
   final amount = TextEditingController();
   final visitId = TextEditingController();
   final name = TextEditingController();
@@ -41,7 +46,7 @@ class _HostedVisitsState extends State<HostedVisits> {
 
   @override
   void dispose() {
-    for (final controller in [email, password, amount, visitId, query, name, address]) {
+    for (final controller in [email, password, nickname, food, region, amount, visitId, query, name, address]) {
       controller.dispose();
     }
     pageScroll.dispose();
@@ -67,6 +72,11 @@ class _HostedVisitsState extends State<HostedVisits> {
   void logout() {
     widget.api.signOut();
     signedIn = false;
+    nickname.clear();
+    food.clear();
+    region.clear();
+    profile = null;
+    editing = false;
     query.clear();
     registering = false;
     name.clear();
@@ -91,7 +101,47 @@ class _HostedVisitsState extends State<HostedVisits> {
     if (!mounted) return;
     signedIn = true;
     recordedDate = koreanDate(DateTime.now());
+    await loadProfile();
+  }
+
+  Future<void> loadProfile() async {
+    try {
+      final data = await widget.api.get('/me');
+      if (!mounted) return;
+      profile = data;
+    } on ApiFailure catch (error) {
+      if (error.code != 'PROFILE_REQUIRED') rethrow;
+      if (mounted) editProfile();
+      return;
+    }
     await loadRecent();
+  }
+
+  void editProfile() {
+    nickname.text = profile?['nickname'] as String? ?? '';
+    food.text = profile?['favoriteFood'] as String? ?? '';
+    region.text = profile?['activityRegion'] as String? ?? '';
+    message = '';
+    editing = true;
+    if (pageScroll.hasClients) pageScroll.jumpTo(0);
+  }
+
+  Future<void> saveProfile() async {
+    if (nickname.text.trim().isEmpty) {
+      message = '닉네임을 입력해 주세요.';
+      return;
+    }
+    final updated = await widget.api.putProfile({
+      'nickname': nickname.text.trim(),
+      'favoriteFood': food.text.trim(),
+      'activityRegion': region.text.trim(),
+      if ((profile?['activityRegion'] ?? '') == region.text.trim() && profile?['regionId'] != null)
+        'regionId': profile!['regionId'],
+    });
+    if (!mounted) return;
+    profile = updated;
+    editing = false;
+    if (recent == null) await loadRecent();
   }
 
   Future<void> loadRecent() async {
@@ -228,7 +278,27 @@ class _HostedVisitsState extends State<HostedVisits> {
           TextField(controller: password, obscureText: true,
             decoration: const InputDecoration(labelText: '비밀번호')),
           FilledButton(onPressed: busy ? null : () => run(login), child: const Text('로그인')),
+        ] else if (editing) ...[
+          Text(profile == null ? '어떤 이름으로 기록할까요?' : '내 프로필', style: Theme.of(context).textTheme.titleLarge),
+          TextField(controller: nickname, enabled: !busy, maxLength: 30,
+            decoration: const InputDecoration(labelText: '닉네임 (필수)')),
+          TextField(controller: food, enabled: !busy, maxLength: 80,
+            decoration: const InputDecoration(labelText: '관심 음식 (선택)')),
+          TextField(controller: region, enabled: !busy, maxLength: 80,
+            decoration: const InputDecoration(labelText: '주요 활동 지역 (선택)', hintText: '예) 서울 마포구')),
+          FilledButton(onPressed: busy ? null : () => run(saveProfile), child: const Text('프로필 저장')),
+          if (profile != null)
+            TextButton(onPressed: busy ? null : () => setState(() { editing = false; message = ''; }), child: const Text('취소'))
+          else
+            TextButton(onPressed: busy ? null : () => setState(() { logout(); message = ''; }), child: const Text('로그아웃')),
+        ] else if (profile == null) ...[
+          if (!busy) OutlinedButton(onPressed: () => run(loadProfile), child: const Text('프로필 다시 불러오기')),
+          TextButton(onPressed: busy ? null : () => setState(() { logout(); message = ''; }), child: const Text('로그아웃')),
         ] else ...[
+          Row(children: [
+            Expanded(child: Text("${profile!['nickname']}님", style: Theme.of(context).textTheme.titleMedium)),
+            TextButton(onPressed: busy ? null : () => setState(editProfile), child: const Text('프로필 수정')),
+          ]),
           GrowthCard(key: ValueKey(growthVersion), api: widget.api),
           TextField(controller: query, enabled: !busy, maxLength: 120,
             decoration: const InputDecoration(labelText: '식당 이름, 주소, 메뉴 또는 가격'),

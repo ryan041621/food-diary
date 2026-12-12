@@ -71,6 +71,8 @@ class DiaryApi {
     return get('/me');
   }
 
+  Future<Json> putProfile(Json data) => _json('PUT', '/me', data: data);
+
   Future<Json> get(String path) => _json('GET', path);
 
   Future<Json> post(String path, Json data, String key) =>

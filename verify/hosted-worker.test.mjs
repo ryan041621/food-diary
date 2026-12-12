@@ -17,6 +17,7 @@ test('Workers runtime forwards authenticated visit creation to the Supabase RPC'
     bindings: { SUPABASE_URL: 'https://project.example', SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test' },
     outboundService: async request => {
       upstream = {url: request.url, auth: request.headers.get('authorization'), data: await request.json()};
+      if(request.url.endsWith('/rpc/food_diary_profile'))return Response.json({needsNickname:true});
       return Response.json({id: storeId});
     },
   });
@@ -30,6 +31,17 @@ test('Workers runtime forwards authenticated visit creation to the Supabase RPC'
   assert.equal(upstream.url, 'https://project.example/rest/v1/rpc/food_diary_create_visit');
   assert.equal(upstream.auth, 'Bearer test');
   assert.equal(upstream.data.store_id_input, storeId);
+  const me = body => worker.dispatchFetch('http://localhost/v1/me',{
+    method:body ? 'PUT':'GET',headers:{Authorization:'Bearer test'},body:JSON.stringify(body),
+  });
+  const firstLogin = await me();
+  assert.equal(firstLogin.status,404);
+  assert.equal((await firstLogin.json()).code,'PROFILE_REQUIRED');
+  for (const invalid of [{nickname:' '},{nickname:'a',id:storeId},{nickname:'a',favoriteFood:42},{nickname:'a',regionId:'bad'}])
+    assert.equal((await me(invalid)).status,400);
+  assert.equal((await me({nickname:' Ryan ',favoriteFood:' Soup '})).status,200);
+  assert.equal(upstream.url,'https://project.example/rest/v1/rpc/food_diary_put_profile');
+  assert.deepEqual(upstream.data,{nickname_input:'Ryan',favorite_input:'Soup',region_input:null,region_id_input:null});
 
   const progress = await worker.dispatchFetch('http://localhost/v1/me/progress',{headers:{Authorization:'Bearer test'}});
   assert.equal(progress.status,200);

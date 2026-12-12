@@ -21,6 +21,7 @@ export default {
     const menus = menuRoute && uuid.test(menuRoute[1]) && (request.method === 'POST' || (!menuRoute[2] && request.method === 'GET'));
     const register = request.method === 'POST' && path === '/v1/stores';
     const search = request.method === 'GET' && path === '/v1/search';
+    const profile = ['GET','PUT'].includes(request.method) && path === '/v1/me';
     const progress = request.method === 'GET' && path === '/v1/me/progress';
     const list = request.method === 'GET' && path === '/v1/visits';
     const create = request.method === 'POST' && path === '/v1/visits';
@@ -33,7 +34,7 @@ export default {
     const changeReview = ['PATCH','DELETE'].includes(request.method) && path === '/v1/reviews/'+id && uuid.test(id);
     const reviewVisit = request.method === 'GET' && /^\/v1\/visits\/([^/]+)\/reviews$/.exec(path)?.[1];
     const reviews = reviewVisit && uuid.test(reviewVisit);
-    if (!progress && !reviews && !saveReview && !changeReview && !photo && !menus && !register && !create && !search && !list && !read) return error(404, 'NOT_FOUND', '경로를 확인해 주세요.');
+    if (!profile && !progress && !reviews && !saveReview && !changeReview && !photo && !menus && !register && !create && !search && !list && !read) return error(404, 'NOT_FOUND', '경로를 확인해 주세요.');
     const authorization = request.headers.get('authorization');
     if (!/^Bearer \S+$/i.test(authorization ?? '')) return error(401, 'UNAUTHORIZED', '로그인이 필요합니다.');
     if (photo) {
@@ -42,6 +43,23 @@ export default {
     }
     let payload = list ? {} : {visit_id: id};
     let rpc;
+    if (profile) {
+      rpc = 'food_diary_profile';
+      payload = {};
+      if (request.method === 'PUT') {
+        const data = await request.json().catch(()=>null);
+        const validText = (value,max) => typeof value === 'string' &&
+          [...value.trim()].length <= max && !/[\u0000-\u001f\u007f]/.test(value);
+        if (!data || Object.keys(data).some(k=>!['nickname','favoriteFood','activityRegion','regionId'].includes(k))
+          || !validText(data.nickname,30) || !data.nickname.trim()
+          || [data.favoriteFood,data.activityRegion].some(v=>v!=null && !validText(v,80))
+          || (data.regionId!=null && (typeof data.regionId!=='string' || !uuid.test(data.regionId))))
+          return error(400,'VALIDATION_ERROR','닉네임은 1~30자, 선택 항목은 80자 이내로 입력해 주세요.');
+        rpc = 'food_diary_put_profile';
+        payload = {nickname_input:data.nickname.trim(),favorite_input:data.favoriteFood?.trim() || null,
+          region_input:data.activityRegion?.trim() || null,region_id_input:data.regionId ?? null};
+      }
+    }
     if (progress) { rpc = 'food_diary_progress'; payload = {}; }
     if (list) {
       const month = new URL(request.url).searchParams.get('month');
@@ -153,9 +171,12 @@ export default {
       if (response.status === 409 && rpc === 'food_diary_vote_menu')
         return error(409, 'VOTE_CLOSED', '이미 처리된 제안이에요. 메뉴를 다시 열어 주세요.');
       if (response.status === 409) return error(409, 'IDEMPOTENCY_CONFLICT', '다른 요청에서 사용한 키입니다.');
+      if (profile && response.status === 400) return error(400,'VALIDATION_ERROR','프로필 입력값을 확인해 주세요.');
       if (response.status === 400) return error(400, 'VALIDATION_ERROR', '방문 입력값을 확인해 주세요.');
       if (!response.ok) throw Error();
       const visit = await response.json();
+      if (profile && visit?.needsNickname === true)
+        return error(404,'PROFILE_REQUIRED','닉네임을 설정해 주세요.');
       if (!visit) return error(404, 'NOT_FOUND', '방문 기록을 찾을 수 없습니다.');
       return Response.json(visit, {status:create || saveReview ? 201 : 200, headers:{'cache-control':'private, no-store'}});
     } catch {
