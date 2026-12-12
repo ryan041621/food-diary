@@ -1,0 +1,80 @@
+// Anonymous, read-only acceptance checks. Never print response bodies or credentials.
+import {readFile} from 'node:fs/promises';
+import {pathToFileURL} from 'node:url';
+
+const origin = 'https://food-diary-visits.le850828.workers.dev';
+const publicFields = new Set(['id','name','address','menu','price']);
+const privateFields = ['paidKrw','receiptId','receiptUrl','latitude','longitude','foodUploadId','storageKey'];
+const providers = ['google','kakao','custom:naver'];
+
+export async function checkLive(request = fetch, compareBuild = false) {
+  const results = [];
+  async function check(label, path, verify) {
+    try {
+      const response = await request(origin + path, {
+        method:'GET', redirect:'error', signal:AbortSignal.timeout(15000),
+        headers:{'cache-control':'no-cache'},
+      });
+      const state = await verify(response);
+      results.push({label, state:state === 'pending' ? state : state === true ? 'pass' : 'fail'});
+    } catch {
+      results.push({label,state:'fail'});
+    }
+  }
+
+  if (compareBuild) {
+    for (const name of ['index.html','main.dart.js']) {
+      await check(name,name==='index.html'?'/':'/'+name,async response =>
+        response.status===200 && Buffer.from(await response.arrayBuffer()).equals(
+          await readFile(new URL('../app/build/web/'+name,import.meta.url))));
+    }
+  }
+  let config;
+  await check('앱 설정','/visit-check/config',async response=>{
+    const data=await response.json();
+    if(response.status!==200 || data.project!=='https://hyvhpdhwvqxlkifgpxnk.supabase.co' ||
+       !data.key?.startsWith('sb_publishable_') || !Array.isArray(data.providers) ||
+       typeof data.reviewsEnabled!=='boolean' || typeof data.naverEnabled!=='boolean') return false;
+    config=data;
+    return true;
+  });
+  if(config) {
+    for(const [label,enabled] of [
+      ['사진 저장 설정',config.reviewsEnabled],['네이버 검색 설정',config.naverEnabled],
+      ...providers.map(name=>[name+' 로그인 설정',config.providers.includes(name)]),
+    ]) results.push({label,state:enabled?'pass':'pending'});
+  }
+  await check('비회원 전체 검색','/v1/search?q=카페',async response=>{
+    const data=await response.json();
+    if(response.status===503 && data.code==='GUEST_SEARCH_PENDING') return 'pending';
+    return response.status===200 && Array.isArray(data.stores) && data.stores.length<=20 &&
+      data.stores.every(s=>typeof s.id==='string' && typeof s.name==='string' &&
+        typeof s.address==='string' && Object.keys(s).every(k=>publicFields.has(k)));
+  });
+  await check('지역 등록','/v1/ranking-regions',async response=>{
+    const {items}=await response.json();
+    if(response.status!==200 || !Array.isArray(items)) return false;
+    return items.length ? true : 'pending';
+  });
+  await check('공개 피드 응답','/v1/feed',async response=>{
+    const {items}=await response.json();
+    return response.status===200 && Array.isArray(items) &&
+      items.every(item=>item.visibility==='public' && !privateFields.some(k=>k in item));
+  });
+  for(const [label,path] of [['프로필','me'],['성장 기록','me/progress'],['방문','visits'],
+    ['영수증','receipts/12345678-1234-4234-8234-123456789abc'],['신고 관리','admin/reports']]) {
+    await check(label+' 비회원 차단','/v1/'+path,async response=>
+      response.status===401 && (await response.json()).code==='UNAUTHORIZED');
+  }
+  return results;
+}
+
+export function status(results) {
+  return results.some(r=>r.state==='fail')?2:results.some(r=>r.state==='pending')?1:0;
+}
+
+if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
+  const results=await checkLive(fetch,process.argv.includes('--compare-build'));
+  for(const {state,label} of results) console.log({fail:'실패',pending:'대기',pass:'통과'}[state],label);
+  process.exitCode=status(results);
+}
