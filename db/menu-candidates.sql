@@ -69,10 +69,15 @@ create table if not exists food_diary.menu_votes (
 alter table food_diary.menu_votes enable row level security;
 revoke all on food_diary.menu_votes from public, anon, authenticated;
 
+create index if not exists public_review_ratings on food_diary.reviews(store_id,menu_id,stars)
+  where visibility = 'public' and deleted_at is null;
+
 create or replace function public.food_diary_store_menus(store_input uuid)
 returns jsonb language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
     'priceProposalsEnabled', true,
+    'storeAverage', (select round(avg(r.stars),1) from food_diary.reviews r
+      where r.store_id = store_input and r.visibility = 'public' and r.deleted_at is null),
     'toVerify', coalesce((select jsonb_agg(to_jsonb(pending) order by pending.id) from (
       select c.id, c.name, c.price_krw as "priceKrw"
       from food_diary.menu_candidates c
@@ -81,7 +86,10 @@ returns jsonb language sql stable security definer set search_path = '' as $$
         and not exists(select 1 from food_diary.menu_votes v where v.candidate_id = c.id and v.voter_id = auth.uid())
       order by c.created_at, c.id limit 20
     ) pending), '[]'::jsonb),
-    'menus', coalesce((select jsonb_agg(jsonb_build_object('id', m.id, 'name', m.name, 'prices',
+    'menus', coalesce((select jsonb_agg(jsonb_build_object('id', m.id, 'name', m.name,
+        'average', (select round(avg(r.stars),1) from food_diary.reviews r
+          where r.store_id = store_input and r.menu_id = m.id and r.visibility = 'public' and r.deleted_at is null),
+        'prices',
         coalesce((select jsonb_agg(jsonb_build_object('krw', c.price_krw, 'approvedAt', d.reviewed_at)
           order by d.reviewed_at desc, d.candidate_id)
           from food_diary.menu_decisions d join food_diary.menu_candidates c on c.id = d.candidate_id

@@ -7,6 +7,19 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  testWidgets('store and menu ratings show one decimal alongside price', (tester) async {
+    final api = DiaryApi(Uri.parse('https://worker.example'), MockClient((_) async =>
+      http.Response(jsonEncode({
+        'storeAverage': 4.3,
+        'menus': [{'name':'Pasta','average':5,'prices':[{'krw':9500,'approvedAt':'2026-12-11T00:00:00Z'}]}],
+        'submitted': [],
+      }), 200)));
+    await tester.pumpWidget(MaterialApp(home: StoreMenus(api: api, store: {'id': 's', 'name': 'Cafe'})));
+    await tester.pumpAndSettle();
+    expect(find.text('식당 평균 ★ 4.3'), findsOneWidget);
+    expect(find.text('메뉴 평균 ★ 5.0'), findsOneWidget);
+    expect(find.text('최근 승인 가격 · 9500원'), findsOneWidget);
+  });
   testWidgets('vote once on another member’s suggestion', (tester) async {
     final api = DiaryApi(Uri.parse('https://worker.example'), MockClient((request) async {
       final voting = request.method == 'POST';

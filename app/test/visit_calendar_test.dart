@@ -8,6 +8,98 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  testWidgets(
+    'calendar loads only the selected day photos and lists a payment once',
+    (tester) async {
+      final fetched = <String>[];
+      var refreshed = false;
+      final api = DiaryApi(
+        Uri.parse('https://worker.example'),
+        MockClient((request) async {
+          final path = request.url.path;
+          if (path.startsWith('/v1/food-photos/')) {
+            fetched.add(path.split('/').last);
+            return http.Response('', 503);
+          }
+          if (path == '/v1/visits/v/reviews') {
+            refreshed = true;
+            return http.Response('{"items":[]}', 200);
+          }
+          if (path == '/v1/stores/s/menus')
+            return http.Response('{"menus":[]}', 200);
+          expect(path, '/v1/visits');
+          return http.Response(
+            jsonEncode({
+              'items': [
+                {
+                  'id': 'v2',
+                  'storeName': 'Cafe',
+                  'recordedDate': '2024-02-25',
+                  'paidKrw': 2000,
+                  'reviews': [
+                    {
+                      'menuName': 'Coffee',
+                      'foodUploadId': 'coffee',
+                      'stars': 3,
+                    },
+                  ],
+                },
+                {
+                  'id': 'v',
+                  'storeId': 's',
+                  'storeName': 'Bistro',
+                  'recordedDate': '2024-02-12',
+                  'paidKrw': 5000,
+                  'reviews': refreshed
+                      ? []
+                      : [
+                          {
+                            'menuName': 'Soup',
+                            'foodUploadId': 'soup',
+                            'stars': 5,
+                          },
+                          {
+                            'menuName': 'Salad',
+                            'foodUploadId': 'salad',
+                            'stars': 4,
+                          },
+                        ],
+                },
+              ],
+            }),
+            200,
+          );
+        }),
+      )..reviewsEnabled = true;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: VisitCalendar(api: api, initialMonth: '2024-02'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(fetched, ['coffee']);
+      await tester.ensureVisible(find.text('사진 다시 불러오기'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('사진 다시 불러오기'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('12'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Salad'));
+      await tester.pumpAndSettle();
+      expect(find.text('5000원'), findsOneWidget);
+      expect(find.text('★ 5점'), findsOneWidget);
+      expect(find.text('★ 4점'), findsOneWidget);
+      expect(find.text('Coffee'), findsNothing);
+      expect(fetched, ['coffee', 'coffee', 'soup', 'salad']);
+      await tester.tap(find.text('Bistro'));
+      await tester.pumpAndSettle();
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('12일 · 방문 1건'), findsOneWidget);
+      expect(find.text('Soup'), findsNothing);
+      expect(find.text('Salad'), findsNothing);
+    },
+  );
   testWidgets('leap day, same day visits and empty month', (tester) async {
     final api = DiaryApi(
       Uri.parse('https://worker.example'),

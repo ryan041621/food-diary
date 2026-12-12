@@ -14,7 +14,13 @@ begin
   return (
     select jsonb_build_object('items', coalesce(jsonb_agg(jsonb_build_object(
       'id', v.id, 'recordedDate', v.recorded_date, 'storeId', s.id,
-      'storeName', s.name, 'paidKrw', v.paid_krw)
+      'storeName', s.name, 'paidKrw', v.paid_krw,
+      'reviews', coalesce((
+        select jsonb_agg(jsonb_build_object('menuName',m.name,'stars',r.stars,
+          'foodUploadId',r.food_asset_id) order by r.created_at desc,r.id)
+        from food_diary.reviews r join food_diary.menus m on m.id = r.menu_id
+        where r.visit_id = v.id and r.member_id = v.member_id and r.deleted_at is null
+      ), '[]'::jsonb))
       order by v.recorded_date desc, v.created_at desc, v.id desc), '[]'::jsonb))
     from food_diary.visits v join food_diary.stores s on s.id = v.store_id
     where v.member_id = auth.uid() and v.recorded_date >= first_day

@@ -90,4 +90,12 @@ revoke all on function public.food_diary_save_review(uuid,uuid,uuid,text,text,nu
   public.food_diary_visit_reviews(uuid),public.food_diary_change_review(uuid,text) from public,anon;
 grant execute on function public.food_diary_save_review(uuid,uuid,uuid,text,text,numeric,text,text,text),
   public.food_diary_visit_reviews(uuid),public.food_diary_change_review(uuid,text) to authenticated;
+-- Only the author's live reviews authorize the private photo route.
+create or replace function public.food_diary_photo_owner(photo_input uuid)
+returns uuid language sql stable security definer set search_path = '' as $$
+  select member_id from food_diary.reviews
+  where member_id = auth.uid() and food_asset_id = photo_input and deleted_at is null
+$$;
+revoke all on function public.food_diary_photo_owner(uuid) from public, anon;
+grant execute on function public.food_diary_photo_owner(uuid) to authenticated;
 commit;

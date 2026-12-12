@@ -74,7 +74,7 @@ test('private R2 food photos validate, strip metadata and prevent replacement an
   const source = name => readFile(new URL('../worker/' + name, import.meta.url), 'utf8');
   const users = {a:crypto.randomUUID(), b:crypto.randomUUID()};
   const secret = 'a'.repeat(64);
-  let submitted;
+  let submitted, deleted = false;
   const worker = new Miniflare({
     compatibilityDate:'2026-07-30',
     modules:await Promise.all(['supabase.mjs','food-photos.mjs','visit-check.html'].map(async path =>
@@ -82,6 +82,11 @@ test('private R2 food photos validate, strip metadata and prevent replacement an
     bindings:{PHOTO_SIGNING_KEY:secret,SUPABASE_URL:'https://project.example',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test'},
     r2Buckets:['FOOD_PHOTOS'],
     outboundService:async request=>{
+      if(request.url.endsWith('/rpc/food_diary_photo_owner')) {
+        const {photo_input} = await request.json();
+        const allowed = !deleted && submitted?.photo_input === photo_input && request.headers.get('authorization') === 'Bearer a';
+        return Response.json(allowed ? users.a : null);
+      }
       if(request.url.endsWith('/rpc/food_diary_save_review')) {submitted = await request.json(); return Response.json({xpGranted:40});}
       assert.equal(request.url,'https://project.example/auth/v1/user');
       const id = users[request.headers.get('authorization').split(' ')[1]];
@@ -103,11 +108,7 @@ test('private R2 food photos validate, strip metadata and prevent replacement an
   assert.equal((await send('a',png([0,1,2,3,255]))).status,200);
   assert.equal((await send('a',png([0,9,2,3,255]))).status,409);
   assert.equal((await send('b')).status,404);
-  const photo = await send('a');
-  assert.equal(photo.headers.get('cache-control'),'private, no-store');
-  const clean = Buffer.from(await photo.arrayBuffer());
-  assert.ok(!clean.includes('private-location'));
-  assert.deepEqual(clean.subarray(0,33),original.subarray(0,33));
+  assert.equal((await send('a')).status,404);
   const submit = (user,data={}) => worker.dispatchFetch('http://localhost/v1/reviews',{
     method:'POST',headers:{authorization:'Bearer '+user,'Idempotency-Key':id},
     body:JSON.stringify({visitId:crypto.randomUUID(),menuId:crypto.randomUUID(),foodUploadId:id,stars:5,visibility:'private',...data}),
@@ -117,6 +118,14 @@ test('private R2 food photos validate, strip metadata and prevent replacement an
   assert.equal((await submit('b')).status,422);
   assert.equal(submitted,undefined);
   assert.equal((await submit('a')).status,201);
+  const photo = await send('a');
+  assert.equal(photo.headers.get('cache-control'),'private, no-store');
+  const clean = Buffer.from(await photo.arrayBuffer());
+  assert.ok(!clean.includes('private-location'));
+  assert.deepEqual(clean.subarray(0,33),original.subarray(0,33));
+  assert.equal((await send('b')).status,404);
+  deleted = true;
+  assert.equal((await send('a')).status,404);
   const {createHmac,createHash} = await import('node:crypto');
   const hash = createHash('sha256').update(clean).digest('hex');
   assert.equal(submitted.hash_input,hash);

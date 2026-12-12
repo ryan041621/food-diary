@@ -24,3 +24,9 @@
 - 방문 잠금 후 사진, 리뷰, XP, 재시도 결과를 하나의 트랜잭션에 저장합니다. 같은 키로 같은 내용을 다시 보내면 최초 응답을 반환합니다. 다른 입력이나 다른 요청에서 이미 사용한 사진은 409입니다.
 - `PATCH /v1/reviews/{id}`는 본인 리뷰의 visibility만 변경합니다. `DELETE /v1/reviews/{id}`는 본인 리뷰를 비공개로 전환하고 삭제 시각을 기록합니다. 사진 객체 영구 삭제와 공개 피드 제공은 후속 작업입니다.
 - DB에 extensions.pgcrypto가 필요합니다. 별도 비밀 관리 경로로 32바이트 난수를 소문자 64자리 16진수 문자열로 만들어 Worker secret PHOTO_SIGNING_KEY와 비공개 food_diary.photo_signing의 단일 행 secret에 같은 문자열을 설정합니다. 값은 소스, 배포 로그, 채팅에 남기지 않습니다. Worker에 FOOD_PHOTOS와 키가 모두 있을 때만 앱에 리뷰 진입점을 표시합니다. DB 키가 없을 때 저장은 차단됩니다.
+
+### 달력과 평점 조회
+
+월별 `GET /v1/visits?month=YYYY-MM`의 각 방문에는 작성자 전용 `reviews` 배열이 있습니다. 항목은 menuName, stars, foodUploadId로 제한합니다. 연결된 활성 리뷰가 없는 사진은 비공개 GET에서도 404를 반환합니다. 사진 업로드 직후 리뷰를 저장하기 전의 미리보기에는 앱 메모리의 이미지를 사용합니다.
+
+`GET /v1/stores/{id}/menus`의 storeAverage와 메뉴별 average는 삭제되지 않은 공개 리뷰의 평균입니다. 평가가 없으면 null이며 앱은 0점으로 표시하지 않습니다.

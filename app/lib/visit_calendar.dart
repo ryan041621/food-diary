@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
 import 'visit_reviews.dart';
+import 'private_food_photo.dart';
 
 class VisitCalendar extends StatefulWidget {
   const VisitCalendar({
@@ -18,7 +19,7 @@ class VisitCalendar extends StatefulWidget {
 
 class _VisitCalendarState extends State<VisitCalendar> {
   late DateTime month;
-  late Future<Json> records;
+  Future<Json>? records;
   int? selectedDay;
 
   @override
@@ -32,7 +33,45 @@ class _VisitCalendarState extends State<VisitCalendar> {
   void load(DateTime next) {
     month = next;
     selectedDay = null;
-    records = widget.api.get('/visits?month=$monthText');
+    records = null;
+  }
+
+  Future<void> openReviews(Json visit) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => VisitReviews(api: widget.api, visit: visit),
+      ),
+    );
+    if (!mounted) return;
+    setState(() {
+      records = null;
+    });
+  }
+
+  Widget reviewTile(Json review) {
+    final name = review['menuName'] as String;
+    final id = review['foodUploadId'] as String;
+    return Padding(
+      key: ValueKey(id),
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 96,
+            child: PrivateFoodPhoto(
+              api: widget.api,
+              id: id,
+              menuName: name,
+              height: 72,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(child: Text(name)),
+          Text("★ ${review['stars']}점"),
+        ],
+      ),
+    );
   }
 
   @override
@@ -72,7 +111,9 @@ class _VisitCalendarState extends State<VisitCalendar> {
               ),
               Expanded(
                 child: FutureBuilder<Json>(
-                  future: records,
+                  future: records ??= widget.api.get(
+                    '/visits?month=$monthText',
+                  ),
                   builder: (context, snapshot) {
                     if (snapshot.connectionState != ConnectionState.done) {
                       return const Center(child: CircularProgressIndicator());
@@ -146,18 +187,10 @@ class _VisitCalendarState extends State<VisitCalendar> {
                           const Text('이 달에 저장한 방문이 없어요.')
                         else
                           Text('$day일 · 방문 ${visits.length}건'),
-                        for (final visit in visits)
+                        for (final visit in visits) ...[
                           ListTile(
                             onTap: widget.api.reviewsEnabled
-                                ? () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute<void>(
-                                      builder: (_) => VisitReviews(
-                                        api: widget.api,
-                                        visit: visit,
-                                      ),
-                                    ),
-                                  )
+                                ? () => openReviews(visit)
                                 : null,
                             title: Text(visit['storeName'] as String),
                             trailing: Text(
@@ -166,6 +199,12 @@ class _VisitCalendarState extends State<VisitCalendar> {
                                   : "${visit['paidKrw']}원",
                             ),
                           ),
+                          if (widget.api.reviewsEnabled)
+                            for (final review in objects(
+                              visit['reviews'] ?? [],
+                            ))
+                              reviewTile(review),
+                        ],
                       ],
                     );
                   },

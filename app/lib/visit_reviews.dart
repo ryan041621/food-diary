@@ -1,9 +1,8 @@
-import 'dart:typed_data';
-
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
 import 'meal_photo.dart';
+import 'private_food_photo.dart';
 
 String _photoId() {
   final value = requestKey();
@@ -26,7 +25,6 @@ class VisitReviews extends StatefulWidget {
 
 class _VisitReviewsState extends State<VisitReviews> {
   final body = TextEditingController();
-  final images = <String, Future<Uint8List>>{};
   List<Json>? menus;
   List<Json> reviews = [];
   String? menuId;
@@ -69,7 +67,6 @@ class _VisitReviewsState extends State<VisitReviews> {
     reload = true;
     final items = await widget.api.get("/visits/${widget.visit['id']}/reviews");
     reviews = objects(items['items']);
-    images.removeWhere((id, _) => !reviews.any((r) => r['foodUploadId'] == id));
     final catalog = await widget.api.get(
       "/stores/${widget.visit['storeId']}/menus",
     );
@@ -151,26 +148,10 @@ class _VisitReviewsState extends State<VisitReviews> {
             title: Text("${review['menuName']} · ${review['stars']}점"),
             subtitle: Text(review['body'] as String? ?? ''),
           ),
-          FutureBuilder<Uint8List>(
-            future: images.putIfAbsent(
-              id,
-              () => widget.api.photo(
-                widget.api.origin.resolve('/v1/food-photos/$id').toString(),
-              ),
-            ),
-            builder: (_, snapshot) {
-              if (snapshot.hasError)
-                return TextButton(
-                  onPressed: () => setState(() => images.remove(id)),
-                  child: const Text('사진 다시 불러오기'),
-                );
-              if (!snapshot.hasData) return const SizedBox(height: 120);
-              return Image.memory(
-                snapshot.data!,
-                height: 160,
-                errorBuilder: (_, _, _) => const Text('사진 표시 실패'),
-              );
-            },
+          PrivateFoodPhoto(
+            api: widget.api,
+            id: id,
+            menuName: review['menuName'] as String,
           ),
           Wrap(
             children: [

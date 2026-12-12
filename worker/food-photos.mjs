@@ -73,12 +73,19 @@ async function photoLocation(request, env, id, error) {
   if (!env.FOOD_PHOTOS) return error(503,'PHOTO_DISABLED','사진 저장소 연결을 준비 중입니다.');
   const project = new URL(env.SUPABASE_URL);
   if (project.protocol !== 'https:') throw Error();
-  const session = await fetch(new URL('/auth/v1/user',project.origin), {
-    redirect:'manual', headers:{authorization:request.headers.get('authorization'),apikey:env.SUPABASE_PUBLISHABLE_KEY},
+  const reading = request.method === 'GET';
+  const path = reading ? '/rest/v1/rpc/food_diary_photo_owner' : '/auth/v1/user';
+  const session = await fetch(new URL(path,project.origin), {
+    method:reading ? 'POST' : 'GET', redirect:'manual',
+    headers:{authorization:request.headers.get('authorization'),apikey:env.SUPABASE_PUBLISHABLE_KEY,
+      'content-type':'application/json'},
+    body:reading ? JSON.stringify({photo_input:id}) : undefined,
   });
   if ([401,403].includes(session.status)) return error(401,'UNAUTHORIZED','다시 로그인해 주세요.');
   if (!session.ok) throw Error();
-  const owner = (await session.json()).id;
+  const data = await session.json();
+  const owner = reading ? data : data.id;
+  if (reading && !owner) return error(404,'NOT_FOUND','사진을 찾을 수 없어요.');
   if (typeof owner !== 'string' || !/^[a-f0-9-]{36}$/i.test(owner)) throw Error();
   const key = 'food/' + owner + '/' + id + '.png';
   return {owner,key};

@@ -69,6 +69,12 @@ class _StoreMenusState extends State<StoreMenus> {
     }
   }
 
+  Widget menuTitle(Json menu) => Wrap(spacing: 10, children: [
+    Text(menu['name'] as String),
+    if (menu['average'] case final num rating)
+      Text('메뉴 평균 ★ ${rating.toStringAsFixed(1)}'),
+  ]);
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text("${widget.store['name']} 메뉴")),
@@ -78,17 +84,19 @@ class _StoreMenusState extends State<StoreMenus> {
       if (catalog == null && !busy)
         OutlinedButton(onPressed: load, child: const Text('다시 불러오기')),
       if (catalog case final data?) ...[
+        if (data['storeAverage'] case final num rating)
+          Text('식당 평균 ★ ${rating.toStringAsFixed(1)}', style: Theme.of(context).textTheme.titleMedium),
         const Text('등록된 메뉴'),
         if (objects(data['menus']).isEmpty) const Text('아직 등록된 메뉴가 없어요.'),
         for (final menu in objects(data['menus']))
           if (menu['prices'] case final List prices when prices.isNotEmpty)
-            ExpansionTile(title: Text(menu['name'] as String), subtitle: Text("최근 승인 가격 · ${prices.first['krw']}원"),
+            ExpansionTile(title: menuTitle(menu), subtitle: Text("최근 승인 가격 · ${prices.first['krw']}원"),
               children: [
                 for (final entry in objects(prices))
                   ListTile(title: Text("${entry['krw']}원"), subtitle: Text(koreanDate(DateTime.parse(entry['approvedAt'] as String)))),
               ])
           else
-            ListTile(title: Text(menu['name'] as String)),
+            ListTile(title: menuTitle(menu)),
         if (data['toVerify'] case final List pending when pending.isNotEmpty)
           ExpansionTile(title: const Text('다른 회원의 메뉴 제안 확인'), children: [
             for (final item in objects(pending))
@@ -112,12 +120,12 @@ class _StoreMenusState extends State<StoreMenus> {
           decoration: const InputDecoration(labelText: '메뉴 가격 (원, 선택)')),
         FilledButton(onPressed: busy ? null : () => load(submit: true), child: const Text('메뉴 제안')),
         if (objects(data['submitted']).isNotEmpty) const Text('내가 제안한 메뉴 · 검토 대기'),
-        for (final menu in objects(data['submitted'])) ListTile(title: Text(menu['name'] as String),
+        for (final menu in objects(data['submitted'])) ListTile(title: menuTitle(menu),
           subtitle: menu['priceKrw'] == null ? null : Text("${menu['priceKrw']}원")),
         if (data['reviewed'] case final List reviewed when reviewed.isNotEmpty) ...[
           const Text('내 메뉴 제안 검토 결과'),
           for (final menu in objects(reviewed))
-            ListTile(title: Text(menu['name'] as String),
+            ListTile(title: menuTitle(menu),
               subtitle: Text(menu['approved'] == true ? '승인됨' : '반려됨')),
         ],
       ],
