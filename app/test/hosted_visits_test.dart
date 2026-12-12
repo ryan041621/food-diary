@@ -27,6 +27,8 @@ void main() {
         case '/v1/me/progress':
           expect(r.headers['Authorization'], 'Bearer test-token');
           return http.Response('{"xp":50,"level":1,"todaySlotsUsed":1,"nextLevelXp":51,"missions":[]}', 200);
+        case '/v1/stores/$id':
+          return http.Response('{"store":{"id":"$id","name":"Meal Cafe","address":"New Seoul"}}',200);
         case '/v1/search/naver':
           expect(r.url.queryParameters['q'], 'meal');
           return http.Response('{}',503);
@@ -78,7 +80,18 @@ void main() {
     await tester.ensureVisible(find.text('Meal Cafe'));
     await tester.tap(find.text('Meal Cafe'));
     await tester.pumpAndSettle();
+    await tester.drag(find.byType(ListView).first,const Offset(0,320));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byTooltip('즐겨찾기 추가'));
+    await tester.tap(find.byTooltip('즐겨찾기 추가'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('즐겨찾기'));
+    await tester.pumpAndSettle();
+    expect(find.text('New Seoul'),findsOneWidget);
+    await tester.tap(find.text('Meal Cafe'));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.textContaining('방문 날짜 ·'));
+    expect(find.textContaining('선택한 식당 · Meal Cafe · New Seoul'),findsOneWidget);
     await tester.tap(find.textContaining('방문 날짜 ·'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Previous month'));
@@ -86,7 +99,7 @@ void main() {
     await tester.tap(find.text('1').last);
     await tester.tap(find.text('선택'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).at(1), '1000');
+    await tester.enterText(find.widgetWithText(TextField, '결제액 (원, 선택)'), '1000');
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('새 방문 저장'));
     await tester.pumpAndSettle();
