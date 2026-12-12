@@ -1,0 +1,75 @@
+import 'dart:ui' as ui;
+import 'dart:typed_data';
+import 'dart:math' as math;
+
+import 'package:file_selector/file_selector.dart';
+
+import 'diary_api.dart';
+
+Future<MealPhoto?> pickMealPhoto() async {
+  const types = {
+    'jpg': 'image/jpeg',
+    'jpeg': 'image/jpeg',
+    'png': 'image/png',
+    'webp': 'image/webp',
+  };
+  final file = await openFile(
+    acceptedTypeGroups: [
+      XTypeGroup(
+        label: '음식 사진',
+        extensions: types.keys.toList(),
+        mimeTypes: types.values.toSet().toList(),
+      ),
+    ],
+  );
+  if (file == null) return null;
+  final type = types[file.name.split('.').last.toLowerCase()];
+  final length = await file.length();
+  if (type == null || length < 1 || length > 10485760) {
+    throw const ApiFailure(
+      400,
+      'PHOTO_INVALID',
+      '10 MB 이하의 JPEG, PNG 또는 WebP 사진을 선택해 주세요.',
+    );
+  }
+  return prepareMealPhoto(await file.readAsBytes());
+}
+
+// Re-encode pixels only. Original file names and camera metadata stay on device.
+Future<MealPhoto> prepareMealPhoto(Uint8List bytes) async {
+  const invalid = ApiFailure(
+    400,
+    'PHOTO_INVALID',
+    '사진을 열 수 없어요. 다른 사진을 선택해 주세요.',
+  );
+  if (bytes.isEmpty || bytes.length > 10485760) throw invalid;
+  ui.ImmutableBuffer? buffer;
+  ui.ImageDescriptor? descriptor;
+  ui.Codec? codec;
+  ui.Image? image;
+  try {
+    buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
+    descriptor = await ui.ImageDescriptor.encoded(buffer);
+    final width = descriptor.width;
+    final height = descriptor.height;
+    if (width * height > 50000000 || math.max(width, height) > 16384)
+      throw invalid;
+    const limit = 1024;
+    codec = await descriptor.instantiateCodec(
+      targetWidth: width >= height ? math.min(width, limit) : null,
+      targetHeight: height > width ? math.min(height, limit) : null,
+    );
+    if (codec.frameCount != 1) throw invalid;
+    image = (await codec.getNextFrame()).image;
+    final png = await image.toByteData(format: ui.ImageByteFormat.png);
+    if (png == null) throw invalid;
+    return MealPhoto('food.png', 'image/png', Uint8List.sublistView(png));
+  } catch (_) {
+    throw invalid;
+  } finally {
+    image?.dispose();
+    codec?.dispose();
+    descriptor?.dispose();
+    buffer?.dispose();
+  }
+}

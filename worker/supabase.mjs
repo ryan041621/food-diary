@@ -1,3 +1,4 @@
+import { privatePhoto } from './food-photos.mjs';
 import checkPage from './visit-check.html';
 
 // PostgREST verifies the user's bearer token. Both RPCs scope access with auth.uid().
@@ -25,9 +26,14 @@ export default {
     const read = request.method === 'GET' && path === '/v1/visits/' + id && uuid.test(id);
     const requestId = crypto.randomUUID();
     const error = (status, code, message) => Response.json({code, message, requestId}, {status});
-    if (!menus && !register && !create && !search && !list && !read) return error(404, 'NOT_FOUND', '경로를 확인해 주세요.');
+    const photo = ['GET','PUT'].includes(request.method) && path === '/v1/food-photos/' + id && uuid.test(id);
+    if (!photo && !menus && !register && !create && !search && !list && !read) return error(404, 'NOT_FOUND', '경로를 확인해 주세요.');
     const authorization = request.headers.get('authorization');
     if (!/^Bearer \S+$/i.test(authorization ?? '')) return error(401, 'UNAUTHORIZED', '로그인이 필요합니다.');
+    if (photo) {
+      try { return await privatePhoto(request,env,id.toLowerCase(),error); }
+      catch { return error(503,'PHOTO_UNAVAILABLE','사진 저장소에 연결할 수 없어요.'); }
+    }
     let payload = list ? {} : {visit_id: id};
     let rpc;
     if (list) {

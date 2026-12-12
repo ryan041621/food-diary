@@ -1,4 +1,4 @@
-import 'package:file_selector/file_selector.dart';
+import 'meal_photo.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -24,35 +24,6 @@ void main() {
   } else {
     runApp(FoodDiaryApp(api: api));
   }
-}
-
-Future<MealPhoto?> pickMealPhoto() async {
-  const types = {
-    'jpg': 'image/jpeg',
-    'jpeg': 'image/jpeg',
-    'png': 'image/png',
-    'webp': 'image/webp',
-  };
-  final file = await openFile(
-    acceptedTypeGroups: [
-      XTypeGroup(
-        label: '음식 사진',
-        extensions: types.keys.toList(),
-        mimeTypes: types.values.toSet().toList(),
-      ),
-    ],
-  );
-  if (file == null) return null;
-  final type = types[file.name.split('.').last.toLowerCase()];
-  final length = await file.length();
-  if (type == null || length < 1 || length > 10485760) {
-    throw const ApiFailure(
-      400,
-      'PHOTO_INVALID',
-      '10 MB 이하의 JPEG, PNG 또는 WebP 사진을 선택해 주세요.',
-    );
-  }
-  return MealPhoto(file.name, type, await file.readAsBytes());
 }
 
 String errorMessage(Object error) =>

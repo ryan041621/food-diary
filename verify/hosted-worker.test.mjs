@@ -11,6 +11,7 @@ test('Workers runtime forwards authenticated visit creation to the Supabase RPC'
     compatibilityDate: '2026-07-30',
     modules: [
       { type: 'ESModule', path: 'supabase.mjs', contents: await source('supabase.mjs') },
+      { type: 'ESModule', path: 'food-photos.mjs', contents: await source('food-photos.mjs') },
       { type: 'Text', path: 'visit-check.html', contents: await source('visit-check.html') },
     ],
     bindings: { SUPABASE_URL: 'https://project.example', SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test' },
@@ -47,4 +48,61 @@ test('Workers runtime forwards authenticated visit creation to the Supabase RPC'
   assert.equal((await vote(false)).status, 200);
   assert.equal(upstream.url, 'https://project.example/rest/v1/rpc/food_diary_vote_menu');
   assert.deepEqual(upstream.data, {store_input:storeId, candidate_input:candidateId, agrees_input:false});
+});
+
+import { crc32, deflateSync } from 'node:zlib';
+
+function png(pixel, metadata = false) {
+  function block(type, data) {
+    const out = Buffer.alloc(12 + data.length);
+    out.writeUInt32BE(data.length);
+    out.write(type, 4);
+    out.set(data, 8);
+    out.writeUInt32BE(crc32(out.subarray(4,-4)), out.length-4);
+    return out;
+  }
+  return Buffer.concat([
+    Buffer.from('89504e470d0a1a0a','hex'),
+    block('IHDR', Buffer.from('00000001000000010806000000','hex')),
+    ...(metadata ? [block('eXIf',Buffer.from('private-location'))] : []),
+    block('IDAT',deflateSync(Buffer.from(pixel))),
+    block('IEND',Buffer.alloc(0)),
+  ]);
+}
+
+test('private R2 food photos validate, strip metadata and prevent replacement and cross-account reads', async t => {
+  const source = name => readFile(new URL('../worker/' + name, import.meta.url), 'utf8');
+  const users = {a:crypto.randomUUID(), b:crypto.randomUUID()};
+  const worker = new Miniflare({
+    compatibilityDate:'2026-07-30',
+    modules:await Promise.all(['supabase.mjs','food-photos.mjs','visit-check.html'].map(async path =>
+      ({path, type:path.endsWith('.html') ? 'Text':'ESModule', contents:await source(path)}))),
+    bindings:{SUPABASE_URL:'https://project.example',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test'},
+    r2Buckets:['FOOD_PHOTOS'],
+    outboundService:async request=>{
+      assert.equal(request.url,'https://project.example/auth/v1/user');
+      const id = users[request.headers.get('authorization').split(' ')[1]];
+      return id ? Response.json({id}) : new Response(null,{status:401});
+    },
+  });
+  t.after(()=>worker.dispose());
+  const id = crypto.randomUUID();
+  const send = (user, body) => worker.dispatchFetch('http://localhost/v1/food-photos/'+id,{
+    method:body?'PUT':'GET',body,headers:{authorization:'Bearer '+user,'content-type':'image/png'},
+  });
+  const original = png([0,1,2,3,255],true);
+  assert.equal((await send('invalid',original)).status,401);
+  for (const bad of [original.subarray(0,30), png([5,1,2,3,255]), png([0,1]), png(new Uint8Array(50000))]) {
+    assert.equal((await send('a',bad)).status,400);
+  }
+  const saved = await send('a',original);
+  assert.equal(saved.status,201,await saved.text());
+  assert.equal((await send('a',png([0,1,2,3,255]))).status,200);
+  assert.equal((await send('a',png([0,9,2,3,255]))).status,409);
+  assert.equal((await send('b')).status,404);
+  const photo = await send('a');
+  assert.equal(photo.headers.get('cache-control'),'private, no-store');
+  const clean = Buffer.from(await photo.arrayBuffer());
+  assert.ok(!clean.includes('private-location'));
+  assert.deepEqual(clean.subarray(0,33),original.subarray(0,33));
 });

@@ -10,3 +10,9 @@
 - API 오류는 `code`, 사용자용 `message`, 추적용 `requestId` 및 해당 시 `field`를 반환합니다. 대표 오류 코드는 `VALIDATION_ERROR`, `UPLOAD_NOT_READY`, `PHOTO_DUPLICATE`, `VISIT_MISMATCH`, `IDEMPOTENCY_CONFLICT`, `RATE_LIMITED`, `PROVIDER_UNAVAILABLE`입니다. XP 일일 한도는 성공 응답의 `daily_limit`으로 표시합니다. 조회 권한이 없는 비공개 리소스는 404입니다.
 
 첫 구현은 업로드·방문·리뷰·XP·다이어리를 한 경로로 연결합니다. 이의 제기 결과, 음식점 병합, 관리자 대시보드의 상세 관리 API는 독립적인 운영 티켓에서 계약을 확장합니다.
+
+### 비공개 음식 사진 개발 경로
+
+로컬 R2 검증에서는 동일 출처의 Worker를 통해 로그인한 사람만 `PUT /v1/food-photos/{uuid}`와 `GET /v1/food-photos/{uuid}`를 사용합니다. Worker가 Supabase Auth에서 소유자를 확인하고 R2 경로를 결정합니다. 클라이언트가 선택한 UUID는 재시도 시 유지합니다. PNG 전송 크기는 최대 5 MiB이며 서버는 RGB 또는 RGBA 8비트, 비인터레이스, 각 변 1,024픽셀 이내만 받습니다. 압축 해제 크기와 필터, 청크 CRC를 검사하고 부가 정보를 제거한 PNG를 다시 생성합니다. 처음 저장하면 201, 동일 결과 재시도는 200, 같은 경로의 다른 사진은 409입니다. 조회는 소유자 전용이며 응답을 캐시하지 않습니다.
+
+이 경로는 서명 URL 발급 전 개발용입니다. `FOOD_PHOTOS` 바인딩이 없으면 503을 반환합니다. 저장 결과의 SHA-256은 재생성한 PNG 바이트 기준이며 재인코딩된 유사 이미지까지 식별하지는 않습니다. 리뷰 등록 시 클라이언트가 보낸 해시 또는 경로를 신뢰하지 않습니다.
