@@ -9,6 +9,90 @@ import 'package:material_ui/material_ui.dart';
 
 void main() {
   testWidgets(
+    'monthly search, missing amounts, editing and calendar selection',
+    (t) async {
+      int? paid;
+      int loads = 0;
+      final api = DiaryApi(
+        Uri.parse('https://worker.example'),
+        MockClient((r) async {
+          final cafe = {
+            'id': 'c',
+            'recordedDate': '2024-02-19',
+            'storeName': 'Cafe',
+            'paidKrw': paid,
+            'expenseVersion': 1,
+            'reviews': [
+              {'menuName': 'Tea'},
+              {'menuName': 'Tea latte'},
+            ],
+          };
+          if (r.url.path == '/v1/visits/c') {
+            if (r.method == 'PATCH')
+              paid = jsonDecode(r.body)['paidKrw'] as int;
+            return http.Response(jsonEncode(cafe), 200);
+          }
+          expect(r.url.path, '/v1/visits');
+          loads++;
+          return http.Response(
+            jsonEncode({
+              'items': [
+                {
+                  'id': 'd',
+                  'recordedDate': '2024-02-22',
+                  'storeName': 'Deli',
+                  'paidKrw': 0,
+                },
+                cafe,
+                {
+                  'id': 'b',
+                  'recordedDate': '2024-02-19',
+                  'storeName': 'Bakery',
+                  'paidKrw': 1500,
+                },
+              ],
+            }),
+            200,
+          );
+        }),
+      );
+      await t.pumpWidget(
+        MaterialApp(
+          home: VisitCalendar(api: api, initialMonth: '2024-02'),
+        ),
+      );
+      await t.pumpAndSettle();
+      Future<void> tap(String label) async {
+        await t.ensureVisible(find.text(label));
+        await t.tap(find.text(label));
+        await t.pumpAndSettle();
+      }
+
+      expect(find.text('월 합계 · 1,500원 · 미입력 1건'), findsOneWidget);
+      await tap('목록 검색');
+      expect(find.text('결과 3건 · 1,500원'), findsOneWidget);
+      await tap('결제액 미입력만');
+      expect(find.text('22일 · Deli'), findsNothing);
+      expect(find.text('19일 · Cafe'), findsOneWidget);
+      await tap('지출 수정');
+      await t.enterText(find.byType(TextField), '3500');
+      await tap('지출 저장');
+      expect(paid, 3500);
+      expect(find.text('조건에 맞는 방문이 없어요.'), findsOneWidget);
+      await tap('결제액 미입력만');
+      await t.enterText(find.byType(TextField), ' TEA ');
+      await t.pumpAndSettle();
+      expect(find.text('결과 1건 · 3,500원'), findsOneWidget);
+      await t.enterText(find.byType(TextField), 'caf');
+      await t.pumpAndSettle();
+      await tap('19일 · Cafe');
+      expect(find.text('19일 · 방문 2건'), findsOneWidget);
+      expect(find.text('일 합계 · 5,000원'), findsOneWidget);
+      expect(find.text('월 합계 · 5,000원 · 미입력 0건'), findsOneWidget);
+      expect(loads, 2);
+    },
+  );
+  testWidgets(
     'calendar loads only the selected day photos and lists a payment once',
     (tester) async {
       final fetched = <String>[];

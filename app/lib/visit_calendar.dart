@@ -22,6 +22,119 @@ class _VisitCalendarState extends State<VisitCalendar> {
   late DateTime month;
   Future<Json>? records;
   int? selectedDay;
+  bool listMode = false;
+  bool missingOnly = false;
+  final search = TextEditingController();
+
+  @override
+  void dispose() {
+    search.dispose();
+    super.dispose();
+  }
+
+  Future<void> edit(Json visit) async {
+    final changed = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute<bool>(
+        builder: (_) =>
+            ExpenseEditor(api: widget.api, visitId: visit['id'] as String),
+      ),
+    );
+    if (mounted && changed == true) setState(() => records = null);
+  }
+
+  String total(List<Json> visits) {
+    final amounts = visits.map((v) => v['paidKrw']).whereType<int>();
+    if (amounts.isEmpty) return '금액 미입력';
+    final digits = amounts.fold<int>(0, (a, b) => a + b).toString();
+    return '${digits.replaceAllMapped(RegExp(r"(\d)(?=(\d{3})+$)"), (m) => "${m[1]},")}원';
+  }
+
+  Widget monthlyList(List<Json> items) {
+    final term = search.text.trim().toLowerCase();
+    final matches = items.where((v) {
+      if (missingOnly && v['paidKrw'] != null) return false;
+      return (v['storeName'] as String).toLowerCase().contains(term) ||
+          objects(
+            v['reviews'] ?? [],
+          ).any((r) => (r['menuName'] as String).toLowerCase().contains(term));
+    }).toList();
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: TextField(
+            controller: search,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              labelText: '이 달의 식당·메뉴 검색',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: search.text.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: '검색어 지우기',
+                      onPressed: () => setState(search.clear),
+                      icon: const Icon(Icons.clear),
+                    ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '결과 ${matches.length}건 · ${matches.isEmpty ? "합계 없음" : total(matches)}',
+                ),
+              ),
+              FilterChip(
+                label: const Text('결제액 미입력만'),
+                selected: missingOnly,
+                onSelected: (on) => setState(() => missingOnly = on),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: matches.isEmpty
+              ? Center(
+                  child: Text(
+                    items.isEmpty ? '이 달에 저장한 방문이 없어요.' : '조건에 맞는 방문이 없어요.',
+                  ),
+                )
+              : ListView.builder(
+                  key: ValueKey((monthText, term, missingOnly)),
+                  itemCount: matches.length,
+                  itemBuilder: (context, i) {
+                    final v = matches[i];
+                    final date = DateTime.parse(v['recordedDate'] as String);
+                    final menus = objects(v['reviews'] ?? [])
+                        .map((r) => r['menuName'])
+                        .join(' · ');
+                    return ListTile(
+                      title: Text("${date.day}일 · ${v['storeName']}"),
+                      subtitle: Text(
+                        [
+                          if (menus.isNotEmpty) menus,
+                          v['paidKrw'] == null ? '결제액 미입력' : total([v]),
+                        ].join(' · '),
+                      ),
+                      trailing: TextButton(
+                        onPressed: () => edit(v),
+                        child: const Text('지출 수정'),
+                      ),
+                      onTap: () => setState(() {
+                        selectedDay = date.day;
+                        listMode = false;
+                      }),
+                    );
+                  },
+                ),
+        ),
+      ],
+    );
+  }
 
   @override
   void initState() {
@@ -79,7 +192,15 @@ class _VisitCalendarState extends State<VisitCalendar> {
   Widget build(BuildContext context) {
     final current = koreanDate(DateTime.now()).substring(0, 7);
     return Scaffold(
-      appBar: AppBar(title: const Text('방문 달력')),
+      appBar: AppBar(
+        title: Text(listMode ? '월별 방문 목록' : '방문 달력'),
+        actions: [
+          TextButton(
+            onPressed: () => setState(() => listMode = !listMode),
+            child: Text(listMode ? '달력 보기' : '목록 검색'),
+          ),
+        ],
+      ),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 500),
@@ -128,6 +249,7 @@ class _VisitCalendarState extends State<VisitCalendar> {
                       );
                     }
                     final items = objects(snapshot.requireData['items']);
+                    if (listMode) return monthlyList(items);
                     final byDay = <int, List<Json>>{};
                     for (final visit in items) {
                       final date = DateTime.parse(
@@ -184,30 +306,23 @@ class _VisitCalendarState extends State<VisitCalendar> {
                             ],
                           ),
                         const Divider(),
+                        if (items.isNotEmpty)
+                          Text(
+                            "월 합계 · ${total(items)} · 미입력 ${items.where((v) => v['paidKrw'] == null).length}건",
+                          ),
                         if (day == null)
                           const Text('이 달에 저장한 방문이 없어요.')
                         else
                           Text('$day일 · 방문 ${visits.length}건'),
+                        if (visits.length > 1) Text('일 합계 · ${total(visits)}'),
                         for (final visit in visits) ...[
                           ListTile(
                             onTap: widget.api.reviewsEnabled
                                 ? () => openReviews(visit)
-                                : null,
+                                : () => edit(visit),
                             title: Text(visit['storeName'] as String),
                             subtitle: TextButton(
-                              onPressed: () async {
-                                final changed = await Navigator.push<bool>(
-                                  context,
-                                  MaterialPageRoute<bool>(
-                                    builder: (_) => ExpenseEditor(
-                                      api: widget.api,
-                                      visitId: visit['id'] as String,
-                                    ),
-                                  ),
-                                );
-                                if (mounted && changed == true)
-                                  setState(() => records = null);
-                              },
+                              onPressed: () => edit(visit),
                               child: const Text('내 지출 수정'),
                             ),
                             trailing: Text(
