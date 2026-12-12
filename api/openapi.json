@@ -1918,6 +1918,179 @@
         }
       }
     },
+    "/admin/store-locations/{storeId}": {
+      "get": {
+        "operationId": "getStoreLocation",
+        "summary": "식당 위치 조회",
+        "responses": {
+          "200": {
+            "description": "검토 결과"
+          },
+          "403": {
+            "description": "권한 없음"
+          }
+        },
+        "parameters": [
+          {
+            "name": "storeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      },
+      "put": {
+        "operationId": "setStoreLocation",
+        "summary": "식당 위치 확정",
+        "responses": {
+          "200": {
+            "description": "검토 결과"
+          },
+          "403": {
+            "description": "권한 없음"
+          },
+          "409": {
+            "description": "다시 조회 필요"
+          }
+        },
+        "parameters": [
+          {
+            "name": "storeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "province",
+                  "district",
+                  "town",
+                  "version",
+                  "latitude",
+                  "longitude",
+                  "reason"
+                ],
+                "properties": {
+                  "province": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "district": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "town": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483646
+                  },
+                  "latitude": {
+                    "type": "number",
+                    "minimum": -90,
+                    "maximum": 90
+                  },
+                  "longitude": {
+                    "type": "number",
+                    "minimum": -180,
+                    "maximum": 180
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/revisits": {
+      "get": {
+        "operationId": "revisitQueue",
+        "summary": "재방문 심사 대기 목록",
+        "responses": {
+          "200": {
+            "description": "검토 결과"
+          },
+          "403": {
+            "description": "권한 없음"
+          }
+        }
+      }
+    },
+    "/admin/revisits/{visitId}": {
+      "put": {
+        "operationId": "decideRevisit",
+        "summary": "재방문 심사 결정",
+        "responses": {
+          "200": {
+            "description": "검토 결과"
+          },
+          "403": {
+            "description": "권한 없음"
+          },
+          "409": {
+            "description": "다시 조회 필요"
+          }
+        },
+        "parameters": [
+          {
+            "name": "visitId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "approve",
+                  "reason"
+                ],
+                "properties": {
+                  "approve": {
+                    "type": "boolean"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/stores": {
       "get": {
         "operationId":"storeHistory",

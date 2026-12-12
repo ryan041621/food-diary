@@ -79,6 +79,8 @@ class DiaryApi {
     await _request(enabled ? 'PUT' : 'DELETE', origin.resolve('/v1/members/$id/block'));
   }
 
+  Future<Json> put(String path, Json data) => _json('PUT', path, data: data);
+
   Future<Json> putProfile(Json data) => _json('PUT', '/me', data: data);
 
   Future<Json> get(String path) => _json('GET', path);

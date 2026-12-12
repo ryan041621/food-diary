@@ -57,6 +57,22 @@ test('Workers runtime forwards authenticated visit creation to the Supabase RPC'
   assert.equal((await social('visits/'+storeId+'/verification','PUT',{})).status,400);
   assert.equal((await social('stores/'+storeId,'GET',undefined,false)).status,200);
   assert.equal(upstream.url,'https://project.example/rest/v1/rpc/food_diary_store_detail');
+  const loc='admin/store-locations/'+storeId, queue='admin/revisits';
+  for (const path of [loc,queue]){
+    assert.equal((await social(path,'GET',undefined,false)).status,401);
+    assert.equal((await social(path,'GET')).status,200);
+    assert.deepEqual(upstream.data,path===loc?{store_input:storeId}:{});
+  }
+  const coords={province:'P',district:' D ',town:'T',version:0,latitude:37,longitude:127,reason:' checked '};
+  for (const bad of [{version:-1},{latitude:91},{longitude:181},{town:' '},{reason:''}])
+    assert.equal((await social(loc,'PUT',{...coords,...bad})).status,400);
+  assert.equal((await social(loc,'PUT',coords)).status,200);
+  assert.deepEqual(upstream.data,{store_input:storeId,province_input:'P',district_input:'D',town_input:'T',
+    lat_input:37,lon_input:127,reason_input:'checked',version_input:0});
+  const review=queue+'/'+storeId;
+  assert.equal((await social(review,'PUT',{approve:'false',reason:'checked'})).status,400);
+  assert.equal((await social(review,'PUT',{approve:false,reason:'checked'})).status,200);
+  assert.deepEqual(upstream.data,{visit_input:storeId,approve_input:false,reason_input:'checked'});
   assert.equal((await social('admin/stores','GET',undefined,false)).status,401);
   assert.equal((await social('admin/stores?q=cafe','GET')).status,200);
   assert.deepEqual(upstream.data,{query_input:'cafe'});

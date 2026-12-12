@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
+import 'location_review.dart';
 
 class StoreManagement extends StatefulWidget {
   const StoreManagement({super.key, required this.api, required this.canAct});
@@ -138,6 +139,22 @@ class _StoreManagementState extends State<StoreManagement> {
                         run(search);
                       },
                 child: const Text('다른 식당 선택'),
+              ),
+              OutlinedButton(
+                onPressed: busy
+                    ? null
+                    : () async {
+                        final saved = await Navigator.push<bool>(
+                          context,
+                          MaterialPageRoute<bool>(
+                            builder: (_) =>
+                                StoreLocation(api: widget.api, store: source!),
+                          ),
+                        );
+                        if (mounted && saved == true)
+                          Navigator.pop(context, true);
+                      },
+                child: const Text('식당 위치 검토'),
               ),
               Wrap(
                 spacing: 6,

@@ -140,7 +140,7 @@ begin
     then raise sqlstate 'PT409'; end if;
   if approve_input then
     perform 1 from food_diary.captures c join food_diary.reviews r on r.food_asset_id=c.photo_id
-      where c.visit_id=v.id and c.outcome='pending' and r.deleted_at is null for share of r;
+      where c.visit_id=v.id and c.outcome='pending' and r.deleted_at is null and r.hidden_at is null for share of r;
     if not found or exists(select from food_diary.sanctions where visit_id=v.id and kind='revoke_xp'
       and overturned_at is null) then raise sqlstate 'PT409'; end if;
   end if;

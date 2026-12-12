@@ -65,7 +65,7 @@ Flutter 12개와 Node 10개, 웹 빌드를 통과했습니다. 사진 조회 실
 
 로그인 후 레벨, 누적 XP, 다음 레벨까지 남은 XP, 오늘의 방문 보상 횟수와 일일·주간·월간 기록 미션을 표시합니다. 새 리뷰를 저장하면 방문 XP와 미션 XP를 구분해 안내합니다. 일반 방문은 서버 접수일로 XP를 계산하며 사용자가 고른 날짜는 지출과 다이어리에 유지합니다. 주간 미션은 한국 시간 월요일에 초기화합니다. 누적 기준 51 XP부터 2레벨이며, 현재 상한은 100레벨입니다.
 
-DB 검증에는 회원 분리, 과거 방문 날짜 보정, 미션 중복 방지, 주간·월간 경계와 XP 회수가 포함됩니다. 앱에서는 성장 기록 재시도와 최고 레벨을 확인했습니다. 운영 SQL 묶음은 supabase-visits → register-store → menu-candidates → visit-calendar → profile → visit-reviews → public-feed → social → moderation → sanctions → verification → rankings → menu-boards → growth → receipts → store-history 순서입니다. 기본 방문 SQL만 나중에 개별 적용하면 메뉴 검색 함수가 이전 정의로 덮어써지므로 묶음 순서를 유지합니다.
+DB 검증에는 회원 분리, 과거 방문 날짜 보정, 미션 중복 방지, 주간·월간 경계와 XP 회수가 포함됩니다. 앱에서는 성장 기록 재시도와 최고 레벨을 확인했습니다. 운영 SQL 묶음은 supabase-visits → register-store → menu-candidates → visit-calendar → profile → visit-reviews → public-feed → social → moderation → sanctions → verification → rankings → menu-boards → growth → receipts → store-history → location-review 순서입니다. 기본 방문 SQL만 나중에 개별 적용하면 메뉴 검색 함수가 이전 정의로 덮어써지므로 묶음 순서를 유지합니다.
 
 ## 프로필과 기록 배지
 
@@ -95,7 +95,7 @@ DB 검증에는 회원 분리, 과거 방문 날짜 보정, 미션 중복 방지
 
 오늘 방문의 메뉴 리뷰 화면에서 촬영에 동의하면 브라우저 카메라와 일회성 위치 확인을 사용합니다. 촬영 후 위치 제거, 권한 거부 시 사진만 저장, 일반 방문을 인증 방문으로 전환, 하루 첫 인증 미션과 근접 재방문 심사 RPC를 구현했습니다. 검증 조건과 한계는 [웹 방문 인증](docs/api.md#웹-방문-인증)을 참고하세요.
 
-`db/verification.sql`은 일괄 SQL에 포함됩니다. 운영 전 비공개 R2와 서명 키, 운영자가 확인한 식당 좌표(`food_diary.store_locations`), 민감정보 로그 설정, 실제 기기 권한·촬영 확인이 필요합니다. 재방문 검토 화면은 남아 있습니다. 테스트 좌표를 운영 DB에 넣지 않았습니다.
+`db/verification.sql`은 일괄 SQL에 포함됩니다. 운영 전 비공개 R2와 서명 키, 운영자가 확인한 식당 좌표(`food_diary.store_locations`), 민감정보 로그 설정, 실제 기기 권한·촬영 확인이 필요합니다. 테스트 좌표를 운영 DB에 넣지 않았습니다.
 
 ## 전국·지역 랭킹
 
@@ -129,7 +129,7 @@ DB 검증에는 회원 분리, 과거 방문 날짜 보정, 미션 중복 방지
 
 [식당 관리 API](docs/api.md#식당-변경-이력과-검색)와 [연속 변경 테스트](verify/store-history.test.mjs)를 추가했습니다. 기존 방문과 리뷰는 원래 식당 및 메뉴에 남기고 검색·평점·메뉴 가격 이력은 대표 식당으로 연결합니다. 이전 후 위치와 지역은 새로 검토해야 합니다. 현재 관리 화면에 취소 기능이 없어 실제 검토 시 대상 식당을 확인해야 합니다. 등록 SQL도 수정되어 신규·기존 환경 모두 일괄 SQL 순서를 따릅니다.
 
-다음 우선순위는 식당 위치·지역 검토와 재방문 심사 화면입니다.
+식당 정보 관리 → 식당 위치 검토에서 지역 3단계와 좌표, 확인 근거를 저장합니다. 재방문 심사에서는 근거가 유효한 타인의 방문만 인정할 수 있습니다. [검증 기록](docs/acceptance.md)에 운영 확인 사항을 모았습니다.
 
 ## 운영 반영 대기
 

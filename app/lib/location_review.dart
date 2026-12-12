@@ -1,0 +1,298 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'diary_api.dart';
+
+class StoreLocation extends StatefulWidget {
+  const StoreLocation({super.key, required this.api, required this.store});
+  final DiaryApi api;
+  final Json store;
+  @override
+  State<StoreLocation> createState() => _StoreLocationState();
+}
+
+class _StoreLocationState extends State<StoreLocation> {
+  static const labels = {
+    'province': '시도',
+    'district': '시군구',
+    'town': '읍면동',
+    'latitude': '위도',
+    'longitude': '경도',
+    'reason': '위치 확인 근거',
+  };
+  final fields = {for (final key in labels.keys) key: TextEditingController()};
+  String get path => "/admin/store-locations/${widget.store['id']}";
+  String message = '';
+  Json? current;
+  bool busy = false;
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  @override
+  void dispose() {
+    for (final c in fields.values) c.dispose();
+    super.dispose();
+  }
+
+  Future<void> load() async {
+    setState(() {
+      busy = true;
+      message = '';
+    });
+    try {
+      final data = await widget.api.get(path);
+      if (!mounted) return;
+      current = data;
+      for (final e in fields.entries) {
+        e.value.text = e.key == 'reason' ? '' : data[e.key]?.toString() ?? '';
+      }
+    } catch (e) {
+      message = e is ApiFailure ? e.message : '식당 위치를 불러오지 못했어요.';
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> save() async {
+    final data = <String, dynamic>{
+      for (final f in fields.entries) f.key: f.value.text.trim(),
+    };
+    final lat = double.tryParse(data['latitude'] as String),
+        lon = double.tryParse(data['longitude'] as String);
+    if (data.values.contains('') ||
+        lat == null ||
+        !lat.isFinite ||
+        lat.abs() > 90 ||
+        lon == null ||
+        !lon.isFinite ||
+        lon.abs() > 180) {
+      setState(() => message = '지역과 좌표, 확인 근거를 모두 확인해 주세요.');
+      return;
+    }
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('식당 위치를 확정할까요?'),
+        content: Text(
+          "${widget.store['name']} · ${widget.store['address']}\n${data['province']} ${data['district']} ${data['town']}\n위도 $lat · 경도 $lon\n이후 방문의 지역 랭킹과 위치 인증에 사용됩니다.",
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('취소'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('확정'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || ok != true) return;
+    setState(() {
+      busy = true;
+      message = '';
+    });
+    try {
+      await widget.api.put(path, {
+        ...data,
+        'latitude': lat,
+        'longitude': lon,
+        'version': current!['version'],
+      });
+      if (mounted) Navigator.pop(context, true);
+    } catch (e) {
+      message = e is ApiFailure ? e.message : '저장 결과를 다시 확인해 주세요.';
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('식당 위치 검토')),
+    body: Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 480),
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text("${widget.store['name']} · ${widget.store['address']}"),
+            const Text('직접 확인했거나 사용 권한이 있는 식당 위치만 입력해 주세요. 지역명은 랭킹에 공개됩니다.'),
+            if (busy) const LinearProgressIndicator(),
+            if (current?['reason'] case final String previous)
+              Text('이전 확인 근거 · $previous'),
+            if (current != null)
+              for (final field in fields.entries)
+                TextField(
+                  controller: field.value,
+                  enabled: !busy,
+                  maxLength: field.key == 'reason' ? 500 : 80,
+                  keyboardType: ['latitude', 'longitude'].contains(field.key)
+                      ? const TextInputType.numberWithOptions(
+                          decimal: true,
+                          signed: true,
+                        )
+                      : TextInputType.text,
+                  decoration: InputDecoration(labelText: labels[field.key]),
+                ),
+            if (message.isNotEmpty) ...[
+              Text(message),
+              TextButton(
+                onPressed: busy ? null : load,
+                child: const Text('다시 불러오기'),
+              ),
+            ],
+            if (current != null)
+              FilledButton(
+                onPressed: busy ? null : save,
+                child: const Text('위치 검토 완료'),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class RevisitQueue extends StatefulWidget {
+  const RevisitQueue({super.key, required this.api});
+  final DiaryApi api;
+  @override
+  State<RevisitQueue> createState() => _RevisitQueueState();
+}
+
+class _RevisitQueueState extends State<RevisitQueue> {
+  final reason = TextEditingController();
+  bool busy = false;
+  String message = '';
+  List<Json> items = [];
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  @override
+  void dispose() {
+    reason.dispose();
+    super.dispose();
+  }
+
+  Future<void> load({String? id, bool? approve}) async {
+    if (busy) return;
+    setState(() {
+      busy = true;
+      message = '';
+    });
+    try {
+      if (id != null) {
+        await widget.api.put('/admin/revisits/$id', {
+          'approve': approve,
+          'reason': reason.text.trim(),
+        });
+        if (!mounted) return;
+        items.removeWhere((r) => r['visitId'] == id);
+        message = '심사 결과를 저장했어요. ';
+      }
+      final response = await widget.api.get('/admin/revisits');
+      items = objects(response['items']).toList();
+    } catch (e) {
+      message += e is ApiFailure ? e.message : '목록을 다시 불러와 주세요.';
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> decide(Json row, bool approve) async {
+    reason.clear();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text("${row['storeName']} · ${approve ? '재방문 인정' : '일반 기록 유지'}"),
+        content: TextField(
+          controller: reason,
+          maxLength: 500,
+          decoration: const InputDecoration(labelText: '심사 사유 (필수)'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('취소'),
+          ),
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: reason,
+            builder: (_, value, _) => FilledButton(
+              onPressed: value.text.trim().isEmpty
+                  ? null
+                  : () => Navigator.pop(ctx, true),
+              child: const Text('심사 확정'),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (mounted && ok == true)
+      await load(id: row['visitId'] as String, approve: approve);
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: const Text('재방문 심사'),
+      actions: [
+        IconButton(
+          onPressed: busy ? null : load,
+          tooltip: '목록 새로고침',
+          icon: const Icon(Icons.refresh),
+        ),
+      ],
+    ),
+    body: ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const Text(
+          '같은 식당에서 2시간 안에 다시 인증을 요청한 방문입니다. 별도 방문임을 확인한 경우에만 인정해 주세요.',
+        ),
+        if (busy) const LinearProgressIndicator(),
+        if (message.isNotEmpty) Text(message),
+        if (!busy && items.isEmpty && message.isEmpty)
+          const Text('대기 중인 재방문이 없어요.'),
+        for (final item in items)
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text("${item['storeName']} · ${item['address']}"),
+                  if (item['minutesApart'] != null)
+                    Text("같은 식당 인증과의 간격 · ${item['minutesApart']}분"),
+                  Text(
+                    item['eligible'] == true
+                        ? '새 사진 등록 · 위치 조건 충족'
+                        : '인증 근거가 유효하지 않거나 XP 회수 중입니다.',
+                  ),
+                  Wrap(
+                    children: [
+                      TextButton(
+                        onPressed: busy ? null : () => decide(item, false),
+                        child: const Text('일반 기록 유지'),
+                      ),
+                      if (item['eligible'] == true)
+                        TextButton(
+                          onPressed: busy ? null : () => decide(item, true),
+                          child: const Text('재방문 인정'),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
+}

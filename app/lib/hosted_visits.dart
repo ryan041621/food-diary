@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
+import 'location_review.dart';
 import 'growth_card.dart';
 import 'expense_editor.dart';
 import 'menu_queue.dart';
@@ -341,6 +342,10 @@ class _HostedVisitsState extends State<HostedVisits> {
                 builder: (_) => StoreManagement(api: widget.api, canAct: role == 'moderator')));
               if (mounted && changed == true) setState(() { stores = null; selected = null; growthVersion++; });
             }, child: Text(role == 'moderator' ? '식당 정보 관리' : '식당 변경 이력')),
+          if (profile?['moderationRole'] == 'moderator')
+            OutlinedButton(onPressed: busy ? null : () => Navigator.push(context,
+              MaterialPageRoute<void>(builder: (_) => RevisitQueue(api: widget.api))),
+              child: const Text('재방문 심사')),
           GrowthCard(key: ValueKey(growthVersion), api: widget.api),
           TextField(controller: query, enabled: !busy, maxLength: 120,
             decoration: const InputDecoration(labelText: '식당 이름, 주소, 메뉴 또는 가격'),
