@@ -31,7 +31,7 @@ class _StoreMenusState extends State<StoreMenus> {
     super.dispose();
   }
 
-  Future<void> load({bool submit = false}) async {
+  Future<void> load({bool submit = false, Json? vote}) async {
     if (busy) return;
     final input = name.text.trim();
     if (submit && input.isEmpty) {
@@ -47,11 +47,14 @@ class _StoreMenusState extends State<StoreMenus> {
     setState(() { busy = true; message = ''; });
     final path = "/stores/${widget.store['id']}/menus";
     try {
-      final result = submit
+      final result = vote != null
+          ? await widget.api.post('$path/votes', vote, requestKey())
+          : submit
           ? await widget.api.post(path, {'name': input, if (krw != null) 'priceKrw': krw}, proposalKey)
           : await widget.api.get(path);
       if (!mounted) return;
       catalog = result;
+      if (vote != null) message = '확인 의견을 저장했어요.';
       if (submit) {
         name.clear();
         price.clear();
@@ -86,6 +89,19 @@ class _StoreMenusState extends State<StoreMenus> {
               ])
           else
             ListTile(title: Text(menu['name'] as String)),
+        if (data['toVerify'] case final List pending when pending.isNotEmpty)
+          ExpansionTile(title: const Text('다른 회원의 메뉴 제안 확인'), children: [
+            for (final item in objects(pending))
+              ListTile(
+                title: Text([item['name'], if (item['priceKrw'] != null) "${item['priceKrw']}원"].join(' · ')),
+                subtitle: Wrap(children: [
+                  for (final agrees in [true, false])
+                    TextButton(onPressed: busy ? null : () => load(vote: {
+                      'candidateId': item['id'], 'agrees': agrees,
+                    }), child: Text(agrees ? '맞아요' : '달라요')),
+                ]),
+              ),
+          ]),
         const Divider(),
         TextField(controller: name, maxLength: 120, enabled: !busy,
           onChanged: (_) => proposalKey = requestKey(),

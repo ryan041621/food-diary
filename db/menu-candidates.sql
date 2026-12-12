@@ -59,10 +59,28 @@ end
 $$;
 revoke all on function food_diary.review_menu_candidate(uuid,boolean) from public, anon, authenticated;
 
+create table if not exists food_diary.menu_votes (
+  candidate_id uuid not null references food_diary.menu_candidates,
+  voter_id uuid not null,
+  agrees boolean not null,
+  voted_at timestamptz not null default now(),
+  primary key(candidate_id, voter_id)
+);
+alter table food_diary.menu_votes enable row level security;
+revoke all on food_diary.menu_votes from public, anon, authenticated;
+
 create or replace function public.food_diary_store_menus(store_input uuid)
 returns jsonb language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
     'priceProposalsEnabled', true,
+    'toVerify', coalesce((select jsonb_agg(to_jsonb(pending) order by pending.id) from (
+      select c.id, c.name, c.price_krw as "priceKrw"
+      from food_diary.menu_candidates c
+      where c.store_id = store_input and c.contributor_id <> auth.uid()
+        and not exists(select 1 from food_diary.menu_decisions d where d.candidate_id = c.id)
+        and not exists(select 1 from food_diary.menu_votes v where v.candidate_id = c.id and v.voter_id = auth.uid())
+      order by c.created_at, c.id limit 20
+    ) pending), '[]'::jsonb),
     'menus', coalesce((select jsonb_agg(jsonb_build_object('id', m.id, 'name', m.name, 'prices',
         coalesce((select jsonb_agg(jsonb_build_object('krw', c.price_krw, 'approvedAt', d.reviewed_at)
           order by d.reviewed_at desc, d.candidate_id)
@@ -131,4 +149,58 @@ grant execute on function public.food_diary_propose_menu_price(uuid,text,integer
 
 revoke all on function public.food_diary_store_menus(uuid), public.food_diary_propose_menu(uuid,text) from public, anon;
 grant execute on function public.food_diary_store_menus(uuid), public.food_diary_propose_menu(uuid,text) to authenticated;
+create or replace function public.food_diary_vote_menu(store_input uuid, candidate_input uuid, agrees_input boolean)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  author uuid;
+  previous_vote boolean;
+begin
+  if auth.uid() is null then raise sqlstate 'PT401' using message = 'Login required'; end if;
+  select contributor_id into author from food_diary.menu_candidates
+    where id = candidate_input and store_id = store_input for update;
+  if not found or agrees_input is null then raise sqlstate 'PT400' using message = 'Invalid vote'; end if;
+  if author = auth.uid() then raise sqlstate 'PT403' using message = 'Self vote'; end if;
+  select agrees into previous_vote from food_diary.menu_votes
+    where candidate_id = candidate_input and voter_id = auth.uid();
+  if found then
+    if previous_vote <> agrees_input then raise sqlstate 'PT409' using message = 'Already voted'; end if;
+  elsif exists(select 1 from food_diary.menu_decisions where candidate_id = candidate_input) then
+    raise sqlstate 'PT409' using message = 'Review closed';
+  else
+    insert into food_diary.menu_votes(candidate_id, voter_id, agrees)
+      values(candidate_input, auth.uid(), agrees_input);
+  end if;
+  return public.food_diary_store_menus(store_input);
+end
+$$;
+revoke all on function public.food_diary_vote_menu(uuid,uuid,boolean) from public, anon;
+grant execute on function public.food_diary_vote_menu(uuid,uuid,boolean) to authenticated;
+
+create or replace function public.food_diary_search_stores(query_input text)
+returns jsonb language sql stable security definer set search_path = '' as $$
+  with query as (select lower(trim(query_input)) as term),
+  matches as (
+    select s.id, s.name, s.address, matched.menu, matched.price
+    from food_diary.stores s cross join query q
+    left join lateral (
+      select m.name as menu, latest.price
+      from food_diary.menus m
+      left join lateral (
+        select c.price_krw as price from food_diary.menu_decisions d
+        join food_diary.menu_candidates c on c.id = d.candidate_id
+        where d.approved and d.menu_id = m.id and c.price_krw is not null
+        order by d.reviewed_at desc, d.candidate_id limit 1
+      ) latest on true
+      where m.store_id = s.id and q.term <> '' and (
+        strpos(lower(m.name), q.term) > 0 or latest.price::text = regexp_replace(q.term, '[,원 ]', '', 'g'))
+      order by m.name, m.id limit 1
+    ) matched on true
+    where strpos(lower(s.name), q.term) > 0 or strpos(lower(s.address), q.term) > 0 or matched.menu is not null
+    order by s.name, s.address, s.id limit 20
+  )
+  select jsonb_build_object('stores', coalesce(jsonb_agg(jsonb_strip_nulls(to_jsonb(matches))
+    order by name, address, id), '[]'::jsonb)) from matches
+$$;
+revoke all on function public.food_diary_search_stores(text) from public, anon;
+grant execute on function public.food_diary_search_stores(text) to authenticated;
 commit;

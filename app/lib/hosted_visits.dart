@@ -208,7 +208,7 @@ class _HostedVisitsState extends State<HostedVisits> {
           FilledButton(onPressed: busy ? null : () => run(login), child: const Text('로그인')),
         ] else ...[
           TextField(controller: query, enabled: !busy, maxLength: 120,
-            decoration: const InputDecoration(labelText: '식당 이름 또는 주소'),
+            decoration: const InputDecoration(labelText: '식당 이름, 주소, 메뉴 또는 가격'),
             onChanged: (_) => setState(() { stores = null; selected = null; registering = false; }),
             onSubmitted: (_) => run(search)),
           OutlinedButton(onPressed: busy ? null : () => run(search), child: const Text('등록된 식당 검색')),
@@ -228,7 +228,10 @@ class _HostedVisitsState extends State<HostedVisits> {
           ],
           if (stores?.isNotEmpty == true) const Text('방문한 식당을 눌러 선택하세요.'),
           for (final store in stores ?? <Json>[])
-            ListTile(title: Text(store['name'] as String), subtitle: Text(store['address'] as String),
+            ListTile(title: Text(store['name'] as String), subtitle: Text([
+                store['address'], if (store['menu'] != null) store['menu'],
+                if (store['price'] != null) "${store['price']}원",
+              ].join(' · ')),
               onTap: busy ? null : () => setState(() { selected = store; stores = null; registering = false; })),
           if (selected != null) Text("선택한 식당 · ${selected!['name']}"),
           if (selected case final store?)

@@ -29,4 +29,15 @@ test('Workers runtime forwards authenticated visit creation to the Supabase RPC'
   assert.equal(upstream.url, 'https://project.example/rest/v1/rpc/food_diary_create_visit');
   assert.equal(upstream.auth, 'Bearer test');
   assert.equal(upstream.data.store_id_input, storeId);
+
+  const candidateId = crypto.randomUUID();
+  const vote = agrees => worker.dispatchFetch(`http://localhost/v1/stores/${storeId}/menus/votes`, {
+    method: 'POST',
+    headers: {Authorization:'Bearer test'},
+    body: JSON.stringify({candidateId, agrees}),
+  });
+  assert.equal((await vote('false')).status, 400);
+  assert.equal((await vote(false)).status, 200);
+  assert.equal(upstream.url, 'https://project.example/rest/v1/rpc/food_diary_vote_menu');
+  assert.deepEqual(upstream.data, {store_input:storeId, candidate_input:candidateId, agrees_input:false});
 });

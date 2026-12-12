@@ -2,7 +2,7 @@
 
 ## 진행 보고
 
-사용량은 사용자가 직접 확인합니다. 진행 보고에는 개발 결과와 사용자 조치가 필요한 사항을 남깁니다.
+사용량은 사용자가 직접 확인합니다. 비용 발생 작업은 보류합니다. 운영 SQL 실행과 사용자 화면 확인은 독립 작업을 진행한 뒤 일괄 안내합니다.
 
 ## 다른 PC에서 이어서 작업하기
 
@@ -29,7 +29,9 @@ npx --no-install wrangler deploy --dry-run --config .wrangler/hosted-ui/wrangler
 방문 상세 조회를 운영에 배포했습니다. 식당 메뉴 조회·제안 코드는 `db/menu-candidates.sql`을 사용합니다. 제안자는 자신의 대기 목록을 볼 수 있으며, 승인 전에는 공개 메뉴 목록에 들어가지 않습니다. 메뉴 조회와 제안은 운영에 배포했습니다. 검토용 SQL은 같은 파일의 최신 버전에 포함되어 있습니다. 운영자는 적용 후 SQL Editor에서 다음 조회로 제안을 식별합니다.
 
 ```sql
-select c.id, s.name as restaurant, s.address, c.name as proposed_menu, c.price_krw
+select c.id, s.name as restaurant, s.address, c.name as proposed_menu, c.price_krw,
+  (select count(*) from food_diary.menu_votes v where v.candidate_id = c.id and v.agrees) as agrees,
+  (select count(*) from food_diary.menu_votes v where v.candidate_id = c.id and not v.agrees) as disagrees
 from food_diary.menu_candidates c
 join food_diary.stores s on s.id = c.store_id
 left join food_diary.menu_decisions d on d.candidate_id = c.id
@@ -37,7 +39,7 @@ where d.candidate_id is null
 order by c.created_at, c.id;
 ```
 
-실제 제안을 검토한 뒤 SQL Editor에서 `select food_diary.review_menu_candidate('검토한 UUID', true);`를 실행하면 승인합니다. 반려는 두 번째 인수를 `false`로 지정합니다. 각 결정은 DB 역할, 시각, 결과를 기록하며 같은 결정을 재실행할 수 있습니다. 승인한 가격은 결정 시점과 함께 메뉴에 표시합니다. 교차 검증, 리뷰와 사진 업로드의 운영 연결은 후속 작업입니다.
+실제 제안을 검토한 뒤 SQL Editor에서 `select food_diary.review_menu_candidate('검토한 UUID', true);`를 실행하면 승인합니다. 반려는 두 번째 인수를 `false`로 지정합니다. 각 결정은 DB 역할, 시각, 결과를 기록하며 같은 결정을 재실행할 수 있습니다. 승인한 가격은 결정 시점과 함께 메뉴에 표시합니다. 메뉴와 최신 가격 검색, 제안별 1인 1표 검증은 로컬 테스트를 통과했습니다. 운영 SQL 일괄 반영 대기 목록에 `db/menu-candidates.sql`을 포함합니다. 새 환경의 적용 순서는 core.sql → supabase-visits.sql → register-store.sql → menu-candidates.sql입니다. 메뉴 검색과 교차 검증은 승인된 가격 검색, 다른 계정에서 의견 등록, 재조회 시 처리한 제안 제외 순으로 확인합니다. 리뷰와 사진 업로드의 운영 연결은 후속 작업입니다.
 
 ## 초기 개발 준비 기록
 

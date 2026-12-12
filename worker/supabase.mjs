@@ -15,8 +15,8 @@ export default {
       if (!env.SUPABASE_PUBLISHABLE_KEY?.startsWith('sb_publishable_')) return new Response(null, {status:503});
       return Response.json({project:new URL(env.SUPABASE_URL).origin, key:env.SUPABASE_PUBLISHABLE_KEY});
     }
-    const menuRoute = /^\/v1\/stores\/([^/]+)\/menus$/.exec(path);
-    const menus = menuRoute && uuid.test(menuRoute[1]) && ['POST', 'GET'].includes(request.method);
+    const menuRoute = /^\/v1\/stores\/([^/]+)\/menus(\/votes)?$/.exec(path);
+    const menus = menuRoute && uuid.test(menuRoute[1]) && (request.method === 'POST' || (!menuRoute[2] && request.method === 'GET'));
     const register = request.method === 'POST' && path === '/v1/stores';
     const search = request.method === 'GET' && path === '/v1/search';
     const list = request.method === 'GET' && path === '/v1/visits';
@@ -33,7 +33,15 @@ export default {
     if (menus) {
       payload = {store_input:menuRoute[1]};
       menuRpc = 'food_diary_store_menus';
-      if (request.method === 'POST') {
+      if (menuRoute[2]) {
+        const vote = await request.json().catch(() => null);
+        if (!uuid.test(vote?.candidateId) || typeof vote?.agrees !== 'boolean') {
+          return error(400, 'VALIDATION_ERROR', '확인할 메뉴와 의견을 확인해 주세요.');
+        }
+        menuRpc = 'food_diary_vote_menu';
+        payload.candidate_input = vote.candidateId;
+        payload.agrees_input = vote.agrees;
+      } else if (request.method === 'POST') {
         const data = await request.json().catch(() => null);
         if (typeof data?.name !== 'string' || !data.name.trim() || data.name.length > 120)
           return error(400, 'VALIDATION_ERROR', '메뉴 이름을 확인해 주세요.');
@@ -82,6 +90,8 @@ export default {
         body:JSON.stringify(payload),
       });
       if (response.status === 401 || response.status === 403) return error(response.status, 'UNAUTHORIZED', '접근 권한을 확인해 주세요.');
+      if (response.status === 409 && menuRpc === 'food_diary_vote_menu')
+        return error(409, 'VOTE_CLOSED', '이미 처리된 제안이에요. 메뉴를 다시 열어 주세요.');
       if (response.status === 409) return error(409, 'IDEMPOTENCY_CONFLICT', '다른 요청에서 사용한 키입니다.');
       if (response.status === 400) return error(400, 'VALIDATION_ERROR', '방문 입력값을 확인해 주세요.');
       if (!response.ok) throw Error();

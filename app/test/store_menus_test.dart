@@ -7,6 +7,29 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  testWidgets('vote once on another member’s suggestion', (tester) async {
+    final api = DiaryApi(Uri.parse('https://worker.example'), MockClient((request) async {
+      final voting = request.method == 'POST';
+      if (voting) {
+        expect(request.url.path, '/v1/stores/s1/menus/votes');
+        expect(jsonDecode(request.body), {'candidateId': 'c1', 'agrees': false});
+      }
+      return http.Response(jsonEncode({
+        'menus': [], 'submitted': [],
+        'toVerify': voting ? [] : [{'id': 'c1', 'name': 'Rice', 'priceKrw': 5000}],
+      }), 200);
+    }));
+    await tester.pumpWidget(MaterialApp(home: StoreMenus(api: api, store: {'id': 's1', 'name': 'Cafe'})));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('다른 회원의 메뉴 제안 확인'));
+    await tester.pumpAndSettle();
+    expect(find.text('Rice · 5000원'), findsOneWidget);
+    await tester.tap(find.text('달라요'));
+    await tester.pumpAndSettle();
+    expect(find.text('확인 의견을 저장했어요.'), findsOneWidget);
+    expect(find.text('달라요'), findsNothing);
+  });
+
   testWidgets('a suggested menu appears in the pending list', (tester) async {
     final api = DiaryApi(Uri.parse('https://worker.example'), MockClient((request) async {
       expect(request.url.path, '/v1/stores/store-one/menus');
