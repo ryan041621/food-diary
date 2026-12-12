@@ -5,6 +5,13 @@ alter table food_diary.members
   add column if not exists activity_region text check (length(activity_region) between 1 and 80),
   add column if not exists region_id uuid;
 
+-- Only a database operator assigns roles. No default accounts.
+create table if not exists food_diary.staff (
+  member_id uuid primary key references food_diary.members,
+  role text not null check(role in ('auditor','moderator'))
+);
+revoke all on food_diary.staff from public,anon,authenticated;
+
 create or replace function public.food_diary_profile()
 returns jsonb language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -13,7 +20,8 @@ declare
 begin
   if actor is null then raise sqlstate 'PT401'; end if;
   select jsonb_strip_nulls(jsonb_build_object('id',id,'nickname',nickname,'favoriteFood',favorite_food,
-    'activityRegion',activity_region,'regionId',region_id))
+    'activityRegion',activity_region,'regionId',region_id,
+    'moderationRole',(select role from food_diary.staff where member_id=actor)))
     into profile from food_diary.members where id=actor and profile_completed;
   return coalesce(profile,jsonb_build_object('needsNickname',true));
 end

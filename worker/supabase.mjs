@@ -48,7 +48,9 @@ export default {
     const block = ['PUT','DELETE'].includes(request.method) && /^\/v1\/members\/([^/]+)\/block$/.exec(path)?.[1];
     const blocks = request.method === 'GET' && path === '/v1/me/blocks';
     if (block && !uuid.test(block)) return error(400,'VALIDATION_ERROR','대상을 확인해 주세요.');
-    if (!social && !publicRead && !blocks && !block && !profile && !progress && !reviews && !saveReview && !changeReview && !photo && !menus && !register && !create && !search && !list && !read) return error(404, 'NOT_FOUND', '경로를 확인해 주세요.');
+    const adminList = request.method==='GET' && path==='/v1/admin/reports';
+    const moderate = request.method==='POST' && /^\/v1\/admin\/reports\/([^/]+)\/actions$/.exec(path)?.[1];
+    if (!adminList && !moderate && !social && !publicRead && !blocks && !block && !profile && !progress && !reviews && !saveReview && !changeReview && !photo && !menus && !register && !create && !search && !list && !read) return error(404, 'NOT_FOUND', '경로를 확인해 주세요.');
     const authorization = request.headers.get('authorization');
     if (((!publicRead && !listComments) || authorization !== null) && !/^Bearer \S+$/i.test(authorization ?? '')) return error(401, 'UNAUTHORIZED', '로그인이 필요합니다.');
     if (photo) {
@@ -57,6 +59,28 @@ export default {
     }
     let payload = list ? {} : {visit_id: id};
     let rpc;
+    if (adminList) {
+      const params = new URL(request.url).searchParams;
+      const status = params.get('status') ?? 'pending';
+      const cursor = params.get('cursor');
+      if (!['pending','closed'].includes(status) || (cursor !== null && !/^[1-9][0-9]{0,17}$/.test(cursor)))
+        return error(400,'VALIDATION_ERROR','조회 조건을 확인해 주세요.');
+      rpc='food_diary_admin_reports';
+      payload={status_input:status,cursor_input:cursor};
+    }
+    if (moderate) {
+      const key=request.headers.get('Idempotency-Key');
+      const data=await request.json().catch(()=>null);
+      if (!uuid.test(moderate) || !key || key.length<16 || key.length>128 ||
+        !['dismiss','hide','restore'].includes(data?.action) ||
+        typeof data.reason!=='string' || !data.reason.trim() || [...data.reason.trim()].length>1000 ||
+        !Number.isInteger(data.expectedVersion) || data.expectedVersion<1 || data.expectedVersion>=2147483647 ||
+        Object.keys(data).some(k=>!['action','reason','expectedVersion'].includes(k)))
+        return error(400,'VALIDATION_ERROR','조치와 처리 사유를 확인해 주세요.');
+      rpc='food_diary_moderate';
+      payload={report_input:moderate,action_input:data.action,reason_input:data.reason.trim(),
+        version_input:data.expectedVersion,key_input:key};
+    }
     if (reaction) {
       rpc='food_diary_react';
       payload={kind_input:reaction[3],target_input:reaction[2],enabled_input:request.method==='PUT'};
@@ -215,6 +239,9 @@ export default {
       if (response.status === 401 || response.status === 403) return error(response.status, 'UNAUTHORIZED', '접근 권한을 확인해 주세요.');
       if (response.status === 404 && (saveReview || changeReview))
         return error(404,'NOT_FOUND','방문 또는 리뷰를 찾을 수 없어요.');
+      if (moderate && response.status===409)
+        return error(409,'STALE_REPORT','이미 처리됐거나 상태가 변경됐어요. 목록을 새로고침해 주세요.');
+      if (moderate && response.status===404) return error(404,'NOT_FOUND','신고를 찾을 수 없어요.');
       if (response.status === 409 && saveReview)
         return error(409,'REVIEW_CONFLICT','이미 사용한 사진 또는 요청입니다. 저장된 리뷰를 확인해 주세요.');
       if (response.status === 409 && rpc === 'food_diary_vote_menu')
@@ -222,7 +249,7 @@ export default {
       if (response.status === 409) return error(409, 'IDEMPOTENCY_CONFLICT', '다른 요청에서 사용한 키입니다.');
       if (social && response.status===404) return error(404,'NOT_FOUND','더 이상 접근할 수 없어요.');
       if (block && response.status === 404) return error(404,'NOT_FOUND','회원을 찾을 수 없어요.');
-      if ((publicRead || block || social) && response.status === 400) return error(400,'VALIDATION_ERROR','요청 내용을 확인해 주세요.');
+      if ((publicRead || block || social || adminList || moderate) && response.status === 400) return error(400,'VALIDATION_ERROR','요청 내용을 확인해 주세요.');
       if (profile && response.status === 400) return error(400,'VALIDATION_ERROR','프로필 입력값을 확인해 주세요.');
       if (response.status === 400) return error(400, 'VALIDATION_ERROR', '방문 입력값을 확인해 주세요.');
       if (!response.ok) throw Error();

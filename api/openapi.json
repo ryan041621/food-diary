@@ -54,6 +54,7 @@
             "type": "string",
             "format": "uuid"
           },
+          "moderationRole": {"type":"string","enum":["auditor","moderator"]},
           "nickname": {
             "type": "string",
             "minLength": 1,
@@ -963,6 +964,13 @@
             "type": "string",
             "format": "uuid"
           },
+          "version": {"type":"integer","minimum":1},
+          "entityType": {"type":"string"},
+          "content": {"type":["string","null"]},
+          "reason": {"type":"string"},
+          "createdAt": {"type":"string","format":"date-time"},
+          "canRestore": {"type":"boolean"},
+          "history": {"type":"array","items":{"type":"object"}},
           "status": {
             "type": "string",
             "enum": [
@@ -4473,6 +4481,7 @@
         "operationId": "listReports",
         "summary": "관리자 신고 대기열",
         "parameters": [
+          {"name":"status","in":"query","schema":{"type":"string","enum":["pending","closed"]}},
           {
             "name": "cursor",
             "in": "query",

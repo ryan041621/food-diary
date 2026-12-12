@@ -61,6 +61,16 @@ test('Workers runtime forwards authenticated visit creation to the Supabase RPC'
   assert.equal(upstream.data.key_input,storeId);
   assert.equal((await social('reports','POST',{entityType:'review',entityId:storeId,reason:'spam'})).status,202);
   assert.equal(upstream.data.reason_input,'spam');
+  assert.equal((await social('admin/reports','GET',undefined,false)).status,401);
+  assert.equal((await social('admin/reports?status=closed&cursor=5','GET')).status,200);
+  assert.equal(upstream.url,'https://project.example/rest/v1/rpc/food_diary_admin_reports');
+  assert.deepEqual(upstream.data,{status_input:'closed',cursor_input:'5'});
+  const adminPath='admin/reports/'+storeId+'/actions';
+  const decision={action:'hide',expectedVersion:1,reason:'test'};
+  for (const invalid of [{reason:' '},{expectedVersion:0},{actor:storeId}])
+    assert.equal((await social(adminPath,'POST',{...decision,...invalid})).status,400);
+  assert.equal((await social(adminPath,'POST',decision)).status,200);
+  assert.deepEqual(upstream.data,{report_input:storeId,action_input:'hide',reason_input:'test',version_input:1,key_input:storeId});
 
   const progress = await worker.dispatchFetch('http://localhost/v1/me/progress',{headers:{Authorization:'Bearer test'}});
   assert.equal(progress.status,200);

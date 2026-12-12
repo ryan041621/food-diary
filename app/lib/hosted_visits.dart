@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'diary_api.dart';
 import 'growth_card.dart';
 import 'public_feed.dart';
+import 'report_queue.dart';
 import 'store_menus.dart';
 import 'visit_calendar.dart';
 import 'visit_reviews.dart';
@@ -305,6 +306,10 @@ class _HostedVisitsState extends State<HostedVisits> {
             Expanded(child: Text("${profile!['nickname']}님", style: Theme.of(context).textTheme.titleMedium)),
             TextButton(onPressed: busy ? null : () => setState(editProfile), child: const Text('프로필 수정')),
           ]),
+          if (profile?['moderationRole'] case final String role)
+            OutlinedButton(onPressed: busy ? null : () => Navigator.push(context,
+              MaterialPageRoute<void>(builder: (_) => ReportQueue(api: widget.api, canAct: role == 'moderator'))),
+              child: Text(role == 'moderator' ? '신고 검토' : '신고 감사')),
           GrowthCard(key: ValueKey(growthVersion), api: widget.api),
           TextField(controller: query, enabled: !busy, maxLength: 120,
             decoration: const InputDecoration(labelText: '식당 이름, 주소, 메뉴 또는 가격'),

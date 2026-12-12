@@ -59,3 +59,12 @@
 - `GET /v1/reviews/{id}/comments`는 리뷰의 공개 조건과 차단 관계를 확인하고 최신 댓글부터 20개씩 반환합니다. 다음 페이지에는 nextCursor를 cursor로 전달합니다. POST 요청은 body에 공백 제외 내용이 있는 500자 이내의 댓글을 받습니다.
 - `POST /v1/reports`는 entityType, entityId, reason을 받아 접근 가능한 대상의 신고를 접수합니다. 사유는 1~1,000자이며 성공 시 202와 신고 ID 및 상태만 반환합니다. 신고 자체로 대상을 숨기지 않습니다.
 - 댓글과 신고 POST에는 Idempotency-Key가 필요합니다. 회원별로 동일 키에 다른 내용이 들어오면 409를 반환합니다. 일반 회원은 신고 테이블에 직접 접근할 수 없습니다.
+
+### 신고 검토와 처리 이력
+
+권한은 비공개 food_diary.staff 테이블에서 조회합니다. 운영 DB 담당자가 계정을 확인한 뒤 별도로 역할을 부여해야 합니다. 초기 설치 시 지정된 관리자는 없으며 본인 프로필 변경 요청으로 역할을 설정할 수 없습니다.
+
+- auditor는 검토 대기와 처리 완료 내역을 조회합니다. moderator는 조회와 처리 모두 가능합니다. API는 요청마다 DB에서 권한을 확인합니다.
+- `GET /v1/admin/reports?status=pending` 또는 `status=closed`는 20건씩 반환합니다. 다음 요청의 cursor에 nextCursor를 전달합니다. 신고자의 ID, 결제액, 비공개·삭제 리뷰의 원문은 제공하지 않습니다.
+- `POST /v1/admin/reports/{reportId}/actions`는 Idempotency-Key와 action, reason, expectedVersion을 받습니다. 현재 제공하는 조치는 dismiss, hide, restore입니다. 숨김은 리뷰와 댓글에 적용하며, 해당 신고로 숨긴 콘텐츠만 복구할 수 있습니다. 숨김 해제는 작성자의 공개 범위와 삭제 상태를 유지합니다.
+- 처리는 신고 행 잠금, 버전 검사, 콘텐츠 상태 변경과 처리 근거 기록까지 한 트랜잭션입니다. 재시도는 최초 응답을 반환하고 오래된 버전이나 키 재사용 충돌은 409로 응답합니다.
