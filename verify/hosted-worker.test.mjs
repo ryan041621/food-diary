@@ -142,7 +142,7 @@ test('private R2 food photos validate, strip metadata and prevent replacement an
   const source = name => readFile(new URL('../worker/' + name, import.meta.url), 'utf8');
   const users = {a:crypto.randomUUID(), b:crypto.randomUUID()};
   const secret = 'a'.repeat(64);
-  let submitted, deleted = false;
+  let submitted, deleted = false, receiptPatch,ack;
   const worker = new Miniflare({
     compatibilityDate:'2026-07-30',
     modules:await Promise.all(['supabase.mjs','food-photos.mjs','visit-check.html'].map(async path =>
@@ -150,6 +150,17 @@ test('private R2 food photos validate, strip metadata and prevent replacement an
     bindings:{PHOTO_SIGNING_KEY:secret,SUPABASE_URL:'https://project.example',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test'},
     r2Buckets:['FOOD_PHOTOS'],
     outboundService:async request=>{
+      if(request.url.endsWith('/rpc/food_diary_receipt_owner'))
+        return Response.json(request.headers.get('authorization')==='Bearer a'?users.a:null);
+      if(request.url.endsWith('/rpc/food_diary_edit_expense')) {
+        const prior=receiptPatch?.patch_input.receiptUploadId;
+        receiptPatch=await request.json();
+        return Response.json({visit:{id:receiptPatch.visit_input},retired:prior?['receipt/'+users.a+'/'+prior+'.png']:[]});
+      }
+      if(request.url.endsWith('/rpc/food_diary_ack_receipts')){
+        ack=await request.json();
+        return new Response(null,{status:204});
+      }
       if(request.url.endsWith('/rpc/food_diary_submit_board')) return Response.json(await request.json());
       if(request.url.endsWith('/rpc/food_diary_board_owner')) return Response.json(request.headers.get('authorization')==='Bearer a'?users.a:null);
       if(request.url.endsWith('/rpc/food_diary_verify')) return Response.json(await request.json());
@@ -182,6 +193,26 @@ test('private R2 food photos validate, strip metadata and prevent replacement an
   for (const bad of [original.subarray(0,30), png([5,1,2,3,255]), png([0,1]), png(new Uint8Array(50000))]) {
     assert.equal((await send('a',bad)).status,400);
   }
+  const receipt=(user,body)=>worker.dispatchFetch('http://localhost/v1/receipts/'+id,{
+    method:body?'PUT':'GET',headers:{authorization:'Bearer '+user,'content-type':'image/png'},body});
+  const edit=(data,version='"0"',user='a')=>worker.dispatchFetch('http://localhost/v1/visits/'+id,{
+    method:'PATCH',headers:{authorization:'Bearer '+user,'If-Match':version},body:JSON.stringify(data)});
+  assert.equal((await edit({paidKrw:0},'bad')).status,400);
+  for (const bad of [{paidKrw:-1},{paidKrw:'10'},{receiptUploadId:[id]},{userId:id},{}])
+    assert.equal((await edit(bad)).status,400);
+  assert.equal((await receipt('a',original)).status,201);
+  assert.equal((await receipt('b')).status,404);
+  assert.equal((await edit({receiptUploadId:id},'"0"','b')).status,422);
+  assert.equal((await edit({receiptUploadId:id,paidKrw:0})).status,200);
+  assert.equal(receiptPatch.proof_input,createHmac('sha256',secret).update(['receipt',users.a,id,receiptPatch.hash_input].join(':')).digest('hex'));
+  const personal=await receipt('a');
+  assert.equal(personal.headers.get('cache-control'),'private, no-store');
+  assert.ok(!Buffer.from(await personal.arrayBuffer()).includes('private-location'));
+  const removed=await edit({receiptUploadId:null},'"1"');
+  assert.deepEqual(await removed.json(),{id});
+  assert.equal(receiptPatch.version_input,1);
+  assert.deepEqual(ack,{ids_input:[id]});
+  assert.equal((await receipt('a')).status,404);
   const board=(user,body)=>worker.dispatchFetch('http://localhost/v1/menu-boards/'+id,{
     method:body?'PUT':'GET',headers:{authorization:'Bearer '+user,'content-type':'image/png'},body});
   const propose=(user,ids)=>worker.dispatchFetch('http://localhost/v1/menu-submissions',{

@@ -89,6 +89,16 @@ class DiaryApi {
   Future<Json> verifyVisit(String visit, Json evidence) =>
       _json('PUT', '/visits/$visit/verification', data: evidence, key: requestKey());
 
+  Future<void> putReceipt(String id, MealPhoto photo) async {
+    await _request('PUT', origin.resolve('/v1/receipts/$id'),
+        bytes: photo.bytes, headers: {'Content-Type': photo.contentType});
+  }
+
+  Future<void> editExpense(String id, int version, Json patch) async {
+    await _request('PATCH', origin.resolve('/v1/visits/$id'), bytes: utf8.encode(jsonEncode(patch)),
+        headers: {'Content-Type': 'application/json', 'If-Match': '"$version"'});
+  }
+
   Future<void> putBoard(String id, MealPhoto photo) async {
     await _request('PUT',origin.resolve('/v1/menu-boards/$id'),
         bytes:photo.bytes,headers:{'Content-Type':photo.contentType});

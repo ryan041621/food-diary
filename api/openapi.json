@@ -456,6 +456,9 @@
       "Visit": {
         "type": "object",
         "properties": {
+          "storeName": {"type":"string"},
+          "expenseVersion": {"type":"integer","minimum":0},
+          "receiptUploadId": {"type":["string","null"],"format":"uuid"},
           "id": {
             "type": "string",
             "format": "uuid"
@@ -2650,11 +2653,33 @@
         }
       }
     },
+    "/receipts/{photoId}": {
+      "put": {
+        "operationId":"uploadPrivateReceipt",
+        "summary":"비공개 영수증 업로드",
+        "parameters":[{"name":"photoId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],
+        "requestBody":{"required":true,"content":{"image/png":{"schema":{"type":"string","format":"binary"}}}},
+        "responses":{"201":{"description":"저장됨"},"200":{"description":"같은 사진 재시도"},"409":{"description":"이미 사용한 ID"}}
+      },
+      "get": {
+        "operationId":"readPrivateReceipt",
+        "summary":"내 방문에 연결된 영수증 조회",
+        "parameters":[{"name":"photoId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],
+        "responses":{"200":{"description":"영수증","content":{"image/png":{"schema":{"type":"string","format":"binary"}}}},"404":{"description":"조회 불가"}}
+      }
+    },
     "/visits/{visitId}": {
+      "get": {
+        "operationId":"getOwnVisit",
+        "summary":"영수증 ID와 지출 버전을 포함한 내 방문 조회",
+        "parameters":[{"name":"visitId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],
+        "responses":{"200":{"description":"방문 상세","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Visit"}}}},"404":{"description":"조회 불가"}}
+      },
       "patch": {
         "operationId": "updateVisit",
         "summary": "개인 지출·영수증 수정",
         "parameters": [
+          {"name":"If-Match","in":"header","required":true,"description":"큰따옴표로 감싼 expenseVersion","schema":{"type":"string"}},
           {
             "name": "visitId",
             "in": "path",

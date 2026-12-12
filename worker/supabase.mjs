@@ -31,6 +31,8 @@ export default {
     const error = (status, code, message) => Response.json({code, message, requestId}, {status});
     const photo = ['GET','PUT'].includes(request.method) && path === '/v1/food-photos/' + id && uuid.test(id);
     const board = ['GET','PUT'].includes(request.method) && path==='/v1/menu-boards/'+id && uuid.test(id);
+    const receipt = ['GET','PUT'].includes(request.method) && path==='/v1/receipts/'+id && uuid.test(id);
+    const expense = request.method==='PATCH' && path==='/v1/visits/'+id && uuid.test(id);
     const submitMenu = request.method==='POST' && path==='/v1/menu-submissions';
     const menuQueue = request.method==='GET' && path==='/v1/admin/menus';
     const decideMenu = request.method==='POST' && path==='/v1/admin/menus/'+id && uuid.test(id);
@@ -61,11 +63,11 @@ export default {
     const verify = request.method==='PUT' && /^\/v1\/visits\/([^/]+)\/verification$/.exec(path)?.[1];
     const ranking = request.method==='GET' && path==='/v1/rankings';
     const regions = request.method==='GET' && path==='/v1/ranking-regions';
-    if (!board && !submitMenu && !menuQueue && !decideMenu && !ranking && !regions && !uuid.test(capture || verify) && !notices && !appeal && !resolveAppeal && !adminList && !moderate && !social && !publicRead && !blocks && !block && !profile && !progress && !reviews && !saveReview && !changeReview && !photo && !menus && !register && !create && !search && !list && !read) return error(404, 'NOT_FOUND', '경로를 확인해 주세요.');
+    if (!receipt && !expense && !board && !submitMenu && !menuQueue && !decideMenu && !ranking && !regions && !uuid.test(capture || verify) && !notices && !appeal && !resolveAppeal && !adminList && !moderate && !social && !publicRead && !blocks && !block && !profile && !progress && !reviews && !saveReview && !changeReview && !photo && !menus && !register && !create && !search && !list && !read) return error(404, 'NOT_FOUND', '경로를 확인해 주세요.');
     const authorization = request.headers.get('authorization');
     if (((!ranking && !regions && !publicRead && !listComments) || authorization !== null) && !/^Bearer \S+$/i.test(authorization ?? '')) return error(401, 'UNAUTHORIZED', '로그인이 필요합니다.');
-    if (photo || board) {
-      try { return await privatePhoto(request,env,id.toLowerCase(),error,board?"menu":"food"); }
+    if (photo || board || receipt) {
+      try { return await privatePhoto(request,env,id.toLowerCase(),error,receipt?"receipt":board?"menu":"food"); }
       catch { return error(503,'PHOTO_UNAVAILABLE','사진 저장소에 연결할 수 없어요.'); }
     }
     let payload = list ? {} : {visit_id: id};
@@ -251,6 +253,21 @@ export default {
     try {
       const project = new URL(env.SUPABASE_URL);
       if (project.protocol !== 'https:' || !env.SUPABASE_PUBLISHABLE_KEY) throw Error();
+      if (expense) {
+        const patch=await request.json().catch(()=>null);
+        const version=request.headers.get('If-Match')?.match(/^"(0|[1-9][0-9]{0,9})"$/)?.[1];
+        if (!version || Number(version)>2147483647 || !patch || !Object.keys(patch).length
+          || Object.keys(patch).some(k=>!['paidKrw','receiptUploadId'].includes(k))
+          || (patch.paidKrw!=null && (!Number.isInteger(patch.paidKrw) || patch.paidKrw<0 || patch.paidKrw>2147483647))
+          || (patch.receiptUploadId!=null && (typeof patch.receiptUploadId!=='string' || !uuid.test(patch.receiptUploadId))))
+          return error(400,'VALIDATION_ERROR','결제액과 영수증 입력을 확인해 주세요.');
+        const proof=patch.receiptUploadId
+          ? await photoProof(request,env,patch.receiptUploadId.toLowerCase(),error,false,'receipt')
+          : {hash_input:null,proof_input:null};
+        if (proof instanceof Response) return proof;
+        rpc='food_diary_edit_expense';
+        payload={visit_input:id,version_input:Number(version),patch_input:patch,...proof};
+      }
       if (menuQueue) {
         rpc='food_diary_menu_queue';
         payload={};
@@ -339,6 +356,8 @@ export default {
         body:JSON.stringify(payload),
       });
       if (response.status === 401 || response.status === 403) return error(response.status, 'UNAUTHORIZED', '접근 권한을 확인해 주세요.');
+      if (expense && response.status===409) return error(409,'EXPENSE_CONFLICT','방문 정보가 변경됐거나 이미 사용한 영수증입니다. 다시 불러와 주세요.');
+      if (expense && response.status===404) return error(404,'NOT_FOUND','방문 기록을 찾을 수 없어요.');
       if ((decideMenu || submitMenu) && response.status===404) return error(404,'NOT_FOUND','식당 또는 제안을 찾을 수 없어요.');
       if (decideMenu && response.status===409) return error(409,'MENU_CLOSED','이미 처리된 제안입니다.');
       if (submitMenu && response.status===409) return error(409,'MENU_CONFLICT','이미 제출한 메뉴 또는 사진을 확인해 주세요.');
@@ -365,6 +384,21 @@ export default {
       if (!response.ok) throw Error();
       if (block || reaction) return new Response(null,{status:204});
       const visit = await response.json();
+      if (expense) {
+        // Retry unconfirmed erasures on later edits. Retired IDs cannot be reattached.
+        const keys=(visit.retired ?? []).filter(key=>/^receipt\/[a-f0-9-]{36}\/[a-f0-9-]{36}\.png$/.test(key));
+        if (keys.length && env.FOOD_PHOTOS) {
+          try {
+            await env.FOOD_PHOTOS.delete(keys);
+            await fetch(new URL('/rest/v1/rpc/food_diary_ack_receipts',project.origin),{
+              method:'POST',redirect:'manual',
+              headers:{authorization,apikey:env.SUPABASE_PUBLISHABLE_KEY,'content-type':'application/json'},
+              body:JSON.stringify({ids_input:keys.map(key=>key.split('/')[2].slice(0,-4))}),
+            });
+          } catch { /* Access was already revoked in the database. */ }
+        }
+        return Response.json(visit.visit,{headers:{'cache-control':'private, no-store'}});
+      }
       if (publicRead) {
         const item = visit.items[0];
         if (detail && (!item || item.id !== detail[1].toLowerCase()))

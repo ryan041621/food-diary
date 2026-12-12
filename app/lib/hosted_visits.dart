@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
 import 'growth_card.dart';
+import 'expense_editor.dart';
 import 'menu_queue.dart';
 import 'rankings.dart';
 import 'public_feed.dart';
@@ -184,7 +185,7 @@ class _HostedVisitsState extends State<HostedVisits> {
     await Navigator.push(context, MaterialPageRoute<void>(
       builder: (_) => VisitCalendar(api: widget.api, initialMonth: month),
     ));
-    if (mounted && widget.api.reviewsEnabled) setState(() => growthVersion++);
+    if (mounted) await run(loadRecent);
   }
 
   Future<void> chooseDate() async {
@@ -248,7 +249,7 @@ class _HostedVisitsState extends State<HostedVisits> {
     final paid = visit['paidKrw'];
     setState(() => busy = false);
     var viewedReviews = false;
-    await showDialog<void>(
+    final edit = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('방문 상세'),
@@ -258,6 +259,9 @@ class _HostedVisitsState extends State<HostedVisits> {
           Text(paid == null ? '결제액 미입력' : '결제액 · ${paid}원'),
         ]),
         actions: [
+          if (visit['expenseVersion'] != null)
+            TextButton(onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('내 지출 수정')),
           if (widget.api.reviewsEnabled)
             TextButton(onPressed: () {
               viewedReviews = true;
@@ -269,6 +273,14 @@ class _HostedVisitsState extends State<HostedVisits> {
       ),
     );
     if (mounted && viewedReviews) setState(() => growthVersion++);
+    if (mounted && edit == true) {
+      final changed = await Navigator.push<bool>(context, MaterialPageRoute<bool>(
+        builder: (_) => ExpenseEditor(api: widget.api, visitId: id)));
+      if (mounted && changed == true) {
+        message = '지출을 저장했어요.';
+        await loadRecent();
+      }
+    }
   }
 
   @override

@@ -8,7 +8,7 @@ PostgreSQL/Supabase 기준입니다. [핵심 SQL](../db/core.sql)은 실제로 �
 | stores / menus | 음식점 고유 UUID와 독립 출처. 메뉴가 참조하는 가게와 리뷰의 가게 일치. 위치·주소 버전, 중복 병합, 영업 상태와 지역 트리 필요. | 기본 테이블, 위치와 변경 이력 추가 |
 | visits | 사용자·음식점, 사용자 기록일과 보상 기준일, 검증 상태, 결제 총액 1개. 리뷰 1:N. 영수증은 방문과 연결. | 기본 테이블, 제한된 위치 증거와 병합 기록 추가 |
 | reviews / food_assets | 별점 1~5, 음식 사진 정확히 하나, 공개 범위, 삭제일. 음식 사진은 소유자가 일치하고 검증 완료된 자산만 연결. | 기본 테이블, 사진 교체와 이력 처리 추가 |
-| uploads / visit_attachments | 예약 → 업로드 → 검증 → 사용 상태. 영수증 최대 하나, 메뉴판은 여러 장. 유형별 접근 및 소비 규칙. | 후속 |
+| receipts / menu_boards | 방문당 영수증 한 장, 제안별 메뉴판 최대 여섯 장. 서명과 읽기 권한 분리. | [영수증](../db/receipts.sql) · [메뉴판](../db/menu-boards.sql) |
 | menu_submissions / menu_price_history / verification_votes | 이름·가격 수정 후보, 비동기 AI 작업, 후보 버전과 독립 검증자 조합당 1표. 승인된 기간별 가격만 이력 추가. | 후속 |
 | visit_xp_days / visit_xp_slots / visit_xp_ledger | 사용자·기준일 락, 1~5 슬롯, 방문마다 base·gps_bonus·revoked 이벤트 유형당 1회. | 기본 테이블 및 지급 함수 |
 | contribution_xp / mission_progress / badges / titles | 승인된 기여와 시스템 이벤트로 지급. 회원·규칙 버전·근거 키로 재실행 중복 방지. 취소는 역분개. | 후속 |

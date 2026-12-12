@@ -74,7 +74,7 @@ async function photoLocation(request, env, id, error, kind) {
   const project = new URL(env.SUPABASE_URL);
   if (project.protocol !== 'https:') throw Error();
   const reading = request.method === 'GET';
-  const path = reading ? '/rest/v1/rpc/food_diary_'+(kind==='menu'?'board':'photo')+'_owner' : '/auth/v1/user';
+  const path = reading ? '/rest/v1/rpc/food_diary_'+({menu:'board',food:'photo',receipt:'receipt'}[kind])+'_owner' : '/auth/v1/user';
   const session = await fetch(new URL(path,project.origin), {
     method:reading ? 'POST' : 'GET', redirect:'manual',
     headers:{authorization:request.headers.get('authorization'),apikey:env.SUPABASE_PUBLISHABLE_KEY,
@@ -103,7 +103,7 @@ export async function photoProof(request, env, id, error, capture=false, kind='f
   const key = await crypto.subtle.importKey('raw',encoder.encode(env.PHOTO_SIGNING_KEY),
     {name:'HMAC',hash:'SHA-256'},false,['sign']);
   const parts = capture ? ['capture',location.owner,id,photo.uploaded.getTime()] : [location.owner,id,hash];
-  if (kind==='menu') parts.unshift('menu');
+  if (kind!=='food') parts.unshift(kind);
   const proof = await crypto.subtle.sign('HMAC',key,encoder.encode(parts.join(':')));
   const hex = Array.from(new Uint8Array(proof),b=>b.toString(16).padStart(2,'0')).join('');
   return capture ? {uploaded_input:photo.uploaded.getTime(),signature_input:hex} : {hash_input:hash,proof_input:hex};

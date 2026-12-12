@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
 import 'visit_reviews.dart';
+import 'expense_editor.dart';
 import 'food_photo.dart';
 
 class VisitCalendar extends StatefulWidget {
@@ -193,6 +194,22 @@ class _VisitCalendarState extends State<VisitCalendar> {
                                 ? () => openReviews(visit)
                                 : null,
                             title: Text(visit['storeName'] as String),
+                            subtitle: TextButton(
+                              onPressed: () async {
+                                final changed = await Navigator.push<bool>(
+                                  context,
+                                  MaterialPageRoute<bool>(
+                                    builder: (_) => ExpenseEditor(
+                                      api: widget.api,
+                                      visitId: visit['id'] as String,
+                                    ),
+                                  ),
+                                );
+                                if (mounted && changed == true)
+                                  setState(() => records = null);
+                              },
+                              child: const Text('내 지출 수정'),
+                            ),
                             trailing: Text(
                               visit['paidKrw'] == null
                                   ? '결제액 미입력'
