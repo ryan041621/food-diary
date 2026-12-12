@@ -242,6 +242,7 @@
       "Menu": {
         "type": "object",
         "properties": {
+          "averageRating":{"type":["number","null"],"minimum":1,"maximum":5},
           "id": {
             "type": "string",
             "format": "uuid"
@@ -457,6 +458,7 @@
         "type": "object",
         "properties": {
           "storeName": {"type":"string"},
+          "storeAddress": {"type":"string"},
           "expenseVersion": {"type":"integer","minimum":0},
           "receiptUploadId": {"type":["string","null"],"format":"uuid"},
           "id": {
@@ -1914,6 +1916,39 @@
             }
           }
         }
+      }
+    },
+    "/admin/stores": {
+      "get": {
+        "operationId":"storeHistory",
+        "summary":"식당 변경 이력 최근 50건",
+        "parameters":[{"name":"q","in":"query","schema":{"type":"string","maxLength":120}}],
+        "responses":{"200":{"description":"변경 이력"},"403":{"description":"검토·감사 권한 필요"}}
+      }
+    },
+    "/admin/stores/{storeId}": {
+      "post": {
+        "operationId":"changeStore",
+        "summary":"식당 중복 병합·주소 이전·폐업 처리",
+        "parameters":[
+          {"name":"storeId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},
+          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":16,"maxLength":128}}
+        ],
+        "requestBody":{"required":true,"content":{"application/json":{"schema":{
+          "type":"object","required":["action","reason"],"additionalProperties":false,
+          "properties":{
+            "action":{"type":"string","enum":["merge","move","close"]},
+            "targetId":{"type":"string","format":"uuid"},
+            "address":{"type":"string","minLength":1,"maxLength":240},
+            "reason":{"type":"string","minLength":1,"maxLength":500}
+          },
+          "oneOf":[
+            {"properties":{"action":{"const":"merge"}},"required":["targetId"],"not":{"required":["address"]}},
+            {"properties":{"action":{"const":"move"}},"required":["address"],"not":{"required":["targetId"]}},
+            {"properties":{"action":{"const":"close"}},"not":{"anyOf":[{"required":["address"]},{"required":["targetId"]}]}}
+          ]
+        }}}},
+        "responses":{"200":{"description":"처리 결과"},"403":{"description":"검토 권한 필요"},"409":{"description":"중복 주소 또는 처리 충돌"}}
       }
     },
     "/stores/{storeId}": {

@@ -22,7 +22,7 @@ $$;
 
 create or replace function public.food_diary_visit(visit_id uuid)
 returns jsonb language sql stable security definer set search_path='' as $$
-  select jsonb_build_object('id',v.id,'storeId',v.store_id,'storeName',s.name,'recordedDate',v.recorded_date,
+  select jsonb_build_object('id',v.id,'storeId',v.store_id,'storeName',s.name,'storeAddress',s.address,'recordedDate',v.recorded_date,
     'paidKrw',v.paid_krw,'verification',v.verification,'expenseVersion',v.expense_version,'receiptUploadId',r.id)
   from food_diary.visits v join food_diary.stores s on s.id=v.store_id
     left join food_diary.receipts r on r.visit_id=v.id and r.member_id=v.member_id and r.retired_at is null

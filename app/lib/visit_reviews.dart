@@ -35,6 +35,7 @@ class _VisitReviewsState extends State<VisitReviews> {
   String key = requestKey();
   bool busy = false;
   String message = '';
+  String? storeNote;
   bool reload = false;
 
   @override
@@ -72,6 +73,12 @@ class _VisitReviewsState extends State<VisitReviews> {
       "/stores/${widget.visit['storeId']}/menus",
     );
     menus = objects(catalog['menus']);
+    final state = const {
+      'closed': '폐업',
+      'merged': '병합',
+      'moved': '이전',
+    }[catalog['state']];
+    storeNote = state == null ? null : "${catalog['address']} · $state 전 방문 기록";
     reload = false;
   }
 
@@ -234,6 +241,7 @@ class _VisitReviewsState extends State<VisitReviews> {
           padding: const EdgeInsets.all(16),
           children: [
             Text("방문 날짜 · ${widget.visit['recordedDate']}"),
+            if (storeNote != null) Text(storeNote!),
             if (status == 'verified') const Text('인증된 방문'),
             if (status == 'pending') const Text('재방문 검토 중'),
             if (busy) const LinearProgressIndicator(),
@@ -289,6 +297,7 @@ class _VisitReviewsState extends State<VisitReviews> {
                 child: Text(photo == null ? '음식 사진 1장 선택' : '사진 교체'),
               ),
               if (widget.visit['recordedDate'] == koreanDate(DateTime.now()) &&
+                  storeNote == null &&
                   status == 'general') ...[
                 const Text(
                   '방문 인증은 선택 사항이에요. 촬영 시 위치를 한 번 확인하고 저장할 때 거리 판정에만 사용해요. 5분 안에 저장해 주세요.',

@@ -74,7 +74,9 @@ void main() {
     await tester.tap(find.text('선택'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(1), '1000');
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('새 방문 저장'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('새 방문 저장'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Meal Cafe · $previousMonth'));

@@ -45,6 +45,8 @@ begin
     return prior.menu_id;
   end if;
   if approve_input then
+    perform 1 from food_diary.stores where id=candidate.store_id and state='active' for share;
+    if not found then raise sqlstate 'PT410'; end if;
     perform pg_advisory_xact_lock(hashtext(candidate.store_id::text), hashtext(lower(trim(candidate.name))));
     select id into menu_result from food_diary.menus where store_id = candidate.store_id
       and lower(trim(name)) = lower(trim(candidate.name)) order by id limit 1;
@@ -73,12 +75,22 @@ revoke all on food_diary.menu_votes from public, anon, authenticated;
 create index if not exists public_review_ratings on food_diary.reviews(store_id,menu_id,stars)
   where visibility = 'public' and deleted_at is null;
 
+-- Old menu IDs stay valid for historical visits. Active menus also collect
+-- ratings and price decisions for equivalent names at their retired aliases.
+create or replace view food_diary.equivalent_menus as
+  select m.id current_id,old.id historical_id
+  from food_diary.menus m join food_diary.stores a on a.canonical_id=m.store_id
+  join food_diary.menus old on old.store_id=a.id and lower(trim(old.name))=lower(trim(m.name))
+  union all select id,id from food_diary.menus;
+revoke all on food_diary.equivalent_menus from public,anon,authenticated;
+
 create or replace function public.food_diary_store_menus(store_input uuid)
 returns jsonb language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
     'priceProposalsEnabled', true,
+    'address',address,'state',state,
     'storeAverage', (select round(avg(r.stars),1) from food_diary.reviews r
-      where r.store_id = store_input and r.visibility = 'public' and r.deleted_at is null and r.hidden_at is null),
+      where food_diary.store_identity(r.store_id) = food_diary.store_identity(store_input) and r.visibility = 'public' and r.deleted_at is null and r.hidden_at is null),
     'toVerify', coalesce((select jsonb_agg(to_jsonb(pending) order by pending.id) from (
       select c.id, c.name, c.price_krw as "priceKrw"
       from food_diary.menu_candidates c
@@ -89,12 +101,12 @@ returns jsonb language sql stable security definer set search_path = '' as $$
     ) pending), '[]'::jsonb),
     'menus', coalesce((select jsonb_agg(jsonb_build_object('id', m.id, 'name', m.name,
         'average', (select round(avg(r.stars),1) from food_diary.reviews r
-          where r.store_id = store_input and r.menu_id = m.id and r.visibility = 'public' and r.deleted_at is null and r.hidden_at is null),
+          where r.menu_id in (select historical_id from food_diary.equivalent_menus where current_id=m.id) and r.visibility = 'public' and r.deleted_at is null and r.hidden_at is null),
         'prices',
         coalesce((select jsonb_agg(jsonb_build_object('krw', c.price_krw, 'approvedAt', d.reviewed_at)
           order by d.reviewed_at desc, d.candidate_id)
           from food_diary.menu_decisions d join food_diary.menu_candidates c on c.id = d.candidate_id
-          where d.menu_id = m.id and d.approved and c.price_krw is not null), '[]'::jsonb))
+          where d.menu_id in (select historical_id from food_diary.equivalent_menus where current_id=m.id) and d.approved and c.price_krw is not null), '[]'::jsonb))
         order by m.name, m.id)
       from food_diary.menus m where store_id = store_input), '[]'::jsonb),
     'submitted', coalesce((select jsonb_agg(jsonb_build_object('id', id, 'name', name, 'priceKrw', price_krw) order by created_at desc, id)
@@ -197,14 +209,16 @@ returns jsonb language sql stable security definer set search_path = '' as $$
       left join lateral (
         select c.price_krw as price from food_diary.menu_decisions d
         join food_diary.menu_candidates c on c.id = d.candidate_id
-        where d.approved and d.menu_id = m.id and c.price_krw is not null
+        where d.approved and d.menu_id in (select historical_id from food_diary.equivalent_menus where current_id=m.id) and c.price_krw is not null
         order by d.reviewed_at desc, d.candidate_id limit 1
       ) latest on true
       where m.store_id = s.id and q.term <> '' and (
         strpos(lower(m.name), q.term) > 0 or latest.price::text = regexp_replace(q.term, '[,원 ]', '', 'g'))
       order by m.name, m.id limit 1
     ) matched on true
-    where strpos(lower(s.name), q.term) > 0 or strpos(lower(s.address), q.term) > 0 or matched.menu is not null
+    where s.state='active' and (strpos(lower(s.name), q.term) > 0 or strpos(lower(s.address), q.term) > 0
+      or matched.menu is not null or exists(select from food_diary.stores a where a.canonical_id=s.id
+        and (strpos(lower(a.name),q.term)>0 or strpos(lower(a.address),q.term)>0)))
     order by s.name, s.address, s.id limit 20
   )
   select jsonb_build_object('stores', coalesce(jsonb_agg(jsonb_strip_nulls(to_jsonb(matches))

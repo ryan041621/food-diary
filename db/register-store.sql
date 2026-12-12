@@ -1,4 +1,13 @@
 begin;
+alter table food_diary.stores add column if not exists state text not null default 'active'
+  check(state in ('active','merged','moved','closed'));
+alter table food_diary.stores add column if not exists canonical_id uuid references food_diary.stores;
+create index if not exists store_aliases on food_diary.stores(canonical_id) where canonical_id is not null;
+create or replace function food_diary.store_identity(source uuid)
+returns uuid language sql stable set search_path='' as $$
+  select coalesce(canonical_id,id) from food_diary.stores where id=source
+$$;
+revoke all on function food_diary.store_identity(uuid) from public,anon,authenticated;
 
 create or replace function public.food_diary_register_store(name_input text, address_input text)
 returns jsonb language plpgsql security definer set search_path = '' as $$
@@ -15,7 +24,11 @@ begin
   perform pg_advisory_xact_lock(hashtext(lower(store_name)), hashtext(lower(store_address)));
   select * into saved from food_diary.stores
     where lower(trim(name)) = lower(store_name) and lower(trim(address)) = lower(store_address)
-    order by id limit 1;
+    order by (state='active') desc,id limit 1;
+  if saved.canonical_id is not null then
+    select * into saved from food_diary.stores where id=saved.canonical_id;
+  end if;
+  if saved.state='closed' then raise sqlstate 'PT410'; end if;
   if saved.id is null then
     insert into food_diary.stores(name, address, origin)
     values (store_name, store_address, 'user_observed') returning * into saved;

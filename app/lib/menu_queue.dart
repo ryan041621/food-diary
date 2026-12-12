@@ -108,6 +108,8 @@ class _MenuQueueState extends State<MenuQueue> {
               "${item['address']}\n${item['priceKrw'] == null ? '가격 미입력' : "${item['priceKrw']}원"} · 동의 ${item['agreements']} · 이견 ${item['disagreements']}",
             ),
             children: [
+              if ((item['storeState'] ?? 'active') != 'active')
+                const Text('이전·병합·폐업 처리된 식당으로 반려만 가능합니다.'),
               for (final id in item['boardIds'] as List)
                 BoardPreview(
                   key: ValueKey(id),
@@ -116,7 +118,10 @@ class _MenuQueueState extends State<MenuQueue> {
                 ),
               Wrap(
                 children: [
-                  for (final approve in [false, true])
+                  for (final approve in [
+                    false,
+                    if ((item['storeState'] ?? 'active') == 'active') true,
+                  ])
                     TextButton(
                       onPressed: busy ? null : () => decide(item, approve),
                       child: Text(approve ? '승인' : '반려'),

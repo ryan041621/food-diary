@@ -96,7 +96,7 @@ begin
         cos(radians(lat_input))*cos(radians(loc.latitude))*sin(radians(lon_input-loc.longitude)/2)^2
           <= sin(100.0/(2*6371000))^2 then
     if exists(select from food_diary.captures c join food_diary.visits prev on prev.id=c.visit_id
-      where c.member_id=actor and c.outcome='verified' and prev.store_id=v.store_id
+      where c.member_id=actor and c.outcome='verified' and food_diary.store_identity(prev.store_id)=food_diary.store_identity(v.store_id)
       and abs(extract(epoch from c.issued_at-ticket.issued_at))<7200) then
       outcome_value := 'pending';
     else

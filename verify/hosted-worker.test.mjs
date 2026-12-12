@@ -55,6 +55,18 @@ test('Workers runtime forwards authenticated visit creation to the Supabase RPC'
   assert.equal((await social('visits/'+storeId+'/capture-token','POST',{})).status,201);
   assert.equal(upstream.url,'https://project.example/rest/v1/rpc/food_diary_capture');
   assert.equal((await social('visits/'+storeId+'/verification','PUT',{})).status,400);
+  assert.equal((await social('stores/'+storeId,'GET',undefined,false)).status,200);
+  assert.equal(upstream.url,'https://project.example/rest/v1/rpc/food_diary_store_detail');
+  assert.equal((await social('admin/stores','GET',undefined,false)).status,401);
+  assert.equal((await social('admin/stores?q=cafe','GET')).status,200);
+  assert.deepEqual(upstream.data,{query_input:'cafe'});
+  const changeStore=data=>social('admin/stores/'+storeId,'POST',{reason:'checked',...data});
+  for (const bad of [{action:'merge',targetId:storeId},{action:'move'},{action:'close',address:'x'},{action:'close',reason:' '}])
+    assert.equal((await changeStore(bad)).status,400);
+  const targetId=crypto.randomUUID();
+  assert.equal((await changeStore({action:'merge',targetId})).status,200);
+  assert.deepEqual(upstream.data,{source_input:storeId,action_input:'merge',target_input:targetId,
+    address_input:null,reason_input:'checked',key_input:storeId});
   const ranking = path=>social(path,'GET',undefined,false);
   for (const path of ['rankings','rankings?period=year','rankings?period=week&asOf=2026-02-29','ranking-regions?parentId=invalid'])
     assert.equal((await ranking(path)).status,400);

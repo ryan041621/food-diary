@@ -119,6 +119,7 @@ class _StoreMenusState extends State<StoreMenus> {
       if (catalog == null && !busy)
         OutlinedButton(onPressed: load, child: const Text('다시 불러오기')),
       if (catalog case final data?) ...[
+        if(data['address'] case final String address) Text(address),
         if (data['storeAverage'] case final num rating)
           Text('식당 평균 ★ ${rating.toStringAsFixed(1)}', style: Theme.of(context).textTheme.titleMedium),
         const Text('등록된 메뉴'),

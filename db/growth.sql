@@ -47,7 +47,7 @@ language sql stable set search_path='' as $$
     ('monthly_stores','이번 달 식당 10곳 기록',date_trunc('month',today::timestamp)::date,10,300,1),
     ('monthly_contributions','이번 달 서로 다른 메뉴 10개 승인',date_trunc('month',today::timestamp)::date,10,300,1)
   ), places as (
-    select distinct r.store_id,(r.created_at at time zone 'Asia/Seoul')::date as day
+    select distinct food_diary.store_identity(r.store_id) as store_id,(r.created_at at time zone 'Asia/Seoul')::date as day
     from food_diary.reviews r where r.member_id=actor
       and r.created_at >= ((select min(starts) from rules)::timestamp at time zone 'Asia/Seoul')
       and r.created_at < ((today+1)::timestamp at time zone 'Asia/Seoul')
@@ -102,7 +102,7 @@ alter table food_diary.menus add column if not exists specialty text
 create or replace function food_diary.specialties(actor uuid)
 returns table(field text,places integer,target integer,version integer)
 language sql stable set search_path='' as $$
-  select lower(trim(coalesce(m.specialty,m.name))),count(distinct v.store_id)::integer,3,1
+  select lower(trim(coalesce(m.specialty,m.name))),count(distinct food_diary.store_identity(v.store_id))::integer,3,1
   from food_diary.visits v join food_diary.reviews r on r.visit_id=v.id
   join food_diary.menus m on m.id=r.menu_id
   where v.member_id=actor and v.verification='verified' and r.deleted_at is null and r.hidden_at is null

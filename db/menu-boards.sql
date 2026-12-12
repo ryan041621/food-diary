@@ -82,7 +82,7 @@ begin
   if not exists(select from food_diary.staff where member_id=auth.uid() and role='moderator')
     then raise sqlstate 'PT403'; end if;
   return jsonb_build_object('items',coalesce((select jsonb_agg(to_jsonb(q) order by q."createdAt",q.id) from (
-    select c.id,c.created_at as "createdAt",s.name as "storeName",s.address,c.name,c.price_krw as "priceKrw",
+    select c.id,c.created_at as "createdAt",s.name as "storeName",s.address,s.state as "storeState",c.name,c.price_krw as "priceKrw",
       array(select id from food_diary.menu_boards where candidate_id=c.id order by position) as "boardIds",
       (select count(*) from food_diary.menu_votes where candidate_id=c.id and agrees) as agreements,
       (select count(*) from food_diary.menu_votes where candidate_id=c.id and not agrees) as disagreements

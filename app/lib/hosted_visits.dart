@@ -8,6 +8,7 @@ import 'rankings.dart';
 import 'public_feed.dart';
 import 'report_queue.dart';
 import 'store_menus.dart';
+import 'store_management.dart';
 import 'visit_calendar.dart';
 import 'visit_reviews.dart';
 
@@ -253,8 +254,10 @@ class _HostedVisitsState extends State<HostedVisits> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('방문 상세'),
+        scrollable: true,
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(visit['storeName'] as String? ?? '식당'),
+          if (visit['storeAddress'] case final String address) Text(address),
           Text("방문 날짜 · ${visit['recordedDate']}"),
           Text(paid == null ? '결제액 미입력' : '결제액 · ${paid}원'),
         ]),
@@ -332,6 +335,12 @@ class _HostedVisitsState extends State<HostedVisits> {
             OutlinedButton(onPressed: busy ? null : () => Navigator.push(context,
               MaterialPageRoute<void>(builder: (_) => MenuQueue(api: widget.api))),
               child: const Text('메뉴 제안 검토')),
+          if (profile?['moderationRole'] case final String role)
+            OutlinedButton(onPressed: busy ? null : () async {
+              final changed = await Navigator.push<bool>(context, MaterialPageRoute<bool>(
+                builder: (_) => StoreManagement(api: widget.api, canAct: role == 'moderator')));
+              if (mounted && changed == true) setState(() { stores = null; selected = null; growthVersion++; });
+            }, child: Text(role == 'moderator' ? '식당 정보 관리' : '식당 변경 이력')),
           GrowthCard(key: ValueKey(growthVersion), api: widget.api),
           TextField(controller: query, enabled: !busy, maxLength: 120,
             decoration: const InputDecoration(labelText: '식당 이름, 주소, 메뉴 또는 가격'),
@@ -359,7 +368,8 @@ class _HostedVisitsState extends State<HostedVisits> {
                 if (store['price'] != null) "${store['price']}원",
               ].join(' · ')),
               onTap: busy ? null : () => setState(() { selected = store; stores = null; registering = false; })),
-          if (selected != null) Text("선택한 식당 · ${selected!['name']}"),
+          if (selected != null)
+            Text(['선택한 식당', selected!['name'], if (selected!['address'] != null) selected!['address']].join(' · ')),
           if (selected case final store?)
             TextButton(onPressed: busy ? null : () => Navigator.push(context,
               MaterialPageRoute<void>(builder: (_) => StoreMenus(api: widget.api, store: store))),
