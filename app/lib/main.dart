@@ -1,3 +1,4 @@
+import 'social_stub.dart' if (dart.library.js_interop) 'social_browser.dart';
 import 'meal_photo.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,7 +21,7 @@ void main() {
   );
   final api = DiaryApi(origin, http.Client());
   if (_fixtureToken.isEmpty) {
-    runApp(MaterialApp(title: '푸드 다이어리', home: HostedVisits(api: api)));
+    runApp(MaterialApp(title: '푸드 다이어리', home: HostedVisits(api: api, social: browserLogin())));
   } else {
     runApp(FoodDiaryApp(api: api));
   }

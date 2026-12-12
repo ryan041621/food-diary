@@ -19,6 +19,8 @@ class ApiFailure implements Exception {
   final String message;
 }
 
+typedef AuthConfig = ({Uri project, String key, List<String> providers});
+
 class DiaryApi {
   DiaryApi(this.origin, this.client);
   final Uri origin;
@@ -26,7 +28,7 @@ class DiaryApi {
   String? _token;
   bool reviewsEnabled = false;
 
-  Future<void> loginWithPassword(String email, String password) async {
+  Future<AuthConfig> authConfig() async {
     final response = await _request('GET', origin.resolve('/visit-check/config'));
     final config = jsonDecode(utf8.decode(response.bodyBytes)) as Json;
     reviewsEnabled = config['reviewsEnabled'] == true;
@@ -36,6 +38,27 @@ class DiaryApi {
         project.userInfo.isNotEmpty || !key.startsWith('sb_publishable_')) {
       throw const ApiFailure(503, 'INVALID_CONFIG', '로그인 설정을 확인해 주세요.');
     }
+    return (project:project,key:key,providers:(config['providers'] as List?)?.whereType<String>().toList() ?? <String>[]);
+  }
+
+  Future<void> exchangeCode(AuthConfig config, String code, String verifier) async {
+    final request = http.Request('POST',config.project.resolve('/auth/v1/token?grant_type=pkce'))
+      ..followRedirects=false
+      ..headers.addAll({'apikey':config.key,'Content-Type':'application/json'})
+      ..body=jsonEncode({'auth_code':code,'code_verifier':verifier});
+    final response=await client.send(request).then(http.Response.fromStream).timeout(const Duration(seconds:30));
+    if(response.statusCode!=200) {
+      throw const ApiFailure(400,'LOGIN_FAILED','소셜 로그인에 실패했어요. 다시 로그인해 주세요.');
+    }
+    final token=(jsonDecode(utf8.decode(response.bodyBytes)) as Json)['access_token'];
+    if(token is! String || token.isEmpty) throw const FormatException();
+    _token=token;
+  }
+
+  Future<void> loginWithPassword(String email, String password) async {
+    final config=await authConfig();
+    final project=config.project;
+    final key=config.key;
     final request = http.Request('POST', project.resolve('/auth/v1/token?grant_type=password'))
       ..followRedirects = false
       ..headers.addAll({'apikey': key, 'Content-Type': 'application/json'})

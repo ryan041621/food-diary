@@ -15,7 +15,7 @@ test('Workers runtime forwards authenticated visit creation to the Supabase RPC'
       { type: 'ESModule', path: 'food-photos.mjs', contents: await source('food-photos.mjs') },
       { type: 'Text', path: 'visit-check.html', contents: await source('visit-check.html') },
     ],
-    bindings: { SUPABASE_URL: 'https://project.example', SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test' },
+    bindings: { OAUTH_PROVIDERS:'google, unknown,custom:naver,google', SUPABASE_URL: 'https://project.example', SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test' },
     outboundService: async request => {
       upstream = {url: request.url, auth: request.headers.get('authorization'), data: await request.json()};
       if(request.url.endsWith('/rpc/food_diary_profile'))return Response.json({needsNickname:true});
@@ -23,6 +23,8 @@ test('Workers runtime forwards authenticated visit creation to the Supabase RPC'
     },
   });
   t.after(() => worker.dispose());
+  const config=await worker.dispatchFetch('http://localhost/visit-check/config');
+  assert.deepEqual((await config.json()).providers,['google','custom:naver']);
   const response = await worker.dispatchFetch('http://localhost/v1/visits', {
     method: 'POST',
     headers: {Authorization: 'Bearer test', 'Idempotency-Key': 'test-create-visit-01'},

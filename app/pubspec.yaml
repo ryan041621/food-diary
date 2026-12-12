@@ -9,6 +9,8 @@ dependencies:
     sdk: flutter
   file_selector: ^1.1.0
   http: ^1.6.0
+  crypto: ^3.0.7
+  web: ^1.1.2
   material_ui: ^1.13.0
 dev_dependencies:
   flutter_test:

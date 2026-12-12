@@ -1,3 +1,4 @@
+import 'social_login.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
@@ -14,7 +15,8 @@ import 'visit_calendar.dart';
 import 'visit_reviews.dart';
 
 class HostedVisits extends StatefulWidget {
-  const HostedVisits({super.key, required this.api});
+  const HostedVisits({super.key, required this.api, this.social});
+  final SocialLogin? social;
   final DiaryApi api;
 
   @override
@@ -101,10 +103,25 @@ class _HostedVisitsState extends State<HostedVisits> {
     pendingAmount = null;
   }
 
+  @override
+  void initState() {
+    super.initState();
+    final social = widget.social;
+    if (social != null) {
+      run(() async {
+        if (await social.initialize(widget.api)) await finishLogin();
+      });
+    }
+  }
+
   Future<void> login() async {
     final secret = password.text;
     password.clear();
     await widget.api.loginWithPassword(email.text, secret);
+    await finishLogin();
+  }
+
+  Future<void> finishLogin() async {
     if (!mounted) return;
     signedIn = true;
     recordedDate = koreanDate(DateTime.now());
@@ -307,6 +324,9 @@ class _HostedVisitsState extends State<HostedVisits> {
           TextField(controller: password, obscureText: true,
             decoration: const InputDecoration(labelText: '비밀번호')),
           FilledButton(onPressed: busy ? null : () => run(login), child: const Text('로그인')),
+          for (final provider in widget.social?.providers ?? const <String>[])
+            OutlinedButton(onPressed: busy ? null : () => run(() => widget.social!.start(widget.api, provider)),
+              child: Text('${providerNames[provider]}로 로그인')),
         ] else if (editing) ...[
           Text(profile == null ? '어떤 이름으로 기록할까요?' : '내 프로필', style: Theme.of(context).textTheme.titleLarge),
           TextField(controller: nickname, enabled: !busy, maxLength: 30,

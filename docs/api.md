@@ -128,3 +128,13 @@
 - `PUT /v1/admin/store-locations/{storeId}`는 moderator가 독립 확인한 province, district, town, latitude, longitude, reason, version을 받습니다. 같은 담당자의 동일한 직전 요청은 재시도할 수 있습니다. 다른 변경이 먼저 반영되면 409를 반환합니다. 이전 방문 지역은 유지합니다.
 - `GET /v1/admin/revisits`는 moderator 본인 방문을 제외하고 오래된 대기 건부터 최대 20개를 제공합니다. minutesApart는 같은 식당의 가장 가까운 인증과의 분 단위 간격입니다. 원본 위치와 회원 식별 정보는 제공하지 않습니다.
 - `PUT /v1/admin/revisits/{visitId}`는 moderator가 approve와 reason으로 결정합니다. 근거가 유효하지 않은 건은 일반 기록으로만 유지할 수 있습니다. 심사 사유에는 회원 개인정보를 입력하지 않습니다.
+
+## 웹 소셜 로그인
+
+`GET /visit-check/config`의 providers는 Worker 환경 변수 `OAUTH_PROVIDERS`에서 읽습니다. 기본값은 빈 목록입니다. 허용하는 식별자는 `kakao`, `google`, `custom:naver`, `apple`이고 쉼표로 구분합니다. 공급자 비밀 키는 Supabase 인증 설정에서만 관리합니다.
+
+1. 공급자 콘솔에는 해당 Supabase 프로젝트의 Auth 콜백을 등록합니다. Supabase의 허용 복귀 주소에는 Worker의 정확한 HTTPS 루트 주소를 등록합니다. 와일드카드를 피하고 운영 로그에 쿼리 문자열이 수집되지 않는지 확인합니다.
+2. 검증 환경에서 한 공급자씩 활성화합니다. 새 사용자에게 필수 닉네임 화면이 뜨는지, 기존 사용자에게 같은 회원 ID가 돌아오는지, 취소와 새로고침에서 로그인 상태가 생기지 않는지 확인합니다. 네이버는 Custom OAuth의 중첩 response.id 매핑, 이메일 미제공, 반복 로그인 검증 전에는 노출하지 않습니다.
+3. 앱은 PKCE S256으로 Supabase 인증을 시작합니다. 같은 탭의 sessionStorage에 확인값을 보관하고 복귀 시 주소와 저장값을 정리합니다. 앱이 허용하는 복귀 대기 시간은 10분입니다. 로그인 교환 실패 시 새 요청으로 다시 시작합니다. 세션 토큰은 메모리에만 유지합니다.
+
+웹 클라이언트만 적용했습니다. 네이티브 앱의 딥 링크 복귀와 Apple 기기 테스트는 별도입니다.

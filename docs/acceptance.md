@@ -4,7 +4,7 @@
 
 | 대상 | 로컬 검증 근거 | 남은 구현 또는 확인 |
 |---|---|---|
-| AUTH-01 | diary_api, profile, public_feed | 소셜 로그인·재시도, 네이버 사용자 식별, iOS 애플 연동 |
+| AUTH-01 | diary_api, profile, public_feed, social_login | 공급자별 실계정 재로그인, 네이버 사용자 식별, iOS 애플 연동 |
 | HOME-01 | growth_card, hosted_visits, rankings | 실제 계정으로 권한 거부 후 작성과 순위 갱신 확인 |
 | REV-01 | core, supabase-visits, visit_reviews, hosted-worker | 비공개 R2와 서명 키 연결 후 파일 등록과 삭제 |
 | STORE-01 / SEARCH-01 | store-history, store_management, location_review | 등록 증거 검수, 네이버 별도 결과·지도 및 비용 상한 |
