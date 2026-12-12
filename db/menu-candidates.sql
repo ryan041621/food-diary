@@ -27,6 +27,7 @@ create table if not exists food_diary.menu_decisions (
   reviewed_at timestamptz not null default now(),
   check (approved = (menu_id is not null))
 );
+alter table food_diary.menu_decisions add column if not exists change_kind text check(change_kind in ('menu','price'));
 alter table food_diary.menu_decisions enable row level security;
 revoke all on food_diary.menu_decisions from public, anon, authenticated;
 
@@ -36,6 +37,7 @@ declare
   candidate food_diary.menu_candidates;
   prior food_diary.menu_decisions;
   menu_result uuid;
+  kind text;
 begin
   if approve_input is null then raise exception 'Decision required'; end if;
   select * into strict candidate from food_diary.menu_candidates where id = candidate_input for update;
@@ -51,12 +53,21 @@ begin
     select id into menu_result from food_diary.menus where store_id = candidate.store_id
       and lower(trim(name)) = lower(trim(candidate.name)) order by id limit 1;
     if menu_result is null then
+      kind:='menu';
       insert into food_diary.menus(store_id, name) values(candidate.store_id, candidate.name)
         returning id into menu_result;
+    elsif candidate.price_krw is not null and candidate.price_krw is distinct from (
+      select c.price_krw from food_diary.menu_decisions d
+      join food_diary.menu_candidates c on c.id=d.candidate_id
+      where d.menu_id in (select historical_id from food_diary.equivalent_menus where current_id=menu_result)
+        and d.approved and c.price_krw is not null
+      order by d.reviewed_at desc,d.candidate_id desc limit 1
+    ) then
+      kind:='price';
     end if;
   end if;
-  insert into food_diary.menu_decisions(candidate_id, approved, menu_id, reviewer, reviewed_at)
-    values(candidate.id, approve_input, menu_result, current_user, clock_timestamp());
+  insert into food_diary.menu_decisions(candidate_id, approved, menu_id, reviewer, reviewed_at, change_kind)
+    values(candidate.id, approve_input, menu_result, current_user, clock_timestamp(), kind);
   return menu_result;
 end
 $$;

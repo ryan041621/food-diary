@@ -146,13 +146,15 @@ declare
   actor uuid := food_diary.active_uid();
   today date := (now() at time zone 'Asia/Seoul')::date;
   total bigint;
+  contributions bigint;
   lvl integer;
   specialties jsonb;
   featured text;
   earned jsonb;
 begin
   if actor is null then raise sqlstate 'PT401'; end if;
-  select greatest(0,
+  select coalesce(sum(xp),0) into contributions from food_diary.contribution_credits where member_id=actor;
+  select greatest(0,contributions +
     coalesce((select sum(l.delta) from food_diary.visit_xp_slots s
       join food_diary.visit_xp_ledger l on l.visit_id = s.visit_id where s.member_id = actor
         and not exists(select from food_diary.excluded_visit_xp x where x.visit_id=s.visit_id)),0)
@@ -164,7 +166,7 @@ begin
     (array_agg(field||' 전문가' order by places desc,field) filter(where places>=target))[1],
     coalesce(jsonb_agg(field||' 전문가' order by places desc,field) filter(where places>=target),'[]'::jsonb)
     into specialties,featured,earned from food_diary.specialties(actor);
-  return jsonb_build_object('xp',total,'level',lvl,
+  return jsonb_build_object('xp',total,'contributionXp',contributions,'level',lvl,
     'nextLevelXp',case when lvl < 100 then ceil(50*lvl*lvl+0.5*lvl*lvl*lvl)::integer end,
     'weeklyRank',food_diary.weekly_rank(actor,today),
     'heldXp',(select coalesce(sum(l.delta),0) from food_diary.active_xp_holds h

@@ -51,6 +51,7 @@ test("private multi-page boards, independent decisions and weekly contribution X
   await subject(viewer);
   assert.equal(await read(),null);
   await assert.rejects(decide(result.id,true),{code:'PT403'});
+  await one('select public.food_diary_vote_menu($1,$2,true)',[store,result.id]);
   await subject(mod);
   assert.equal(await read(),author);
   assert.deepEqual((await queue()).items[0].boardIds,pages.map(p=>p.id));
@@ -68,11 +69,14 @@ test("private multi-page boards, independent decisions and weekly contribution X
     await decide(item.id,approve);
     await subject(author);
   }
-  assert.equal((await progress()).xp,50);
+  assert.equal((await progress()).contributionXp,40);
+  assert.equal((await progress()).xp,90);
   assert.deepEqual((await progress()).badges,['메뉴판 기여자']);
   const catalog=await one('select public.food_diary_store_menus($1)',[store]);
   assert.equal(catalog.menus.length,2);
   assert.equal(catalog.menus[0].prices.length,1);
+  await subject(viewer);
+  assert.equal((await progress()).xp,5);
   await db.exec('reset role');
   assert.equal(await one('select count(*)::int from menu_decisions where moderator_id=$1 and reason is not null',[mod]),3);
 });

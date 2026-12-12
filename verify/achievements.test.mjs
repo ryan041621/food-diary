@@ -60,19 +60,31 @@ test("store exploration, specialties and approved contributions are distinct and
   assert.equal(await credit(),0);
   assert.deepEqual(await counts('2024-02-01'),[0,0]);
   assert.equal((await progress()).xp,360);
-  const propose=async (name,approve)=>{
-    const id=await one("insert into menu_candidates(store_id,contributor_id,name,price_krw) values($1,$2,$3,3000) returning id",[first.store,actor,name]);
+  const propose=async (name,approve,price=3000)=>{
+    const id=await one("insert into menu_candidates(store_id,contributor_id,name,price_krw) values($1,$2,$3,$4) returning id",[first.store,actor,name,price]);
     const decide=()=>one('select food_diary.review_menu_candidate($1,$2)',[id,approve]);
     assert.equal(await decide(),await decide());
   };
   await propose('reject',false);
   for(let i=1;i<=9;i++)await propose('meal'+i,true);
   await propose('meal1',true);
-  assert.equal((await progress()).xp,360);
+  assert.equal((await progress()).contributionXp,50);
+  assert.equal((await progress()).xp,410);
   await propose('meal10',true);
   await propose('meal11',true);
-  assert.equal((await progress()).xp,660);
+  assert.equal((await progress()).xp,710);
   assert.equal((await progress()).badges.filter(x=>x==='메뉴 기여자').length,1);
+  for(const price of [3000,3100,3100,3200,3300,3400])await propose('meal1',true,price);
+  assert.equal((await progress()).contributionXp,80);
+  const nextDay=await one("select gen_random_uuid()");
+  const award=(id,kind,time)=>one('select food_diary.credit_change($1,$2,$3,$4)',[actor,id,kind,time]);
+  for(const kind of ['board','store','vote']){
+    for(let i=0;i<6;i++)await award(crypto.randomUUID(),kind,'2024-01-01 14:59Z');
+  }
+  assert.equal((await progress()).contributionXp,265);
+  await award(nextDay,'store','2024-01-01 15:00Z');
+  await award(nextDay,'board','2024-01-01 15:00Z');
+  assert.equal((await progress()).contributionXp,315);
   // Simulate a future release increasing the daily reward. Prior recipients
   // retain their original amount, badge and version through retries.
   const growth=await readFile(new URL('../db/growth.sql',import.meta.url),'utf8');
@@ -96,6 +108,7 @@ test("store exploration, specialties and approved contributions are distinct and
   assert.deepEqual((await progress()).badges,['첫 음식 기록']);
   await db.exec('set role authenticated');
   await assert.rejects(credit(),{code:'42501'});
+  await assert.rejects(award(crypto.randomUUID(),'store','2024-01-01 15:00Z'),{code:'42501'});
   await subject(crypto.randomUUID());
   assert.deepEqual((await progress()).specialties,[]);
   assert.equal((await progress()).xp,0);

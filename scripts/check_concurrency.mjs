@@ -70,6 +70,16 @@ try {
   assert.equal(await one(admin,'select count(*)::int from record_mission_credits'),1);
   console.log('PASS · 8 parallel sessions · 9 visits · 17 reviews · 5 slots · 210 XP');
 
+  // Independent approval transactions compete for the same five daily slots.
+  await Promise.all(sessions.map(async(c,i)=>{
+    await c.query('reset role');
+    const id=await one(c,'insert into food_diary.menu_candidates(store_id,contributor_id,name) values($1,$2,$3) returning id',[store,actor,'menu'+i]);
+    await one(c,'select food_diary.review_menu_candidate($1,true)',[id]);
+    await c.query('set role authenticated');
+  }));
+  assert.equal((await one(sessions[0],'select public.food_diary_progress()')).contributionXp,50);
+  console.log('PASS · 8 menu approvals · 5 contribution credits');
+
   // An in-flight transaction must not reopen a withdrawn profile after commit.
   const [closer,stale]=sessions;
   const session=sid=>one(closer,"select set_config('request.jwt.claims',$1,false)",
@@ -88,6 +98,7 @@ try {
   await closer.query('commit');
   await blocked;
   assert.equal(await one(admin,'select count(*)::int from visits'),0);
+  assert.equal(await one(admin,'select count(*)::int from contribution_credits'),0);
   console.log('PASS · stale profile update blocked across withdrawal commit');
 } finally {
   await Promise.allSettled(clients.map(c=>c.end()));

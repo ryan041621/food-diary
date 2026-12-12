@@ -73,6 +73,7 @@ test("private evidence, independent store decisions and legacy registration cuto
   assert.ok(history.every(x=>x.reviewer===mod && !('lat' in x) && !('evidenceUploadId' in x)));
   await subject(author);
   assert.equal((await submit(args)).status,'accepted');
+  assert.equal((await one('select public.food_diary_progress()')).contributionXp,50);
   assert.ok((await list(false)).every(x=>x.reason==='checked' && !('reviewer' in x)));
   await db.exec('reset role');
   assert.equal(await one("select count(*)::int from stores where address='Road'"),1);

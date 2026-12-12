@@ -77,6 +77,7 @@ begin
   delete from food_diary.menu_candidates c where contributor_id=actor
     and not exists(select from food_diary.menu_decisions d where d.candidate_id=c.id);
   delete from food_diary.store_submissions where author=actor;
+  delete from food_diary.contribution_credits where member_id=actor;
   delete from food_diary.record_mission_credits where member_id=actor;
   delete from food_diary.visit_regions where visit_id in (select id from food_diary.visits where member_id=actor);
   delete from food_diary.visit_xp_ledger where visit_id in (select id from food_diary.visits where member_id=actor);
