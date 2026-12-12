@@ -85,6 +85,7 @@ class _HostedVisitsState extends State<HostedVisits> {
 
   void logout() {
     loginEmail = "";
+    widget.social?.discardCallback();
     widget.api.signOut();
     signedIn = false;
     nickname.clear();
@@ -112,18 +113,16 @@ class _HostedVisitsState extends State<HostedVisits> {
   @override
   void initState() {
     super.initState();
-    final social = widget.social;
-    if (social != null) {
-      run(() async {
-        if (await social.initialize(widget.api)) {
-          if (!mounted) return;
-          if (social.withdrawalChallenge case final String token) {
-            if (await withdraw(challenge: token)) return;
-          }
-          await finishLogin();
-        }
-      });
+    if (widget.social != null) run(initializeSocial);
+  }
+
+  Future<void> initializeSocial() async {
+    final social = widget.social!;
+    if (!await social.initialize(widget.api) || !mounted) return;
+    if (social.withdrawalChallenge case final String token) {
+      if (await withdraw(challenge: token)) return;
     }
+    await finishLogin();
   }
 
   Future<bool> withdraw({String? challenge}) async {
@@ -145,6 +144,7 @@ class _HostedVisitsState extends State<HostedVisits> {
     password.clear();
     final address = email.text.trim();
     await widget.api.loginWithPassword(address, secret);
+    widget.social?.discardCallback();
     loginEmail = address;
     await finishLogin();
   }
@@ -352,6 +352,9 @@ class _HostedVisitsState extends State<HostedVisits> {
           TextField(controller: password, obscureText: true,
             decoration: const InputDecoration(labelText: '비밀번호')),
           FilledButton(onPressed: busy ? null : () => run(login), child: const Text('로그인')),
+          if (!busy && widget.social?.retryConfig == true)
+            OutlinedButton(onPressed: () => run(initializeSocial),
+              child: const Text('소셜 로그인 다시 시도')),
           for (final provider in widget.social?.providers ?? const <String>[])
             OutlinedButton(onPressed: busy ? null : () => run(() => widget.social!.start(widget.api, provider)),
               child: Text('${providerNames[provider]}로 로그인')),

@@ -21,6 +21,18 @@ class SocialLogin {
   final void Function() clean;
   List<String> providers = [];
   String? withdrawalChallenge;
+  bool _readCallback = false;
+  bool retryConfig = false;
+  String? _pending;
+  bool _cancelled = false;
+
+  void discardCallback() {
+    _pending = null;
+    _cancelled = false;
+    retryConfig = false;
+    withdrawalChallenge = null;
+  }
+
   static const invalid = ApiFailure(
     400,
     'INVALID_CALLBACK',
@@ -30,19 +42,25 @@ class SocialLogin {
   Future<bool> initialize(DiaryApi api) async {
     withdrawalChallenge = null;
     final params = page.queryParametersAll;
-    final callback =
-        params.containsKey('code') ||
-        params.containsKey('error') ||
-        page.fragment.startsWith('error=');
-    String? pending;
-    if (callback) {
-      clean();
-      pending = consume();
+    if (!_readCallback) {
+      _readCallback = true;
+      _cancelled =
+          params.containsKey('error') || page.fragment.startsWith('error=');
+      if (_cancelled || params.containsKey('code')) {
+        clean();
+        _pending = consume() ?? '';
+      }
     }
+    // Keep the verifier only in memory while the configuration is unavailable.
+    retryConfig = true;
     final config = await api.authConfig();
+    retryConfig = false;
     providers = providerNames.keys.where(config.providers.contains).toList();
-    if (!callback) return false;
-    if (params.containsKey('error') || page.fragment.startsWith('error=')) {
+    final pending = _pending;
+    final cancelled = _cancelled;
+    discardCallback();
+    if (pending == null) return false;
+    if (cancelled) {
       throw const ApiFailure(
         400,
         'CANCELLED',
@@ -50,12 +68,24 @@ class SocialLogin {
       );
     }
     final codes = params['code']!;
-    if (pending == null ||
+    if (pending.isEmpty ||
         codes.length != 1 ||
         codes.single.isEmpty ||
         codes.single.length > 2048)
       throw invalid;
-    final state = jsonDecode(pending) as Json;
+    final Object? state;
+    try {
+      state = jsonDecode(pending);
+    } on FormatException {
+      throw invalid;
+    }
+    if (state is! Json ||
+        state['time'] is! int ||
+        state['verifier'] is! String ||
+        !RegExp(r'^[A-Za-z0-9_-]{43}$').hasMatch(state['verifier'] as String) ||
+        (state['withdrawal'] != null && state['withdrawal'] is! String)) {
+      throw invalid;
+    }
     final age = DateTime.now().millisecondsSinceEpoch - (state['time'] as int);
     if (state['project'] != config.project.origin ||
         !providers.contains(state['provider']) ||
@@ -73,6 +103,7 @@ class SocialLogin {
     String provider, {
     String? withdrawal,
   }) async {
+    discardCallback();
     final config = await api.authConfig();
     if (page.scheme != 'https' ||
         page.origin != api.origin.origin ||

@@ -16,7 +16,7 @@
 | RANK-01 | rankings | 운영 갱신 시간과 정산 후 변경 처리 점검 |
 | BADGE-01 / MISSION-01 | achievements, menu-boards, growth_card | 버전 전환·원복 시 기존 XP와 배지 유지 검증 완료, 운영 화면 확인 |
 | DIARY-01 | receipts, expense_editor, visit_calendar | 운영 영수증 교체와 이전 파일 정리 확인 |
-| SOCIAL-01 | public_feed, supabase-visits, hosted-worker | 두 계정 및 비회원으로 차단·숨김 뒤 직접 URL 검사 |
+| SOCIAL-01 | public_feed, supabase-visits, hosted-worker, photo-access | 운영 R2에서 직접 URL 접근과 캐시 확인 |
 | ABUSE-01 / ADMIN-01 | report_queue, verification, store-history, rankings (XP 보류·해제·종결), similarity | 실제 사진 오탐과 처리 시간, 운영자 권한 분리와 실제 계정 검증 |
 | PRIV-01 / OPS-01 | hosted-worker, meal_photo, receipts, withdrawal, social_login, photo-cleanup (로컬 DB·R2 복구) | 실제 인증 계정·외부 연결·파일 삭제, 운영 보관 기간·백업 복구 및 로그 점검 |
 
@@ -41,3 +41,9 @@ NODE_PATH="$deps/node_modules" PG_BIN="$(pg_config --bindir)" node scripts/check
 `python3 scripts/package_hosted_web.py`로 웹 빌드를 묶은 뒤 `node scripts/check_hosted_web.mjs`로 실제 패키지를 Miniflare에서 실행합니다. 앱 소스 `874b679` 기준 웹 파일 16개가 압축 해제 후 빌드 원본과 일치했습니다. 로그인 복귀 경로, HEAD 응답, 미인증 방문 접근 거절, 미설정 공급자 비활성화와 외부 요청 0건을 확인했습니다. 브라우저에서 외부 CanvasKit 다운로드 및 실계정 인증은 별도 검증 대상입니다.
 
 2026-12-12 UTC 기준 기존 운영 사이트에서 루트와 앱 설정은 200, 미인증 방문 목록은 401, 신규 순위 경로는 404입니다. 통합 SQL 식별자가 아직 없어 후보 버전으로 전환하지 않았습니다.
+
+## 로그인 재시도와 공개 사진 권한 · 2026-12-13
+
+- Flutter 54개, Node 25개와 추가 통합 테스트 photo-access 1개가 통과했습니다. 소셜 로그인 복귀 후 설정 조회 장애를 복구해도 인증 코드 교환은 한 번만 발생합니다. 중단된 요청 폐기와 비정상 저장값 거절을 확인했습니다.
+- Miniflare의 Worker와 R2, PGlite에서 실제 피드 SQL을 사용해 작성자·다른 회원·비회원의 접근을 검사했습니다. PostgREST 전송과 사용자 식별은 테스트용으로 대체했습니다. 차단한 회원은 로그인 상태에서 피드와 상세, 기존 공개 사진 URL에 접근하지 못합니다. 공개 상태가 유지되면 비회원은 계속 조회할 수 있습니다.
+- 비공개 전환, 관리자 숨김, 삭제 상태에서 파일을 그대로 둔 채 세 사용자 유형 모두 공개 피드에서 제외되고 상세와 사진 주소가 404를 반환하는지 확인했습니다. 공개 사진 응답은 저장 금지이며 기존에 내려받은 사본은 회수할 수 없습니다.

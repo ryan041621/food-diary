@@ -15,6 +15,7 @@ void main() {
   late Uri sent;
   String? stored;
   int calls = 0, cleaned = 0;
+  bool configOffline = false;
   SocialLogin flow(String path) => SocialLogin(
     origin.resolve(path),
     (value) => stored = value,
@@ -28,10 +29,14 @@ void main() {
   );
   setUp(() {
     calls = cleaned = 0;
+    configOffline = false;
     stored = null;
     api = DiaryApi(
       origin,
       MockClient((r) async {
+        if (r.url.path == '/visit-check/config' && configOffline) {
+          return http.Response('{}', 503);
+        }
         if (r.url.path == '/visit-check/config')
           return http.Response(
             jsonEncode({
@@ -105,6 +110,50 @@ void main() {
       expect(cleaned, 1);
     });
   }
+  testWidgets('retry configuration without redirect or second code exchange', (
+    t,
+  ) async {
+    await flow('/').start(api, 'google');
+    final callback = flow('/?code=abc');
+    configOffline = true;
+    await t.pumpWidget(
+      MaterialApp(
+        home: HostedVisits(api: api, social: callback),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(stored, isNull);
+    expect(cleaned, 1);
+    expect(calls, 0);
+    configOffline = false;
+    await t.tap(find.text('소셜 로그인 다시 시도'));
+    await t.pumpAndSettle();
+    expect(find.text('닉네임 (필수)'), findsOneWidget);
+    expect(await callback.initialize(api), false);
+    expect(cleaned, 1);
+    expect(calls, 1);
+  });
+  test('discard interrupted login when another account signs in', () async {
+    await flow('/').start(api, 'google', withdrawal: 'ticket');
+    final callback = flow('/?code=abc');
+    configOffline = true;
+    await expectLater(callback.initialize(api), throwsA(isA<ApiFailure>()));
+    callback.discardCallback();
+    configOffline = false;
+    expect(await callback.initialize(api), false);
+    expect(callback.withdrawalChallenge, isNull);
+    expect(calls, 0);
+  });
+  test('malformed saved verifier cannot initiate a token exchange', () async {
+    for (final state in ['{', '[]', '{"time":1,"verifier":123}']) {
+      stored = state;
+      await expectLater(
+        flow('/?code=abc').initialize(api),
+        throwsA(isA<ApiFailure>()),
+      );
+    }
+    expect(calls, 0);
+  });
   testWidgets('social sign in uses required nickname screen', (t) async {
     await flow('/').start(api, 'google');
     await t.pumpWidget(
