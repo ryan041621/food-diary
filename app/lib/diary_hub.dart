@@ -102,11 +102,13 @@ class SavedStores {
 class DiaryHub extends StatefulWidget {
   const DiaryHub({
     super.key,
+    this.navigation,
     required this.api,
     required this.saved,
     required this.favorites,
     this.months = const [],
   });
+  final Widget? navigation;
   final DiaryApi api;
   final SavedStores saved;
   final bool favorites;
@@ -455,6 +457,7 @@ class _DiaryHubState extends State<DiaryHub> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    bottomNavigationBar: widget.navigation,
     appBar: AppBar(title: Text(widget.favorites ? '즐겨찾기' : '나의 식생활')),
     body: SafeArea(
       child: Center(

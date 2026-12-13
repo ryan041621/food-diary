@@ -1,3 +1,4 @@
+import 'diary_navigation.dart';
 import 'signup.dart';
 import 'diary_panels.dart';
 import 'entry_tools.dart';
@@ -28,6 +29,8 @@ import 'store_management.dart';
 import 'visit_calendar.dart';
 import 'visit_reviews.dart';
 
+enum _VisitAction { edit, reviews }
+
 class HostedVisits extends StatefulWidget {
   const HostedVisits({super.key, required this.api, this.social});
   final SocialLogin? social;
@@ -51,11 +54,58 @@ class _HostedVisitsState extends State<HostedVisits> {
       onPressed:busy?null:()=>run(()=>favorites.change(widget.api,id,!saved)));
   }
 
-  Future<void> openHub(bool saved) async {
+  void homeTop() {
     FocusManager.instance.primaryFocus?.unfocus();
+    if (pageScroll.hasClients) pageScroll.jumpTo(0);
+  }
+
+  Future<void> openSection(DiarySection section, {String? month, bool missing=false,
+      bool album=false, bool unreviewed=false, int? day}) async {
+    if (section==DiarySection.home) {
+      homeTop();
+      return;
+    }
+    FocusManager.instance.primaryFocus?.unfocus();
+    // Keep the three sections on a single route so switching never stacks tabs.
+    var current = section;
+    var visitedCalendar = section==DiarySection.calendar;
+    var toTop = false;
+    var toRecord = false;
     final store=await Navigator.push<Json>(context,MaterialPageRoute<Json>(
-      builder:(_)=>DiaryHub(api:widget.api,saved:favorites,favorites:saved,months:previousMonths??const [])));
+      builder:(_)=>StatefulBuilder(builder:(ctx,change) {
+        final navigation=DiaryNavigation(current:current,record:(){
+          if (ModalRoute.of(ctx)?.isCurrent!=true) return;
+          toRecord=true;
+          Navigator.pop(ctx);
+        },onSelect:(next){
+          if (current==next || ModalRoute.of(ctx)?.isCurrent!=true) return;
+          FocusManager.instance.primaryFocus?.unfocus();
+          if (next==DiarySection.home) {
+            toTop=true;
+            Navigator.pop(ctx);
+            return;
+          }
+          change((){
+            current=next;
+            if(next==DiarySection.calendar)visitedCalendar=true;
+          });
+        });
+        if(current==DiarySection.calendar) {
+          return VisitCalendar(api:widget.api,navigation:navigation,
+            initialMonth:month??koreanDate(DateTime.now()).substring(0,7),
+            startWithMissing:missing,startWithAlbum:album,
+            startWithUnreviewed:unreviewed,initialDay:day);
+        }
+        return DiaryHub(key:ValueKey(current),api:widget.api,saved:favorites,
+          favorites:current==DiarySection.favorites,months:previousMonths??const [],
+          navigation:navigation);
+      })));
     if(!mounted)return;
+    if(toTop)homeTop();
+    if(toRecord)jumpToRecord();
+    if(visitedCalendar)await run(loadRecent);
+    if(!mounted || !signedIn)return;
+    final saved=current==DiarySection.favorites;
     setState((){
       if(store!=null){
         if(!saved||savedId!=null){
@@ -84,12 +134,6 @@ class _HostedVisitsState extends State<HostedVisits> {
     }
   }
 
-  Widget shortcut(String label,IconData icon,VoidCallback action,{bool primary=false})=>Expanded(
-    child:TextButton(style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(vertical:6,horizontal:2)),onPressed:busy?null:action,child:Column(mainAxisSize:MainAxisSize.min,
-      children:[Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:3),
-        decoration:BoxDecoration(color:primary?forest:Colors.transparent,borderRadius:BorderRadius.circular(16)),
-        child:Icon(icon,size:22,color:primary?Colors.white:forest)),const SizedBox(height:3),FittedBox(fit:BoxFit.scaleDown,child:Text(label))])));
-
   final recordStart = GlobalKey();
   void jumpToRecord(){
     FocusManager.instance.primaryFocus?.unfocus();
@@ -109,7 +153,7 @@ class _HostedVisitsState extends State<HostedVisits> {
   Future<void> reviewSaved(String id)async{
     final visit=await widget.api.get('/visits/$id');
     if(!mounted)return;
-    await Navigator.push<void>(context,MaterialPageRoute(builder:(_)=>VisitReviews(api:widget.api,visit:visit)));
+    await Navigator.push<void>(context,MaterialPageRoute(builder:(_)=>VisitReviews(api:widget.api,visit:visit,showHome:true)));
     if(mounted)await loadRecent();
   }
 
@@ -461,12 +505,8 @@ class _HostedVisitsState extends State<HostedVisits> {
       }.entries)PopupMenuItem(value:option.key,child:Text(option.value)),
     ]);
 
-  Future<void> openCalendar(String month,{bool missing=false,bool album=false,bool unreviewed=false,int? day}) async {
-    await Navigator.push(context, MaterialPageRoute<void>(
-      builder: (_) => VisitCalendar(api: widget.api, initialMonth: month,startWithMissing:missing,startWithAlbum:album,startWithUnreviewed:unreviewed,initialDay:day),
-    ));
-    if (mounted) await run(loadRecent);
-  }
+  Future<void> openCalendar(String month,{bool missing=false,bool album=false,bool unreviewed=false,int? day}) =>
+    openSection(DiarySection.calendar,month:month,missing:missing,album:album,unreviewed:unreviewed,day:day);
 
   Future<void> chooseDate() async {
     final today = DateTime.parse(koreanDate(DateTime.now()));
@@ -547,8 +587,8 @@ class _HostedVisitsState extends State<HostedVisits> {
     if (!mounted) return;
     final paid = visit['paidKrw'];
     setState(() => busy = false);
-    var viewedReviews = false;
-    final edit = await showDialog<bool>(
+    FocusManager.instance.primaryFocus?.unfocus();
+    final action = await showDialog<_VisitAction>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('방문 상세'),
@@ -562,20 +602,20 @@ class _HostedVisitsState extends State<HostedVisits> {
         ]),
         actions: [
           if (visit['expenseVersion'] != null)
-            TextButton(onPressed: () => Navigator.pop(dialogContext, true),
+            TextButton(onPressed: () => Navigator.pop(dialogContext, _VisitAction.edit),
               child: Text(visit.containsKey('canMove')?'방문 · 지출 수정':'내 지출 수정')),
           if (widget.api.reviewsEnabled)
-            TextButton(onPressed: () {
-              viewedReviews = true;
-              Navigator.push(dialogContext, MaterialPageRoute<void>(
-                builder: (_) => VisitReviews(api: widget.api, visit: visit)));
-            },
+            TextButton(onPressed: () => Navigator.pop(dialogContext, _VisitAction.reviews),
               child: const Text('메뉴 리뷰')),
           TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('닫기'))],
       ),
     );
-    if (mounted && viewedReviews) setState(() => growthVersion++);
-    if (mounted && edit == true) {
+    if (!mounted || action == null) return;
+    if (action == _VisitAction.reviews) {
+      await Navigator.push<void>(context, MaterialPageRoute<void>(
+        builder: (_) => VisitReviews(api: widget.api, visit: visit, showHome:true)));
+      if (mounted) setState(() => growthVersion++);
+    } else if (action == _VisitAction.edit) {
       final changed = await Navigator.push<bool>(context, MaterialPageRoute<bool>(
         builder: (_) => ExpenseEditor(api: widget.api, visitId: id)));
       if (mounted && changed == true) {
@@ -587,14 +627,10 @@ class _HostedVisitsState extends State<HostedVisits> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    bottomNavigationBar: signedIn && profile!=null && !editing ? Material(
-      elevation:2, color:Colors.white,
-      child:SafeArea(top:false,child:Center(heightFactor:1,child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:540),child:Row(children:[
-        shortcut('방문 달력',Icons.calendar_today_outlined,()=>openCalendar(koreanDate(DateTime.now()).substring(0,7))),
-        shortcut('기록하기',Icons.add,jumpToRecord,primary:true),
-        shortcut('즐겨찾기',Icons.star_border,()=>openHub(true)),
-        shortcut('나의 식생활',Icons.bar_chart,()=>openHub(false)),
-      ]))))) : null,
+    bottomNavigationBar: signedIn && profile!=null && !editing
+        ? DiaryNavigation(current:DiarySection.home,record:jumpToRecord,
+            onSelect:busy?null:(section)=>openSection(section))
+        : null,
     appBar: AppBar(title: const FittedBox(fit:BoxFit.scaleDown, child:Row(children:[
       CircleAvatar(backgroundColor:forest,radius:17,child:Icon(Icons.restaurant_menu,color:Colors.white,size:20)),
       SizedBox(width:9),Text('푸드 다이어리')])), actions: [
