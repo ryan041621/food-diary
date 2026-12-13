@@ -5,8 +5,9 @@ import 'social_login.dart';
 SocialLogin? browserLogin() {
   const key = 'food-diary.pkce';
   final window = web.window;
+  void clean() => window.history.replaceState(null, '', '/');
   return SocialLogin(
-    Uri.base,
+    loginPage(Uri.base, clean),
     (state) => window.sessionStorage.setItem(key, state),
     () {
       final state = window.sessionStorage.getItem(key);
@@ -14,6 +15,6 @@ SocialLogin? browserLogin() {
       return state;
     },
     (url) => window.location.assign(url),
-    () => window.history.replaceState(null, '', '/'),
+    clean,
   );
 }

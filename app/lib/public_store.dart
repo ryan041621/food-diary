@@ -1,3 +1,4 @@
+import 'diary_style.dart';
 import 'won.dart';
 
 import 'package:flutter/services.dart';
@@ -117,21 +118,49 @@ class _PublicStoreState extends State<PublicStore> {
             return ListView(
               padding: const EdgeInsets.all(20),
               children: [
-                Text(store['name'] as String, style: text.headlineSmall),
-                SelectableText(store['address'] as String),
-                const SizedBox(height: 12),
-                Text(
-                  "${rating(store['averageRating'])} · 공개 리뷰 ${store['reviewCount']}개",
-                  style: text.titleMedium,
+                Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    color: forest,
+                    borderRadius: BorderRadius.circular(22),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.storefront_outlined, color: apricot),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              store['name'] as String,
+                              style: text.headlineSmall?.copyWith(
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      SelectableText(
+                        store['address'] as String,
+                        style: const TextStyle(color: Colors.white),
+                      ),
+                      const Divider(color: Colors.white24, height: 24),
+                      Text(
+                        "${rating(store['averageRating'])} · 공개 리뷰 ${store['reviewCount']}개",
+                        style: text.titleMedium?.copyWith(color: apricot),
+                      ),
+                    ],
+                  ),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 10),
                 OutlinedButton.icon(
                   onPressed: () => share(store['id'] as String),
                   icon: const Icon(Icons.link),
                   label: const Text('식당 링크 복사'),
                 ),
-                const Divider(height: 36),
-                Text('메뉴', style: text.titleLarge),
+                SectionTitle(Icons.restaurant_menu, '메뉴 ${all.length}개'),
                 if (all.length >= 3) ...[
                   TextField(
                     decoration: const InputDecoration(labelText: '메뉴 검색'),
@@ -154,16 +183,20 @@ class _PublicStoreState extends State<PublicStore> {
                 else
                   const Text('최근 등록 가격은 실제 판매가와 다를 수 있어요.'),
                 for (final menu in menus)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(menu['name'] as String),
-                    subtitle: Text(
-                      [
-                        menu['priceKrw'] == null
-                            ? '가격 미등록'
-                            : "${won(menu['priceKrw'])}",
-                        rating(menu['averageRating']),
-                      ].join(' · '),
+                  Card(
+                    child: ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                      ),
+                      title: Text(menu['name'] as String),
+                      subtitle: Text(
+                        [
+                          menu['priceKrw'] == null
+                              ? '가격 미등록'
+                              : "${won(menu['priceKrw'])}",
+                          rating(menu['averageRating']),
+                        ].join(' · '),
+                      ),
                     ),
                   ),
               ],

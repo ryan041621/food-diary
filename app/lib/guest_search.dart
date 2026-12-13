@@ -1,5 +1,5 @@
 import 'diary_style.dart';
-import 'won.dart';
+import 'diary_panels.dart';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -95,7 +95,24 @@ class _GuestSearchState extends State<GuestSearch> {
               controller: query,
               enabled: !busy,
               maxLength: 120,
-              decoration: const InputDecoration(labelText: '식당 이름, 주소 또는 메뉴'),
+              decoration: InputDecoration(
+                labelText: '식당 이름, 주소 또는 메뉴',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: query.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: '검색 지우기',
+                        icon: const Icon(Icons.clear),
+                        onPressed: busy
+                            ? null
+                            : () => setState(() {
+                                query.clear();
+                                stores = null;
+                                limited = false;
+                                error = null;
+                              }),
+                      ),
+              ),
               textInputAction: TextInputAction.search,
               onSubmitted: (_) => search(),
               onChanged: (_) => setState(() {
@@ -118,17 +135,11 @@ class _GuestSearchState extends State<GuestSearch> {
               ),
             if (stores?.isEmpty == true)
               const Text('검색 결과가 없어요. 다른 검색어를 입력해 보세요.'),
+            if (stores?.isNotEmpty == true)
+              SectionTitle(Icons.place_outlined, '검색 결과 ${stores!.length}곳'),
             for (final store in stores ?? <Json>[])
-              ListTile(
-                title: Text(store['name'] as String),
-                subtitle: Text(
-                  [
-                    store['address'],
-                    store['menu'],
-                    if (store['price'] != null) "${won(store['price'])}",
-                  ].whereType<String>().join(' · '),
-                ),
-                trailing: const Icon(Icons.chevron_right),
+              StoreResult(
+                store,
                 onTap: () =>
                     openPublicStore(context, widget.api, store['id'] as String),
               ),

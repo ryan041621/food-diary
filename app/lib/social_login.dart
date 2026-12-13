@@ -12,6 +12,16 @@ const providerNames = {
   'apple': 'Apple',
 };
 
+// Email confirmations may arrive with an implicit session. This app
+// requires a separate login and must not keep that fragment in history.
+Uri loginPage(Uri page, void Function() clean) {
+  if (RegExp(r'(^|&)(access_token|refresh_token)=').hasMatch(page.fragment)) {
+    clean();
+    return page.resolve('/');
+  }
+  return page;
+}
+
 class SocialLogin {
   SocialLogin(this.page, this.save, this.consume, this.navigate, this.clean);
   final Uri page;

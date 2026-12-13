@@ -1,0 +1,168 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:food_diary/diary_api.dart';
+import 'package:food_diary/hosted_visits.dart';
+import 'package:food_diary/social_login.dart';
+import 'package:food_diary/diary_style.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+void main() {
+  test('email confirmation removes the session without affecting PKCE', () {
+    int cleaned = 0;
+    final root = Uri.parse('https://worker.example/');
+    expect(
+      loginPage(
+        root.resolve('#type=signup&access_token=fixture'),
+        () => cleaned++,
+      ),
+      root,
+    );
+    final code = root.resolve('?code=abc');
+    expect(loginPage(code, () => cleaned++), code);
+    expect(cleaned, 1);
+  });
+
+  const config =
+      '{"project":"https://project.supabase.co","key":"sb_publishable_test","reviewsEnabled":true}';
+  Future<void> launch(WidgetTester t, MockClient client) async {
+    await t.binding.setSurfaceSize(const Size(320, 568));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    await t.pumpWidget(
+      MaterialApp(
+        theme: diaryTheme(),
+        home: HostedVisits(
+          api: DiaryApi(Uri.parse('https://worker.example'), client),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+  }
+
+  Future<void> tap(WidgetTester t, String label) async {
+    final f = find.text(label);
+    await Scrollable.ensureVisible(t.element(f), alignment: .45);
+    await t.pumpAndSettle();
+    await t.tap(f);
+    await t.pumpAndSettle();
+  }
+
+  testWidgets(
+    'mobile signup validates confirmation, handles limits and returns without login',
+    (t) async {
+      int attempts = 0;
+      await launch(
+        t,
+        MockClient((req) async {
+          if (req.url.path == '/visit-check/config')
+            return http.Response(config, 200);
+          expect(
+            req.url.toString(),
+            'https://project.supabase.co/auth/v1/signup?redirect_to=https%3A%2F%2Fworker.example%2F',
+          );
+          expect(req.followRedirects, isFalse);
+          expect(jsonDecode(req.body), {
+            'email': 'new@example.org',
+            'password': 'sample-password',
+          });
+          attempts++;
+          return attempts == 1
+              ? http.Response('{}', 429)
+              : http.Response('{"id":"member"}', 200);
+        }),
+      );
+      await tap(t, '이메일로 회원가입');
+      await t.enterText(find.byType(TextFormField).at(0), 'new@example.org');
+      await t.enterText(find.byType(TextFormField).at(1), 'sample-password');
+      await tap(t, '가입 요청');
+      expect(find.text('비밀번호가 일치하지 않아요.'), findsOneWidget);
+      expect(attempts, 0);
+      await t.enterText(find.byType(TextFormField).last, 'sample-password');
+      await tap(t, '가입 요청');
+      expect(find.textContaining('요청이 많아요'), findsOneWidget);
+      await tap(t, '가입 요청');
+      expect(find.textContaining('가입 요청을 보냈어요'), findsOneWidget);
+      expect(find.text('new@example.org'), findsOneWidget);
+      expect(
+        t.widget<TextField>(find.byType(TextField).last).controller!.text,
+        isEmpty,
+      );
+      expect(attempts, 2);
+    },
+  );
+  testWidgets(
+    'mobile record shortcut, store selection, save once, open review and start again',
+    (t) async {
+      int saves = 0;
+      await launch(
+        t,
+        MockClient((r) async {
+          switch (r.url.path) {
+            case '/visit-check/config':
+              return http.Response(config, 200);
+            case '/auth/v1/token':
+              return http.Response('{"access_token":"test"}', 200);
+            case '/v1/me':
+              return http.Response(
+                '{"id":"m","nickname":"ALongNicknameForSmallPhone"}',
+                200,
+              );
+            case '/v1/me/favorites':
+              return http.Response('{"code":"SYNC_PENDING"}', 503);
+            case '/v1/me/progress':
+              return http.Response(
+                '{"xp":0,"level":1,"todaySlotsUsed":0,"nextLevelXp":51,"missions":[]}',
+                200,
+              );
+            case '/v1/search':
+              return http.Response(
+                '{"stores":[{"id":"s","name":"Cafe","address":"City"}]}',
+                200,
+              );
+            case '/v1/visits':
+              if (r.method == 'POST') {
+                saves++;
+                return http.Response('{"id":"v"}', 201);
+              }
+              return http.Response(
+                '{"items":[],"monthSummary":{"month":"2026-12","visitCount":0,"withAmount":0,"paidKrw":0}}',
+                200,
+              );
+            case '/v1/visits/v':
+              return http.Response(
+                '{"id":"v","storeId":"s","storeName":"Cafe","recordedDate":"2026-12-01"}',
+                200,
+              );
+            case '/v1/visits/v/reviews':
+              return http.Response('{"items":[]}', 200);
+            case '/v1/stores/s/menus':
+              return http.Response('{"menus":[{"id":"a","name":"Soup"}]}', 200);
+            default:
+              throw StateError(r.url.path);
+          }
+        }),
+      );
+      await tap(t, '로그인');
+      await t.tap(find.text('기록하기'));
+      await t.pumpAndSettle();
+      expect(find.text('방문 기록하기').hitTestable(), findsOneWidget);
+      expect(find.text('결제액 (원, 선택)'), findsNothing);
+      await tap(t, '방문한 식당 선택');
+      await tap(t, 'Cafe');
+      await tap(t, '다른 식당 선택');
+      await tap(t, '방문한 식당 선택');
+      await tap(t, 'Cafe');
+      await tap(t, '새 방문 저장');
+      expect(find.text('새 방문 저장'), findsNothing);
+      await tap(t, '사진과 리뷰 남기기');
+      expect(find.text('Soup'), findsOneWidget);
+      await t.pageBack();
+      await t.pumpAndSettle();
+      await tap(t, '다음 방문 기록하기');
+      expect(find.text('방문한 식당 선택'), findsOneWidget);
+      expect(saves, 1);
+    },
+  );
+}

@@ -59,6 +59,30 @@ class DiaryApi {
     _token=token;
   }
 
+  // Signup never replaces a session. Return to the login screen even when
+  // the project is configured for automatic email confirmation.
+  Future<void> requestSignup(String email, String password) async {
+    final config = await authConfig();
+    final signup = config.project.resolve('/auth/v1/signup');
+    final target = origin.scheme == 'https'
+        ? signup.replace(queryParameters: {'redirect_to': origin.resolve('/').toString()})
+        : signup;
+    final request = http.Request('POST', target)
+      ..followRedirects = false
+      ..headers.addAll({'apikey': config.key, 'Content-Type':'application/json'})
+      ..body = jsonEncode({'email':email.trim(), 'password':password});
+    final response = await client.send(request).then(http.Response.fromStream)
+        .timeout(const Duration(seconds:30));
+    if (response.statusCode == 200 || response.statusCode == 201) return;
+    final message = switch (response.statusCode) {
+      429 => '요청이 많아요. 잠시 후 다시 시도해 주세요.',
+      403 => '현재 이메일 가입을 사용할 수 없어요.',
+      400 || 422 => '이메일과 비밀번호를 확인해 주세요. 이미 가입했다면 로그인해 주세요.',
+      _ => '가입 요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.',
+    };
+    throw ApiFailure(response.statusCode, 'SIGNUP_FAILED', message);
+  }
+
   Future<void> loginWithPassword(String email, String password) async {
     final config=await authConfig();
     final project=config.project;

@@ -105,7 +105,6 @@ void main() {
     expect(find.text('다음 레벨까지 1 XP'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, 'meal');
     expect(find.text('새 방문 저장'), findsNothing);
-    await tester.scrollUntilVisible(find.text('방문한 식당 선택'),120,scrollable:find.byType(Scrollable).first);
     await Scrollable.ensureVisible(tester.element(find.text('방문한 식당 선택')),alignment:0.5);
     await tester.pumpAndSettle();
     await tester.tap(find.text('방문한 식당 선택'));
@@ -119,12 +118,12 @@ void main() {
     expect(find.text('Meal Cafe'),findsNothing);
     await tester.tap(find.text('등록된 식당 목록으로 돌아가기'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Meal Cafe'));
+    await Scrollable.ensureVisible(tester.element(find.text('Meal Cafe')),alignment:0.4);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Meal Cafe'));
     await tester.pumpAndSettle();
-    await tester.drag(find.byType(ListView).first,const Offset(0,320));
+    await Scrollable.ensureVisible(tester.element(find.byTooltip('즐겨찾기 추가')),alignment:0.4);
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byTooltip('즐겨찾기 추가'));
     await tester.tap(find.byTooltip('즐겨찾기 추가'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('즐겨찾기'));
@@ -132,7 +131,8 @@ void main() {
     expect(find.text('New Seoul'),findsOneWidget);
     await tester.tap(find.text('Meal Cafe'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.textContaining('방문 날짜 ·'),120,scrollable:find.byType(Scrollable).first);
+    await Scrollable.ensureVisible(tester.element(find.textContaining('방문 날짜 ·')),alignment:0.35);
+    await tester.pumpAndSettle();
     expect(find.textContaining('선택한 식당 · Meal Cafe · New Seoul'),findsOneWidget);
     await tester.tap(find.textContaining('방문 날짜 ·'));
     await tester.pumpAndSettle();
@@ -144,12 +144,11 @@ void main() {
     await tester.enterText(find.widgetWithText(TextField, '결제액 (원, 선택)'), '1,000');
     await tester.pumpAndSettle();
     expect(find.text('저장할 금액 · 1,000원'),findsOneWidget);
-    await tester.scrollUntilVisible(find.byTooltip('홈 바로가기'),-200,scrollable:find.byType(Scrollable).first);
+    await Scrollable.ensureVisible(tester.element(find.byTooltip('홈 바로가기')),alignment:0.35);
     await tester.pumpAndSettle();
     await quick('방문 입력 초기화');
     await tester.tap(find.text('입력 초기화'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('초기화 되돌리기'),120,scrollable:find.byType(Scrollable).first);
     await Scrollable.ensureVisible(tester.element(find.text('초기화 되돌리기')),alignment:0.4);
     await tester.pumpAndSettle();
     await tester.tap(find.text('초기화 되돌리기'));
@@ -157,7 +156,7 @@ void main() {
     await tester.tap(find.text('복원'));
     await tester.pumpAndSettle();
     expect(find.text('방문 날짜 · $previousMonth'),findsOneWidget);
-    await tester.ensureVisible(find.text('새 방문 저장'));
+    await Scrollable.ensureVisible(tester.element(find.text('새 방문 저장')),alignment:0.4);
     await tester.pumpAndSettle();
     await tester.tap(find.text('새 방문 저장'));
     await tester.pumpAndSettle();
@@ -168,20 +167,23 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('추가 저장'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('방금 저장한 방문 열기'));
+    await Scrollable.ensureVisible(tester.element(find.text('방금 저장한 방문 열기')),alignment:0.4);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('방금 저장한 방문 열기'));
     await tester.pumpAndSettle();
     expect(find.text('결제액 · 1,000원'),findsOneWidget);
     await tester.tap(find.text('닫기'));
     await tester.pumpAndSettle();
     final field=find.widgetWithText(TextField,'최근 식당 검색');
-    await tester.ensureVisible(field);
+    await Scrollable.ensureVisible(tester.element(field),alignment:0.4);
+    await tester.pumpAndSettle();
     await tester.enterText(field,'Pizza');
     await tester.pumpAndSettle();
     expect(find.text('최근 20건 중 해당하는 방문이 없어요.'),findsOneWidget);
     await tester.enterText(field,'cafe');
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Meal Cafe · $previousMonth'));
+    await Scrollable.ensureVisible(tester.element(find.text('Meal Cafe · $previousMonth')),alignment:0.4);
+    await tester.pumpAndSettle();
     expect(find.text('1,000원'), findsOneWidget);
     await tester.tap(find.text('Meal Cafe · $previousMonth'));
     await tester.pumpAndSettle();
@@ -191,18 +193,21 @@ void main() {
     }
     await tester.tap(find.text('닫기'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('이전 달 지출 보기'));
+    await Scrollable.ensureVisible(tester.element(find.text('이전 달 지출 보기')),alignment:0.4);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('이전 달 지출 보기'));
     await tester.pumpAndSettle();
     expect(find.text("${previousMonth.substring(0, 7)} · 1,000원"), findsOneWidget);
     await tester.tap(find.text('나의 식생활'));
     await tester.pumpAndSettle();
     for(final label in ['식당별 방문 기록','Meal Cafe','다시 방문 기록하기','오늘 방문 준비']){
-      await tester.ensureVisible(find.text(label));
+      await Scrollable.ensureVisible(tester.element(find.text(label)),alignment:0.4);
+    await tester.pumpAndSettle();
       await tester.tap(find.text(label));
       await tester.pumpAndSettle();
     }
-    await tester.scrollUntilVisible(find.textContaining('방문 날짜 ·'),120,scrollable:find.byType(Scrollable).first);
+    await Scrollable.ensureVisible(tester.element(find.textContaining('방문 날짜 ·')),alignment:0.35);
+    await tester.pumpAndSettle();
     expect(find.text('방문 날짜 · ${koreanDate(DateTime.now())}'),findsOneWidget);
     expect(tester.widget<TextField>(find.widgetWithText(TextField,'결제액 (원, 선택)')).controller!.text,isEmpty);
     expect(find.textContaining('선택한 식당 · Meal Cafe · New Seoul'),findsOneWidget);

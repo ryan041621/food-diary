@@ -222,6 +222,24 @@ class _ActivityPageState extends State<ActivityPage> {
             ),
           ),
         ),
+        Wrap(
+          spacing: 6,
+          runSpacing: 6,
+          children: [
+            for (final entry in {
+              '금액 미입력': a.rows.where((r) => r['paidKrw'] == null).toList(),
+              if (widget.api.reviewsEnabled)
+                '리뷰 미작성': a.rows.where((r) => reviewsOf(r).isEmpty).toList(),
+              '기록 완료': completed,
+            }.entries)
+              ActionChip(
+                label: Text('${entry.key} ${entry.value.length}건'),
+                onPressed: entry.value.isEmpty
+                    ? null
+                    : () => open(entry.key, entry.value),
+              ),
+          ],
+        ),
         const SectionTitle(Icons.insights, '선택 기간 활동'),
         Text(
           '방문 ${a.rows.length}회 · ${a.days.length}일 · 식당 ${a.stores.length}곳 · 메뉴 ${a.menus.length}종',

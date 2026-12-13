@@ -1,3 +1,5 @@
+import 'diary_panels.dart';
+import 'diary_style.dart';
 import 'review_editor.dart';
 import 'store_menus.dart';
 import 'photo_preview.dart';
@@ -40,6 +42,10 @@ class _VisitReviewsState extends State<VisitReviews> {
   String message = '';
   String? storeNote, gpsStatus;
   bool reload = false;
+  String phase = '';
+  void progress(String value) {
+    if (mounted) setState(() => phase = value);
+  }
 
   @override
   void initState() {
@@ -64,7 +70,11 @@ class _VisitReviewsState extends State<VisitReviews> {
     } catch (e) {
       message += e is ApiFailure ? e.message : '연결을 확인하고 다시 시도해 주세요.';
     } finally {
-      if (mounted) setState(() => busy = false);
+      if (mounted)
+        setState(() {
+          busy = false;
+          phase = '';
+        });
     }
   }
 
@@ -155,8 +165,10 @@ class _VisitReviewsState extends State<VisitReviews> {
       'body': body.text.trim(),
       'visibility': 'private',
     };
+    progress('사진 업로드 중…');
     await widget.api.putFoodPhoto(photoId, photo!);
     if (!mounted) return;
+    progress('리뷰 저장 중…');
     final result = await widget.api.post('/reviews', data, key);
     if (!mounted) return;
     message = switch (result['xpStatus']) {
@@ -170,6 +182,7 @@ class _VisitReviewsState extends State<VisitReviews> {
     evidence = null;
     if (proof != null) {
       try {
+        progress('방문 인증 중…');
         final result = await widget.api.verifyVisit(
           widget.visit['id'] as String,
           proof,
@@ -272,17 +285,36 @@ class _VisitReviewsState extends State<VisitReviews> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text("${widget.visit['storeName']} · 메뉴 리뷰")),
+    appBar: AppBar(
+      title: Text("${widget.visit['storeName']} · 메뉴 리뷰"),
+      bottom: status == 'verified' || status == 'pending'
+          ? PreferredSize(
+              preferredSize: const Size.fromHeight(36),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                color: mint,
+                child: Text(
+                  status == 'verified' ? '인증된 방문' : '재방문 검토 중',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: forest,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            )
+          : null,
+    ),
     body: Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 480),
         child: ListView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.all(16),
           children: [
             Text("방문 날짜 · ${widget.visit['recordedDate']}"),
             if (storeNote != null) Text(storeNote!),
-            if (status == 'verified') const Text('인증된 방문'),
-            if (status == 'pending') const Text('재방문 검토 중'),
             if (busy) const LinearProgressIndicator(),
             if (reload && !busy)
               TextButton(
@@ -315,7 +347,15 @@ class _VisitReviewsState extends State<VisitReviews> {
                 child: const Text('식당 메뉴 제안하기'),
               ),
             if (menus?.isNotEmpty == true) ...[
-              const Text('대표 메뉴 한 가지'),
+              Checklist({
+                '메뉴': menuId != null,
+                '별점': stars > 0,
+                '사진': photo != null,
+              }),
+              Text(
+                '대표 메뉴 한 가지',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
               Wrap(
                 spacing: 6,
                 children: [
@@ -332,11 +372,20 @@ class _VisitReviewsState extends State<VisitReviews> {
                     ),
                 ],
               ),
+              const SizedBox(height: 8),
+              Text(
+                stars == 0
+                    ? '별점을 눌러 주세요'
+                    : '$stars점 · ${['', '아쉬워요', '조금 아쉬워요', '무난해요', '맛있어요', '또 먹고 싶어요'][stars]}',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
               Wrap(
                 children: [
                   for (var n = 1; n <= 5; n++)
                     IconButton(
                       tooltip: '$n점',
+                      color: n <= stars ? const Color(0xffaf6500) : muted,
+                      iconSize: 28,
                       onPressed: busy
                           ? null
                           : () => setState(() {
@@ -348,7 +397,14 @@ class _VisitReviewsState extends State<VisitReviews> {
                 ],
               ),
               if (photo != null) ...[
-                PhotoPreview(photo!.bytes, '음식 사진'),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(18),
+                  child: PhotoPreview(photo!.bytes, '음식 사진'),
+                ),
+                Text(
+                  '첨부 완료 · ${(photo!.bytes.length / 1024).ceil()} KB · 저장 전',
+                  textAlign: TextAlign.center,
+                ),
                 TextButton(
                   onPressed: busy
                       ? null
@@ -361,10 +417,18 @@ class _VisitReviewsState extends State<VisitReviews> {
                   child: const Text('첨부 취소'),
                 ),
               ],
-              OutlinedButton(
+              OutlinedButton.icon(
+                icon: const Icon(Icons.add_photo_alternate_outlined),
                 onPressed: busy ? null : () => run(selectPhoto),
-                child: Text(photo == null ? '음식 사진 1장 선택' : '사진 교체'),
+                label: Text(photo == null ? '음식 사진 1장 선택' : '사진 교체'),
               ),
+              if (photo == null)
+                const Text(
+                  'JPEG · PNG · WebP / 최대 10 MB',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: muted, fontSize: 12),
+                ),
+              const SizedBox(height: 12),
               if (gpsStatus == 'no_location')
                 const Text('식당 위치가 등록되면 방문 인증을 할 수 있어요. 지금은 일반 리뷰로 저장할 수 있어요.'),
               if (gpsStatus == 'not_today')
@@ -397,12 +461,16 @@ class _VisitReviewsState extends State<VisitReviews> {
                 ),
               TextField(
                 controller: body,
+                minLines: 1,
+                maxLines: 4,
                 enabled: !busy,
                 maxLength: 1000,
                 onChanged: (_) => key = requestKey(),
                 decoration: const InputDecoration(labelText: '한줄평 (선택)'),
               ),
               const Text('먼저 나만 볼 수 있게 저장해요. 저장 후 공개로 변경할 수 있어요.'),
+              if (phase.isNotEmpty)
+                Semantics(liveRegion: true, child: Text(phase)),
               FilledButton(
                 onPressed: busy ? null : () => run(save),
                 child: const Text('비공개 리뷰 저장'),
