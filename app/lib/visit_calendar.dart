@@ -15,6 +15,7 @@ import 'visit_csv.dart';
 class VisitCalendar extends StatefulWidget {
   const VisitCalendar({
     super.key,
+    this.navigation,
     required this.api,
     required this.initialMonth,
     this.startWithMissing = false,
@@ -22,6 +23,7 @@ class VisitCalendar extends StatefulWidget {
     this.startWithUnreviewed = false,
     this.initialDay,
   });
+  final Widget? navigation;
   final DiaryApi api;
   final String initialMonth;
   final bool startWithMissing, startWithAlbum, startWithUnreviewed;
@@ -327,7 +329,11 @@ class _VisitCalendarState extends State<VisitCalendar> {
     await Navigator.push(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => VisitReviews(api: widget.api, visit: visit),
+        builder: (_) => VisitReviews(
+          api: widget.api,
+          visit: visit,
+          showHome: widget.navigation != null,
+        ),
       ),
     );
     if (!mounted) return;
@@ -365,6 +371,7 @@ class _VisitCalendarState extends State<VisitCalendar> {
   Widget build(BuildContext context) {
     final current = koreanDate(DateTime.now()).substring(0, 7);
     return Scaffold(
+      bottomNavigationBar: widget.navigation,
       appBar: AppBar(
         title: Text(
           album

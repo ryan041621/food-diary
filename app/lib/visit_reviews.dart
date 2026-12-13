@@ -15,9 +15,11 @@ class VisitReviews extends StatefulWidget {
     required this.api,
     required this.visit,
     this.capture,
+    this.showHome = false,
     this.pickPhoto,
   });
   final Future<({MealPhoto photo, Json? position})?> Function()? capture;
+  final bool showHome;
   final DiaryApi api;
   final Json visit;
   final Future<MealPhoto?> Function()? pickPhoto;
@@ -270,9 +272,48 @@ class _VisitReviewsState extends State<VisitReviews> {
     );
   }
 
+  Future<void> goHome() async {
+    if (busy) return;
+    if (menuId != null ||
+        stars != 0 ||
+        photo != null ||
+        body.text.trim().isNotEmpty) {
+      final leave = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          scrollable: true,
+          title: const Text('홈으로 이동할까요?'),
+          content: const Text('저장하지 않은 리뷰 내용과 첨부 사진이 사라져요.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('계속 작성'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('작성 취소 후 홈으로'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || leave != true) return;
+    }
+    Navigator.of(context).popUntil((route) => route.isFirst);
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text("${widget.visit['storeName']} · 메뉴 리뷰")),
+    appBar: AppBar(
+      actions: [
+        if (widget.showHome)
+          IconButton(
+            tooltip: '홈으로',
+            icon: const Icon(Icons.home_outlined),
+            onPressed: busy ? null : goHome,
+          ),
+      ],
+      title: Text("${widget.visit['storeName']} · 메뉴 리뷰"),
+    ),
     body: Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 480),
