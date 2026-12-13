@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
+import 'photo_preview.dart';
 
 class FoodPhoto extends StatefulWidget {
   const FoodPhoto({
@@ -11,6 +12,7 @@ class FoodPhoto extends StatefulWidget {
     required this.id,
     required this.menuName,
     this.height = 160,
+    this.expandable = false,
     this.publicReview = false,
   });
   final DiaryApi api;
@@ -18,6 +20,7 @@ class FoodPhoto extends StatefulWidget {
   final String menuName;
   final double height;
   final bool publicReview;
+  final bool expandable;
 
   @override
   State<FoodPhoto> createState() => _FoodPhotoState();
@@ -57,6 +60,15 @@ class _FoodPhotoState extends State<FoodPhoto> {
             bytes = null;
           }),
           child: const Text('사진 다시 불러오기'),
+        );
+      }
+      if (widget.expandable) {
+        return PhotoPreview(
+          snapshot.requireData,
+          '${widget.menuName} 사진',
+          height: widget.height,
+          width: double.infinity,
+          fit: BoxFit.cover,
         );
       }
       return Image.memory(

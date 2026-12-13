@@ -9,14 +9,16 @@ class PhotoPreview extends StatelessWidget {
     super.key,
     this.height = 140,
     this.width,
+    this.fit = BoxFit.contain,
   });
   final Uint8List bytes;
   final String label;
   final double height;
   final double? width;
-  Widget image() => Image.memory(
+  final BoxFit fit;
+  Widget image([BoxFit fit = BoxFit.contain]) => Image.memory(
     bytes,
-    fit: BoxFit.contain,
+    fit: fit,
     semanticLabel: label,
     errorBuilder: (_, _, _) => const Text('미리보기 실패'),
   );
@@ -44,7 +46,7 @@ class PhotoPreview extends StatelessWidget {
           ),
         ),
       ),
-      child: SizedBox(width: width, height: height, child: image()),
+      child: SizedBox(width: width, height: height, child: image(fit)),
     ),
   );
 }

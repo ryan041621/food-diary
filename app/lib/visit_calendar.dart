@@ -8,6 +8,7 @@ import 'diary_api.dart';
 import 'visit_reviews.dart';
 import 'expense_editor.dart';
 import 'food_photo.dart';
+import 'meal_album.dart';
 
 class VisitCalendar extends StatefulWidget {
   const VisitCalendar({
@@ -28,6 +29,7 @@ class _VisitCalendarState extends State<VisitCalendar> {
   late DateTime month;
   Future<Json>? records;
   int? selectedDay;
+  bool album = false;
   bool listMode = false;
   bool missingOnly = false;
   VisitFilters filters = const VisitFilters();
@@ -232,12 +234,24 @@ class _VisitCalendarState extends State<VisitCalendar> {
     final current = koreanDate(DateTime.now()).substring(0, 7);
     return Scaffold(
       appBar: AppBar(
-        title: Text(listMode ? '월별 방문 목록' : '방문 달력'),
+        title: Text(
+          album
+              ? '음식 사진첩'
+              : listMode
+              ? '월별 방문 목록'
+              : '방문 달력',
+        ),
         actions: [
-          TextButton(
-            onPressed: () => setState(() => listMode = !listMode),
-            child: Text(listMode ? '달력 보기' : '목록 검색'),
-          ),
+          if (!listMode && widget.api.reviewsEnabled)
+            TextButton(
+              onPressed: () => setState(() => album = !album),
+              child: Text(album ? '달력 보기' : '사진첩'),
+            ),
+          if (!album)
+            TextButton(
+              onPressed: () => setState(() => listMode = !listMode),
+              child: Text(listMode ? '달력 보기' : '목록 검색'),
+            ),
         ],
       ),
       body: Center(
@@ -288,6 +302,13 @@ class _VisitCalendarState extends State<VisitCalendar> {
                       );
                     }
                     final items = objects(snapshot.requireData['items']);
+                    if (album)
+                      return MealAlbum(
+                        key: ValueKey(monthText),
+                        api: widget.api,
+                        visits: items,
+                        openReviews: openReviews,
+                      );
                     if (listMode) return monthlyList(items);
                     final byDay = <int, List<Json>>{};
                     for (final visit in items) {
