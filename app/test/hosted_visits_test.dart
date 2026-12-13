@@ -194,6 +194,9 @@ void main() {
     await tester.tap(find.text('닫기'));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('이전 달 지출 보기'));
+    expect(find.text('방문 ID로 찾기'), findsNothing);
+    expect(find.widgetWithText(TextField, '방문 ID'), findsNothing);
+    expect(find.text('방문 조회'), findsNothing);
     await tester.tap(find.text('이전 달 지출 보기'));
     await tester.pumpAndSettle();
     expect(find.text("${previousMonth.substring(0, 7)} · 1,000원"), findsOneWidget);
