@@ -133,6 +133,8 @@ void main() {
     await tester.tap(find.text('Meal Cafe'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.textContaining('방문 날짜 ·'),120,scrollable:find.byType(Scrollable).first);
+    await Scrollable.ensureVisible(tester.element(find.textContaining('방문 날짜 ·')),alignment:0.35);
+    await tester.pumpAndSettle();
     expect(find.textContaining('선택한 식당 · Meal Cafe · New Seoul'),findsOneWidget);
     await tester.tap(find.textContaining('방문 날짜 ·'));
     await tester.pumpAndSettle();
@@ -203,6 +205,8 @@ void main() {
       await tester.pumpAndSettle();
     }
     await tester.scrollUntilVisible(find.textContaining('방문 날짜 ·'),120,scrollable:find.byType(Scrollable).first);
+    await Scrollable.ensureVisible(tester.element(find.textContaining('방문 날짜 ·')),alignment:0.35);
+    await tester.pumpAndSettle();
     expect(find.text('방문 날짜 · ${koreanDate(DateTime.now())}'),findsOneWidget);
     expect(tester.widget<TextField>(find.widgetWithText(TextField,'결제액 (원, 선택)')).controller!.text,isEmpty);
     expect(find.textContaining('선택한 식당 · Meal Cafe · New Seoul'),findsOneWidget);
