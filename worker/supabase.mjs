@@ -87,9 +87,10 @@ export default {
     const verify = request.method==='PUT' && /^\/v1\/visits\/([^/]+)\/verification$/.exec(path)?.[1];
     const ranking = request.method==='GET' && path==='/v1/rankings';
     const regions = request.method==='GET' && path==='/v1/ranking-regions';
+    const budget=request.method==='PUT' && path==='/v1/me/budget';
     const favorites=['GET','PUT'].includes(request.method) && path==='/v1/me/favorites';
     const changeVisit=['PUT','DELETE'].includes(request.method) && path==='/v1/visits/'+id && uuid.test(id);
-    if (!favorites && !changeVisit && !withdraw && !beginWithdrawal && !evidence && !submitStore && !requests && !decideStore && !location && !revisits && !decideRevisit && !storeDetail && !storeAction && !history && !receipt && !expense && !board && !submitMenu && !menuQueue && !decideMenu && !ranking && !regions && !uuid.test(capture || verify) && !notices && !appeal && !resolveAppeal && !adminList && !moderate && !social && !publicRead && !blocks && !block && !profile && !progress && !reviews && !saveReview && !changeReview && !photo && !menus && !register && !create && !search && !list && !read) return error(404, 'NOT_FOUND', '경로를 확인해 주세요.');
+    if (!budget && !favorites && !changeVisit && !withdraw && !beginWithdrawal && !evidence && !submitStore && !requests && !decideStore && !location && !revisits && !decideRevisit && !storeDetail && !storeAction && !history && !receipt && !expense && !board && !submitMenu && !menuQueue && !decideMenu && !ranking && !regions && !uuid.test(capture || verify) && !notices && !appeal && !resolveAppeal && !adminList && !moderate && !social && !publicRead && !blocks && !block && !profile && !progress && !reviews && !saveReview && !changeReview && !photo && !menus && !register && !create && !search && !list && !read) return error(404, 'NOT_FOUND', '경로를 확인해 주세요.');
     const authorization = request.headers.get('authorization');
     if (((!search && !storeDetail && !ranking && !regions && !publicRead && !listComments) || authorization !== null) && !/^Bearer \S+$/i.test(authorization ?? '')) return error(401, 'UNAUTHORIZED', '로그인이 필요합니다.');
     if(pilot && (evidence || submitStore)) return error(503,'PHOTO_DISABLED','식당 사진 심사는 준비 중입니다.');
@@ -102,6 +103,15 @@ export default {
     }
     let payload = list ? {} : {visit_id: id};
     let rpc;
+    if (budget) {
+      const data=await request.json().catch(()=>null);
+      if (typeof data?.month!=='string' || !/^[1-9][0-9]{3}-(0[1-9]|1[0-2])$/.test(data.month) ||
+          !Number.isInteger(data.version) || data.version<0 || data.version>2147483646 ||
+          (data.amount!==null && (!Number.isInteger(data.amount) || data.amount<1 || data.amount>999999999)))
+        return error(400,'VALIDATION_ERROR','예산과 적용 월을 확인해 주세요.');
+      rpc='food_diary_set_budget';
+      payload={month_input:data.month,amount_input:data.amount,version_input:data.version};
+    }
     if (favorites) {
       rpc='food_diary_favorites';
       payload={store_input:null,saved_input:null};
@@ -512,6 +522,8 @@ export default {
         return error(409,'CAPTURE_CONFLICT','오늘 방문과 식당 위치 등록 여부를 확인해 주세요.');
       if ((capture || verify) && response.status===404)
         return error(404,'CAPTURE_NOT_FOUND','방문 또는 인증 사진을 확인할 수 없어요.');
+      if (budget && response.status===409) return error(409,'STALE','다른 기기에서 예산을 변경했어요. 새로고침 후 다시 설정해 주세요.');
+      if (budget && response.status===400) return error(400,'VALIDATION_ERROR','예산과 적용 월을 확인해 주세요.');
       if (favorites && response.status===404) return error(503,'SYNC_PENDING','즐겨찾기는 현재 이 기기에만 저장돼요.');
       if (changeVisit && response.status===409) return error(409,'STALE','다른 곳에서 수정했어요. 다시 불러와 주세요.');
       if (changeVisit && response.status===423) return error(423,'LINKED','연결된 기록이 있어 삭제하거나 식당을 변경할 수 없어요.');

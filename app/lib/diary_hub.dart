@@ -1,3 +1,4 @@
+import 'monthly_budget.dart';
 import 'monthly_tastes.dart';
 import 'diary_style.dart';
 import 'restaurant_history.dart';
@@ -114,6 +115,7 @@ class _DiaryHubState extends State<DiaryHub> {
   late DateTime month = current;
   Future<Json>? records;
   bool showAllStores = false;
+  final trialBudgets = <String, Json>{};
   final details = <String, Future<Json>>{};
   String get label => month.toIso8601String().substring(0, 7);
   void move(int delta) => setState(() {
@@ -242,7 +244,7 @@ class _DiaryHubState extends State<DiaryHub> {
     );
   }
 
-  Widget report(List<Json> rows) {
+  Widget report(List<Json> rows, Json? budget) {
     final visits = <String, int>{};
     final stores = <String, String>{};
     final days = <String>{};
@@ -307,6 +309,23 @@ class _DiaryHubState extends State<DiaryHub> {
           ),
         ),
         if (rows.isNotEmpty) spending(rows),
+        MonthlyBudget(
+          api: widget.api,
+          month: label,
+          budget: budget ?? trialBudgets[label],
+          spent: rows.fold<int>(
+            0,
+            (sum, row) => sum + (row['paidKrw'] as int? ?? 0),
+          ),
+          missing: rows.where((row) => row['paidKrw'] == null).length,
+          onChange: (updated) => setState(() {
+            if (budget == null) {
+              trialBudgets[label] = updated;
+            } else {
+              records = null;
+            }
+          }),
+        ),
         SpendingTrend(
           month: month,
           rows: rows,
@@ -466,7 +485,10 @@ class _DiaryHubState extends State<DiaryHub> {
                                 child: const Text('통계 다시 불러오기'),
                               ),
                             );
-                          return report(objects(s.requireData['items']));
+                          return report(
+                            objects(s.requireData['items']),
+                            s.requireData['budget'] as Json?,
+                          );
                         },
                       ),
                     ),

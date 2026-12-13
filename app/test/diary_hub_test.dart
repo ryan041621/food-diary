@@ -40,6 +40,8 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('최다 방문  Cafe 외 5곳 · 각 1회'), findsOneWidget);
       expect(find.text('아직 평가한 메뉴가 없어요'), findsOneWidget);
+      await t.scrollUntilVisible(find.text('자주 간 식당'), 120);
+      await t.pumpAndSettle();
       expect(find.text('Cafe'), findsNWidgets(2));
       await t.scrollUntilVisible(find.text('식당 6곳 모두 보기'), 120);
       expect(find.text('Deli 5'), findsNothing);
@@ -149,10 +151,14 @@ void main() {
       expect(find.text('최다 방문  Cafe · 2회'), findsOneWidget);
       expect(find.text('자주 먹은 메뉴  Soup · 2회'), findsOneWidget);
       expect(find.text('월 지출 12,500원 · 평균 6,250원'), findsOneWidget);
+      await t.ensureVisible(find.text('Cafe'));
+      await t.pumpAndSettle();
       await t.tap(find.text('Cafe'));
       await t.pumpAndSettle();
       expect(find.text('이 달 합계 12,500원'), findsOneWidget);
       expect(find.text('2026-01-02'), findsNWidgets(2));
+      await t.ensureVisible(find.text('Cafe'));
+      await t.pumpAndSettle();
       await t.tap(find.text('Cafe'));
       await t.pumpAndSettle();
       expect(find.text('2회'), findsOneWidget);

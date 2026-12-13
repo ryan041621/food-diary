@@ -80,6 +80,25 @@ test('photo trial through Worker and database with separate members and public r
     method,body:Buffer.isBuffer(data)?data:JSON.stringify(data),headers:{
       ...(user?{authorization:'Bearer '+user}:{}),'content-type':Buffer.isBuffer(data)?'image/png':'application/json',
       'idempotency-key':crypto.randomUUID(),...headers}});
+  const month='2024-02';
+  const calendar=async user=>(await call('visits?month='+month,'GET',undefined,user)).json();
+  assert.equal((await calendar(a)).budget,undefined);
+  const budgetSql=await file('db/monthly-budget.sql');
+  await db.exec(budgetSql);await db.exec(budgetSql);
+  const setBudget=(amount,version,user=a,period=month)=>call('me/budget','PUT',{amount,version,month:period},user);
+  assert.equal((await setBudget(100,0,null)).status,401);
+  for(const bad of [0,-5,1.1,1000000000,'10',undefined])
+    assert.equal((await setBudget(bad,0)).status,400);
+  assert.equal((await setBudget(1,0,a,'9999-01')).status,400);
+  for(let i=0;i<2;i++)
+    assert.deepEqual(await (await setBudget(300000,0)).json(),{amount:300000,version:1});
+  assert.deepEqual((await calendar(a)).budget,{amount:300000,version:1});
+  assert.deepEqual((await calendar(b)).budget,{amount:null,version:0});
+  assert.equal((await setBudget(350000,0)).status,409);
+  assert.equal((await setBudget(200000,0,a,'2024-01')).status,200);
+  assert.deepEqual(await (await setBudget(null,1)).json(),{amount:null,version:2});
+  assert.equal((await setBudget(300000,0)).status,409);
+  assert.equal((await calendar(a)).budget.amount,null);
   const pending=await (await worker.dispatchFetch('http://localhost/visit-check/config')).json();
   assert.equal(pending.reviewsEnabled,false);
   assert.ok(!JSON.stringify(pending).includes(token));
@@ -95,7 +114,11 @@ test('photo trial through Worker and database with separate members and public r
   const availability=async()=> (await call(base+'/reviews')).json();
   assert.equal((await availability()).gpsStatus,undefined);
   const gps=await file('db/gps-pilot.sql');
-  await db.exec(gps);await db.exec(gps);
+  const bundle=await file('db/gps-and-budget.sql');
+  assert.equal(bundle,gps.split('\ncommit;')[0]+'\n'+budgetSql.replace('\nbegin;\n','\n'));
+  await db.exec(bundle);await db.exec(bundle);
+  assert.equal((await calendar(a)).budget.version,2);
+  await db.exec(gps);
   const unavailable=await availability();
   assert.equal(unavailable.gpsStatus,'no_location');
   assert.equal((await call(base+'/capture-token','POST',{})).status,409);

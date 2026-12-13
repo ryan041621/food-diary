@@ -32,12 +32,17 @@ test("private notes, visit changes, deletion and favorites remain account scoped
   const sql=await readFile(new URL('../db/phase2.sql',import.meta.url),'utf8');
   await db.exec(sql);
   await db.exec(sql);
+  await db.exec(await readFile(new URL('../db/monthly-budget.sql',import.meta.url),'utf8'));
+  const goal=()=>one("select public.food_diary_set_budget('2024-02',50000,0)");
   const change=(v=0,remove=false,note='secret')=>one("select public.food_diary_change_visit($1,$2,$3,'2025-01-01',$4,$5)",[first.id,v,dest.id,note,remove]);
   const favorites=(store=null,on=null)=>one("select public.food_diary_favorites($1,$2)",[store,on]);
   await db.exec('set role anon');
+  await assert.rejects(goal(),{code:'42501'});
   await assert.rejects(change(),{code:'42501'});
   await assert.rejects(favorites(),{code:'42501'});
   await db.exec('reset role; set role authenticated');
+  await assert.rejects(one('select * from food_diary.monthly_budgets'),{code:'42501'});
+  await goal();
   await assert.rejects(change(0,false,'x'.repeat(501)),{code:'PT400'});
   const updated=await change();
   assert.equal(updated.storeId,dest.id);
@@ -64,6 +69,8 @@ test("private notes, visit changes, deletion and favorites remain account scoped
   await assert.rejects(change(0,true),{code:'PT423'});
   await favorites(dest.id,true);
   await db.query('insert into withdrawals(member_id) values($1)',[author]);
+  assert.equal(await one('select count(*)::int from monthly_budgets'),0);
+  await assert.rejects(goal(),{code:'PT401'});
   assert.equal(await one('select count(*)::int from saved_stores'),0);
   await assert.rejects(favorites(),{code:'PT401'});
 });
