@@ -1,9 +1,18 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
+import 'store_position.dart';
+import 'store_position_stub.dart'
+    if (dart.library.js_interop) 'store_position_web.dart';
 
 class StoreLocation extends StatefulWidget {
-  const StoreLocation({super.key, required this.api, required this.store});
+  const StoreLocation({
+    super.key,
+    required this.api,
+    required this.store,
+    this.locate = locateStore,
+  });
+  final Future<StorePosition?> Function() locate;
   final DiaryApi api;
   final Json store;
   @override
@@ -45,6 +54,7 @@ class _StoreLocationState extends State<StoreLocation> {
       final data = await widget.api.get(path);
       if (!mounted) return;
       current = data;
+      locationHint = null;
       for (final e in fields.entries) {
         e.value.text = e.key == 'reason' ? '' : data[e.key]?.toString() ?? '';
       }
@@ -53,6 +63,40 @@ class _StoreLocationState extends State<StoreLocation> {
     } finally {
       if (mounted) setState(() => busy = false);
     }
+  }
+
+  String? locationHint;
+
+  Future<void> fillPosition() async {
+    setState(() {
+      busy = true;
+      locationHint = '현재 위치를 확인하고 있어요.';
+    });
+    StorePosition? point;
+    try {
+      point = await widget.locate();
+    } catch (_) {
+      // An unavailable browser location service must leave manual edits intact.
+    }
+    if (!mounted) return;
+    busy = false;
+    if (point == null ||
+        !point.accuracy.isFinite ||
+        point.accuracy < 0 ||
+        !point.latitude.isFinite ||
+        point.latitude.abs() > 90 ||
+        !point.longitude.isFinite ||
+        point.longitude.abs() > 180) {
+      locationHint = '위치를 확인하지 못했어요. 권한을 확인하거나 직접 입력해 주세요.';
+    } else if (point.accuracy > 50) {
+      locationHint = '오차가 50m를 넘어 좌표를 유지했어요. 식당 입구에서 다시 시도해 주세요.';
+    } else {
+      fields['latitude']!.text = point.latitude.toStringAsFixed(6);
+      fields['longitude']!.text = point.longitude.toStringAsFixed(6);
+      locationHint =
+          '위치 오차 약 ${point.accuracy.ceil()}m · 아직 저장되지 않았어요. 식당 주소와 좌표를 확인해 주세요.';
+    }
+    setState(() {});
   }
 
   Future<void> save() async {
@@ -122,6 +166,17 @@ class _StoreLocationState extends State<StoreLocation> {
             Text("${widget.store['name']} · ${widget.store['address']}"),
             const Text('직접 확인했거나 사용 권한이 있는 식당 위치만 입력해 주세요. 지역명은 랭킹에 공개됩니다.'),
             if (busy) const LinearProgressIndicator(),
+            if (current != null) ...[
+              const Text(
+                '식당 현장에서만 사용하세요. 현재 위치를 한 번 읽어 위도와 경도에 채웁니다. 확정하면 식당 좌표로 저장됩니다.',
+              ),
+              OutlinedButton(
+                onPressed: busy ? null : fillPosition,
+                child: const Text('현재 위치로 좌표 채우기'),
+              ),
+              if (locationHint != null)
+                Semantics(liveRegion: true, child: Text(locationHint!)),
+            ],
             if (current?['reason'] case final String previous)
               Text('이전 확인 근거 · $previous'),
             if (current != null)

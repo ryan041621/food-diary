@@ -92,7 +92,7 @@ export default {
     if (!favorites && !changeVisit && !withdraw && !beginWithdrawal && !evidence && !submitStore && !requests && !decideStore && !location && !revisits && !decideRevisit && !storeDetail && !storeAction && !history && !receipt && !expense && !board && !submitMenu && !menuQueue && !decideMenu && !ranking && !regions && !uuid.test(capture || verify) && !notices && !appeal && !resolveAppeal && !adminList && !moderate && !social && !publicRead && !blocks && !block && !profile && !progress && !reviews && !saveReview && !changeReview && !photo && !menus && !register && !create && !search && !list && !read) return error(404, 'NOT_FOUND', '경로를 확인해 주세요.');
     const authorization = request.headers.get('authorization');
     if (((!search && !storeDetail && !ranking && !regions && !publicRead && !listComments) || authorization !== null) && !/^Bearer \S+$/i.test(authorization ?? '')) return error(401, 'UNAUTHORIZED', '로그인이 필요합니다.');
-    if(pilot && (evidence || submitStore || verify || capture)) return error(503,'PHOTO_DISABLED','방문 인증과 식당 사진 심사는 준비 중입니다.');
+    if(pilot && (evidence || submitStore)) return error(503,'PHOTO_DISABLED','식당 사진 심사는 준비 중입니다.');
     if (photo || board || receipt || evidence) {
       try { return await privatePhoto(request,env,id.toLowerCase(),error,evidence?"store":receipt?"receipt":board?"menu":"food"); }
       catch (e) {
@@ -453,7 +453,7 @@ export default {
             || ![data.latitude,data.longitude,data.accuracyM].every(Number.isFinite)
             || Math.abs(data.latitude)>90 || Math.abs(data.longitude)>180 || data.accuracyM<0)
             return error(400,'VALIDATION_ERROR','촬영 정보를 확인해 주세요.');
-          const proof=await photoProof(request,env,data.uploadId.toLowerCase(),error,true);
+          const proof=pilot ? {} : await photoProof(request,env,data.uploadId.toLowerCase(),error,true);
           if (proof instanceof Response) return proof;
           rpc='food_diary_verify';
           Object.assign(payload,proof,{photo_input:data.uploadId,token_input:data.captureToken,
@@ -501,13 +501,17 @@ export default {
           stars_input:data.stars,body_input:data.body ?? null,visibility_input:data.visibility,key_input:key};
       }
       if (read) rpc = 'food_diary_visit';
-      const signedPilot=pilot && (saveReview || submitMenu || (expense && payload.proof_input));
+      const signedPilot=pilot && (verify || saveReview || submitMenu || (expense && payload.proof_input));
       if(signedPilot)rpc=rpc.replace('food_diary_','food_diary_pilot_');
       const response = await fetch(new URL('/rest/v1/rpc/' + rpc, project.origin), {
         method:'POST', redirect:'manual',
         headers:{...(authorization ? {authorization} : {}),...(signedPilot?{'x-diary-pilot':env.DIARY_PILOT_TOKEN}:{}), apikey:env.SUPABASE_PUBLISHABLE_KEY, 'content-type':'application/json'},
         body:JSON.stringify(payload),
       });
+      if ((capture || verify) && response.status===409)
+        return error(409,'CAPTURE_CONFLICT','오늘 방문과 식당 위치 등록 여부를 확인해 주세요.');
+      if ((capture || verify) && response.status===404)
+        return error(404,'CAPTURE_NOT_FOUND','방문 또는 인증 사진을 확인할 수 없어요.');
       if (favorites && response.status===404) return error(503,'SYNC_PENDING','즐겨찾기는 현재 이 기기에만 저장돼요.');
       if (changeVisit && response.status===409) return error(409,'STALE','다른 곳에서 수정했어요. 다시 불러와 주세요.');
       if (changeVisit && response.status===423) return error(423,'LINKED','연결된 기록이 있어 삭제하거나 식당을 변경할 수 없어요.');

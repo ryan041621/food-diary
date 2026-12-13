@@ -23,7 +23,10 @@ void main() {
       MockClient((request) async {
         final path = request.url.path;
         if (path == '/v1/stores/s/menus')
-          return http.Response('{"menus":[{"id":"m","name":"Soup"}]}', 200);
+          return http.Response(
+            '{"submitted":[],"menus":[{"id":"m","name":"Soup"}]}',
+            200,
+          );
         if (path == '/v1/visits/v/reviews')
           return http.Response(jsonEncode({'items': items}), 200);
         if (path.startsWith('/v1/food-photos/')) {
@@ -80,6 +83,13 @@ void main() {
     await tester.pumpAndSettle();
     Future<void> tap(String label) async {
       final finder = find.text(label);
+      if (finder.evaluate().isEmpty) {
+        await tester.scrollUntilVisible(
+          finder,
+          180,
+          scrollable: find.byType(Scrollable).first,
+        );
+      }
       await tester.ensureVisible(finder);
       await tester.pumpAndSettle();
       await tester.tap(finder);
@@ -120,7 +130,61 @@ void main() {
     expect(items, isEmpty);
   });
 
-  for (final scenario in ['denied', 'replace', 'failure', 'verified']) {
+  for (final state in [null, 'no_location', 'not_today', 'closed']) {
+    testWidgets('pilot without eligible GPS keeps menus and draft ($state)', (
+      tester,
+    ) async {
+      final api = DiaryApi(
+        Uri.parse('https://example.org'),
+        MockClient((req) async {
+          if (req.url.path.endsWith('/menus'))
+            return http.Response(
+              '{"submitted":[],"menus":[{"id":"m","name":"Soup"}]}',
+              200,
+            );
+          expect(req.url.path, '/v1/visits/v/reviews');
+          return http.Response(
+            jsonEncode({'items': [], if (state != null) 'gpsStatus': state}),
+            200,
+          );
+        }),
+      )..photoPilot = true;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: VisitReviews(
+            api: api,
+            visit: {
+              'id': 'v',
+              'storeId': 's',
+              'storeName': 'Cafe',
+              'recordedDate': koreanDate(DateTime.now()),
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('위치 사용에 동의하고 촬영'), findsNothing);
+      expect(find.text('음식 사진 1장 선택'), findsOneWidget);
+      if (state == 'no_location')
+        expect(find.textContaining('식당 위치가 등록되면'), findsOneWidget);
+      await tester.enterText(find.byType(TextField), 'draft');
+      await tester.ensureVisible(find.text('식당 메뉴 제안하기'));
+      await tester.tap(find.text('식당 메뉴 제안하기'));
+      await tester.pumpAndSettle();
+      expect(find.text('Cafe 메뉴'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(find.text('draft'), findsOneWidget);
+    });
+  }
+  for (final scenario in [
+    'denied',
+    'replace',
+    'failure',
+    'verified',
+    'inaccurate',
+    'pilot',
+  ]) {
     testWidgets('optional GPS capture $scenario', (tester) async {
       final png = base64Decode(
         'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
@@ -133,7 +197,10 @@ void main() {
         MockClient((req) async {
           final path = req.url.path;
           if (path.endsWith('/menus'))
-            return http.Response('{"menus":[{"id":"m","name":"Soup"}]}', 200);
+            return http.Response(
+              '{"submitted":[],"menus":[{"id":"m","name":"Soup"}]}',
+              200,
+            );
           if (path.endsWith('/capture-token'))
             return http.Response('{"token":"ticket"}', 201);
           if (path.contains('/food-photos/')) return http.Response('{}', 201);
@@ -154,9 +221,15 @@ void main() {
               scenario == 'failure' ? 503 : 200,
             );
           }
-          return http.Response('{"items":[]}', 200);
+          return http.Response(
+            scenario == 'pilot' || scenario == 'inaccurate'
+                ? '{"items":[],"gpsStatus":"ready"}'
+                : '{"items":[]}',
+            200,
+          );
         }),
       );
+      api.photoPilot = scenario == 'pilot' || scenario == 'inaccurate';
       await tester.pumpWidget(
         MaterialApp(
           home: VisitReviews(
@@ -175,7 +248,7 @@ void main() {
                   : <String, dynamic>{
                       'latitude': 37,
                       'longitude': 127,
-                      'accuracyM': 4,
+                      'accuracyM': scenario == 'inaccurate' ? 51 : 4,
                     },
             ),
           ),
@@ -198,7 +271,10 @@ void main() {
       if (scenario == 'replace') await tap(find.text('사진 교체'));
       await tap(find.text('비공개 리뷰 저장'));
       expect(saved, 1);
-      expect(verified, ['verified', 'failure'].contains(scenario) ? 1 : 0);
+      expect(
+        verified,
+        ['verified', 'failure', 'pilot'].contains(scenario) ? 1 : 0,
+      );
       if (scenario == 'failure')
         expect(find.textContaining('리뷰는 저장됐어요'), findsOneWidget);
       if (scenario == 'verified') expect(find.text('인증된 방문'), findsOneWidget);

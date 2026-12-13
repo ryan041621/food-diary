@@ -14,10 +14,10 @@ class VisitReviews extends StatefulWidget {
     super.key,
     required this.api,
     required this.visit,
-    this.capture = captureMeal,
+    this.capture,
     this.pickPhoto,
   });
-  final Future<({MealPhoto photo, Json? position})?> Function() capture;
+  final Future<({MealPhoto photo, Json? position})?> Function()? capture;
   final DiaryApi api;
   final Json visit;
   final Future<MealPhoto?> Function()? pickPhoto;
@@ -38,7 +38,7 @@ class _VisitReviewsState extends State<VisitReviews> {
   String key = requestKey();
   bool busy = false;
   String message = '';
-  String? storeNote;
+  String? storeNote, gpsStatus;
   bool reload = false;
 
   @override
@@ -72,10 +72,16 @@ class _VisitReviewsState extends State<VisitReviews> {
     reload = true;
     final items = await widget.api.get("/visits/${widget.visit['id']}/reviews");
     reviews = objects(items['items']);
+    gpsStatus = items['gpsStatus'] as String?;
+    status = items['verification'] as String? ?? status;
     final catalog = await widget.api.get(
       "/stores/${widget.visit['storeId']}/menus",
     );
     menus = objects(catalog['menus']);
+    if (menuId != null && !menus!.any((m) => m['id'] == menuId)) {
+      menuId = null;
+      key = requestKey();
+    }
     final state = const {
       'closed': '폐업',
       'merged': '병합',
@@ -110,7 +116,9 @@ class _VisitReviewsState extends State<VisitReviews> {
     }
     if (!mounted) return;
     try {
-      final shot = await widget.capture();
+      final shot =
+          await (widget.capture?.call() ??
+              captureMeal(limit: widget.api.photoPilot ? 512 : 1024));
       if (shot == null || !mounted) return;
       photo = shot.photo;
       photoId = photoIdKey();
@@ -119,7 +127,10 @@ class _VisitReviewsState extends State<VisitReviews> {
       evidence = position == null || position.containsKey('locationError')
           ? null
           : {...position, 'captureToken': ticket['token'], 'uploadId': photoId};
-      if (evidence == null) {
+      if (evidence != null && (evidence!['accuracyM'] as num) > 50) {
+        evidence = null;
+        message = '위치 오차가 50m를 넘어 사진만 첨부했어요. 다시 촬영하거나 일반 리뷰로 저장해 주세요.';
+      } else if (evidence == null) {
         message = switch (position?['locationError']) {
           1 => '위치 권한이 꺼져 있어 사진만 첨부했어요. 브라우저의 사이트 설정에서 위치를 허용하고 다시 촬영할 수 있어요.',
           3 => '위치 확인 시간이 지나 사진만 첨부했어요. 신호가 좋은 곳에서 다시 촬영해 주세요.',
@@ -280,30 +291,29 @@ class _VisitReviewsState extends State<VisitReviews> {
               ),
             if (widget.api.photoPilot)
               const Text('사진 테스트 · 긴 변을 최대 512px로 줄여 저장해요. 민감한 정보는 가려 주세요.'),
-            if (menus?.isEmpty == true) ...[
+            if (menus?.isEmpty == true)
               const Text('등록된 메뉴가 없어요. 식당 메뉴에서 제안한 뒤 승인되면 리뷰를 남길 수 있어요.'),
-              if (storeNote == null)
-                OutlinedButton(
-                  onPressed: busy
-                      ? null
-                      : () async {
-                          await Navigator.push(
-                            context,
-                            MaterialPageRoute<void>(
-                              builder: (_) => StoreMenus(
-                                api: widget.api,
-                                store: {
-                                  'id': widget.visit['storeId'],
-                                  'name': widget.visit['storeName'],
-                                },
-                              ),
+            if (menus != null && storeNote == null)
+              OutlinedButton(
+                onPressed: busy
+                    ? null
+                    : () async {
+                        await Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) => StoreMenus(
+                              api: widget.api,
+                              store: {
+                                'id': widget.visit['storeId'],
+                                'name': widget.visit['storeName'],
+                              },
                             ),
-                          );
-                          if (mounted) await run(load);
-                        },
-                  child: const Text('식당 메뉴 제안하기'),
-                ),
-            ],
+                          ),
+                        );
+                        if (mounted) await run(load);
+                      },
+                child: const Text('식당 메뉴 제안하기'),
+              ),
             if (menus?.isNotEmpty == true) ...[
               const Text('대표 메뉴 한 가지'),
               Wrap(
@@ -355,17 +365,28 @@ class _VisitReviewsState extends State<VisitReviews> {
                 onPressed: busy ? null : () => run(selectPhoto),
                 child: Text(photo == null ? '음식 사진 1장 선택' : '사진 교체'),
               ),
-              if (!widget.api.photoPilot &&
-                  widget.visit['recordedDate'] == koreanDate(DateTime.now()) &&
+              if (gpsStatus == 'no_location')
+                const Text('식당 위치가 등록되면 방문 인증을 할 수 있어요. 지금은 일반 리뷰로 저장할 수 있어요.'),
+              if (gpsStatus == 'not_today')
+                const Text('방문일과 등록일이 모두 오늘이어야 인증할 수 있어요. 일반 리뷰는 저장할 수 있어요.'),
+              if ((gpsStatus == 'ready' ||
+                      (gpsStatus == null &&
+                          !widget.api.photoPilot &&
+                          widget.visit['recordedDate'] ==
+                              koreanDate(DateTime.now()))) &&
                   storeNote == null &&
                   status == 'general') ...[
                 const Text(
-                  '방문 인증은 선택 사항이에요. 촬영 시 위치를 한 번 확인하고 저장할 때 거리 판정에만 사용해요. 5분 안에 저장해 주세요.',
+                  '선택 사항 · 촬영 시 위치를 한 번 확인해요. 식당에서 100m 이내, 위치 오차 50m 이내일 때 인증할 수 있어요. 촬영 시작 후 5분 안에 저장해 주세요.',
                 ),
                 TextButton(
                   onPressed: busy ? null : () => run(takePhoto),
                   child: const Text('위치 사용에 동의하고 촬영'),
                 ),
+                const Text('위치는 저장 시 거리 판정에만 사용해요. 권한을 거부해도 사진으로 기록할 수 있어요.'),
+                if (evidence != null)
+                  const Text('위치 확인 완료 · 리뷰를 저장하면 인증 결과를 알려드려요.'),
+                const SizedBox(height: 4),
               ],
               if (evidence != null)
                 TextButton(

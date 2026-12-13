@@ -50,7 +50,7 @@ test('photo trial through Worker and database with separate members and public r
   await one("select set_config('test.subject',$1,false)",[a]);
   const store=await one("select public.food_diary_register_store('Cafe','Seoul')");
   const menu=await one("insert into menus(store_id,name) values($1,'Soup') returning id",[store.id]);
-  const visit=await one("select public.food_diary_create_visit($1,current_date,15000,$2)",[store.id,crypto.randomUUID()]);
+  const visit=await one("select public.food_diary_create_visit($1,(now() at time zone 'Asia/Seoul')::date,15000,$2)",[store.id,crypto.randomUUID()]);
   const worker=new Miniflare({
     compatibilityDate:'2026-07-30',
     modules:await Promise.all(['supabase.mjs','food-photos.mjs','naver.mjs','photo-cleanup.mjs','visit-check.html'].map(async path =>
@@ -91,6 +91,23 @@ test('photo trial through Worker and database with separate members and public r
   const config=await (await worker.dispatchFetch('http://localhost/visit-check/config')).json();
   assert.equal(config.photoPilot,true);assert.equal(config.reviewsEnabled,true);
   assert.ok(!JSON.stringify(config).includes(token));
+  const base='visits/'+visit.id;
+  const availability=async()=> (await call(base+'/reviews')).json();
+  assert.equal((await availability()).gpsStatus,undefined);
+  const gps=await file('db/gps-pilot.sql');
+  await db.exec(gps);await db.exec(gps);
+  const unavailable=await availability();
+  assert.equal(unavailable.gpsStatus,'no_location');
+  assert.equal((await call(base+'/capture-token','POST',{})).status,409);
+  await db.query('insert into store_locations values ($1,37,127)',[store.id]);
+  const eligible=await availability();
+  assert.equal(eligible.gpsStatus,'ready');
+  assert.ok(!JSON.stringify(eligible).includes('latitude'));
+  const issue=async()=> (await call(base+'/capture-token','POST',{})).json();
+  const far=await issue(), inaccurate=await issue(), expired=await issue();
+  await db.query("update captures set issued_at=issued_at-interval '6 minutes' where token=$1",[expired.token]);
+  const ticket=await issue();
+  assert.ok(ticket.token);
   const photo=crypto.randomUUID(),path='food-photos/'+photo;
   const image=png([0,1,2,3,255],true);
   assert.equal((await call(path,'PUT',image)).status,201);
@@ -106,6 +123,33 @@ test('photo trial through Worker and database with separate members and public r
   const privateRead=await call(path);
   assert.equal(privateRead.status,200);
   assert.ok(!Buffer.from(await privateRead.arrayBuffer()).includes('private-location'));
+  const gpsData={uploadId:photo,captureToken:ticket.token,latitude:37,longitude:127,accuracyM:5};
+  const verifyKey={'idempotency-key':crypto.randomUUID()};
+  const check=(data,user=a)=>call(base+'/verification','PUT',data,user,verifyKey);
+  assert.equal((await check(gpsData,b)).status,404);
+  assert.equal((await check({...gpsData,accuracyM:-1})).status,400);
+  await db.exec("reset request.headers; set role authenticated");
+  await one("select set_config('test.subject',$1,false)",[a]);
+  await assert.rejects(one('select public.food_diary_pilot_verify($1,$2,$3,$4,37,127,5)',
+    [visit.id,crypto.randomUUID(),ticket.token,photo]),{code:'PT403'});
+  await db.exec('reset role');
+  for(const attempt of [
+    {captureToken:far.token,latitude:38},
+    {captureToken:inaccurate.token,accuracyM:51},
+    {captureToken:expired.token},
+  ]){
+    const denied=await call(base+'/verification','PUT',{...gpsData,...attempt});
+    assert.equal(denied.status,200);
+    assert.equal((await denied.json()).verification,'general');
+  }
+  assert.equal((await availability()).items.length,1);
+  assert.equal(await one("select count(*)::int from record_mission_credits where mission='daily_verify'"),0);
+  const result=await check(gpsData);
+  assert.equal(result.status,200);
+  assert.equal((await result.json()).verification,'verified');
+  assert.equal((await (await check(gpsData)).json()).verification,'verified');
+  assert.equal((await availability()).gpsStatus,'closed');
+  assert.equal(await one("select count(*)::int from record_mission_credits where mission='daily_verify'"),1);
   const url='reviews/'+review;
   const pub=()=>call(url+'/photo','GET',undefined,null);
   assert.equal((await pub()).status,404);

@@ -8,6 +8,51 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  testWidgets(
+    'store position is opt-in, accurate, editable and never auto-saved',
+    (t) async {
+      int reads = 0;
+      final api = DiaryApi(
+        Uri.parse('https://worker.example'),
+        MockClient((req) async {
+          expect(req.method, 'GET');
+          return http.Response(
+            '{"latitude":37,"longitude":127,"version":2}',
+            200,
+          );
+        }),
+      );
+      await t.pumpWidget(
+        MaterialApp(
+          home: StoreLocation(
+            api: api,
+            store: const {'id': 'a', 'name': 'Cafe', 'address': 'Here'},
+            locate: () async {
+              reads++;
+              if (reads == 1) return null;
+              return (
+                latitude: 37.55,
+                longitude: 126.99,
+                accuracy: reads == 2 ? 80.0 : 5.0,
+              );
+            },
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(reads, 0);
+      for (int i = 1; i <= 3; i++) {
+        await t.tap(find.text('현재 위치로 좌표 채우기'));
+        await t.pumpAndSettle();
+        expect(reads, i);
+        expect(
+          t.widget<TextField>(find.byType(TextField).at(3)).controller!.text,
+          i == 3 ? '37.550000' : '37',
+        );
+      }
+      expect(find.textContaining('아직 저장되지'), findsOneWidget);
+    },
+  );
   testWidgets('location requires valid coordinates and handles stale version', (
     t,
   ) async {
