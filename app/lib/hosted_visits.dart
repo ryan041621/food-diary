@@ -168,7 +168,6 @@ class _HostedVisitsState extends State<HostedVisits> {
   Json? profile;
   bool editing = false;
   final amount = TextEditingController();
-  final visitId = TextEditingController();
   final name = TextEditingController();
   final address = TextEditingController();
   bool registering = false;
@@ -196,7 +195,7 @@ class _HostedVisitsState extends State<HostedVisits> {
 
   @override
   void dispose() {
-    for (final controller in [recentSearch, email, password, nickname, food, region, amount, visitId, query, name, address]) {
+    for (final controller in [recentSearch, email, password, nickname, food, region, amount, query, name, address]) {
       controller.dispose();
     }
     pageScroll.dispose();
@@ -259,7 +258,6 @@ class _HostedVisitsState extends State<HostedVisits> {
     recent = null;
     monthSummary = null;
     previousMonths = null;
-    visitId.clear();
     amount.clear();
     key = requestKey();
     pendingDate = null;
@@ -562,8 +560,7 @@ class _HostedVisitsState extends State<HostedVisits> {
       'paidKrw': paid,
     }, key);
     if (!mounted) return;
-    visitId.text = visit['id'] as String;
-    savedId=visitId.text;
+    savedId = visit['id'] as String;
     restoreDraft=null;
     pendingDate = null;
     message = '방문을 저장했습니다.';
@@ -577,10 +574,9 @@ class _HostedVisitsState extends State<HostedVisits> {
     }
   }
 
-  Future<void> read() async {
-    final id = visitId.text.trim();
+  Future<void> openVisit(String id) async {
     if (!RegExp(r'^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$', caseSensitive: false).hasMatch(id)) {
-      message = '저장한 방문 ID를 입력해 주세요.';
+      message = '방문 정보를 확인할 수 없어요. 목록을 새로고침해 주세요.';
       return;
     }
     final visit = await widget.api.get('/visits/$id');
@@ -838,11 +834,8 @@ class _HostedVisitsState extends State<HostedVisits> {
               jumpToRecord();
             },child:const Text('다음 방문 기록하기')),
             if(widget.api.reviewsEnabled)FilledButton.icon(onPressed:busy?null:()=>run(()=>reviewSaved(id)),icon:const Icon(Icons.add_a_photo_outlined),label:const Text('사진과 리뷰 남기기')),
-            TextButton(onPressed:busy?null:(){visitId.text=id;run(read);},child:const Text('방금 저장한 방문 열기')),
+            TextButton(onPressed:busy?null:() => run(() => openVisit(id)),child:const Text('방금 저장한 방문 열기')),
           ],
-          ExpansionTile(title:const Text('방문 ID로 찾기'),children:[
-          TextField(controller: visitId, enabled: !busy, decoration: const InputDecoration(labelText: '방문 ID')),
-          OutlinedButton(onPressed: busy ? null : () => run(read), child: const Text('방문 조회')),]),
           const Divider(),
           if (previousMonths case final months?)
             ExpansionTile(title: const Text('이전 달 지출 보기'), children: [
@@ -870,8 +863,7 @@ class _HostedVisitsState extends State<HostedVisits> {
               trailing:const Icon(Icons.chevron_right),title: Text("${visit['storeName'] ?? '식당'} · ${visit['recordedDate']}"),
               subtitle: Text(hideCosts?'지출 가림':visit['paidKrw'] == null ? '결제액 미입력' : "${won(visit['paidKrw'])}"),
               onTap: busy ? null : () {
-                visitId.text = visit['id'] as String;
-                run(read);
+                run(() => openVisit(visit['id'] as String));
               })),
           TextButton(onPressed: busy ? null : () async {
             await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => SanctionsPage(api:widget.api)));
