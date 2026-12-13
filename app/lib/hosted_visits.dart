@@ -51,6 +51,10 @@ class _HostedVisitsState extends State<HostedVisits> {
     if(!mounted)return;
     setState((){
       if(store!=null){
+        if(!saved){
+          amount.clear();
+          recordedDate=koreanDate(DateTime.now());
+        }
         query.text=store['name'] as String;
         selected=store;
         stores=null;
@@ -58,13 +62,25 @@ class _HostedVisitsState extends State<HostedVisits> {
         message='';
       }
     });
-    if(store!=null && pageScroll.hasClients)pageScroll.jumpTo(0);
+    if(store!=null && pageScroll.hasClients){
+      pageScroll.jumpTo(0);
+      if(!saved){
+        WidgetsBinding.instance.addPostFrameCallback((_){
+          if(!mounted)return;
+          final target=visitForm.currentContext;
+          if(target!=null)Scrollable.ensureVisible(target,alignment:0.2);
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content:Text("${store['name']} · 오늘 방문을 저장하려면 새 방문 저장을 눌러 주세요.")));
+        });
+      }
+    }
   }
 
   Widget shortcut(String label,IconData icon,VoidCallback action)=>Expanded(
     child:TextButton(style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(vertical:8,horizontal:2)),onPressed:busy?null:action,child:Column(mainAxisSize:MainAxisSize.min,
       children:[Icon(icon),FittedBox(fit:BoxFit.scaleDown,child:Text(label))])));
 
+  final visitForm = GlobalKey();
   final pageScroll = ScrollController();
   final email = TextEditingController();
   final password = TextEditingController();
@@ -580,7 +596,7 @@ class _HostedVisitsState extends State<HostedVisits> {
               ].join(' · ')),
               onTap: busy ? null : () => setState(() { selected = store; stores = null; registering = false; })),
           if (selected != null)
-            Row(children:[Expanded(child:Text(['선택한 식당', selected!['name'], if (selected!['address'] != null) selected!['address']].join(' · ' ))),IconButton(tooltip:'식당 정보 및 공유',icon:const Icon(Icons.info_outline),
+            Row(key:visitForm,children:[Expanded(child:Text(['선택한 식당', selected!['name'], if (selected!['address'] != null) selected!['address']].join(' · ' ))),IconButton(tooltip:'식당 정보 및 공유',icon:const Icon(Icons.info_outline),
               onPressed: busy ? null : () => openPublicStore(context,widget.api,selected!['id'] as String)),star(selected!)]),
           if (widget.api.reviewsEnabled && selected?['address'] != null)
             TextButton(onPressed: busy ? null : () => Navigator.push(context, MaterialPageRoute<void>(

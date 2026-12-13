@@ -20,10 +20,12 @@ void main() {
   });
   testWidgets('favorite uses current address and can be removed', (t) async {
     saved.toggle(id);
+    int attempts = 0;
     final api = DiaryApi(
       Uri.parse('https://app.example'),
       MockClient((r) async {
         expect(r.url.path, '/v1/stores/$id');
+        if (++attempts == 1) return http.Response('{}', 503);
         return http.Response(
           jsonEncode({
             'store': {'name': 'Cafe', 'address': 'New Road', 'id': id},
@@ -37,6 +39,8 @@ void main() {
         home: DiaryHub(api: api, saved: saved, favorites: true),
       ),
     );
+    await t.pumpAndSettle();
+    await t.tap(find.text('식당 다시 불러오기'));
     await t.pumpAndSettle();
     expect(find.text('New Road'), findsOneWidget);
     await t.tap(find.byTooltip('즐겨찾기 해제'));

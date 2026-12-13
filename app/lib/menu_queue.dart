@@ -1,4 +1,5 @@
 import 'won.dart';
+
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
@@ -165,7 +166,9 @@ class _BoardPreviewState extends State<BoardPreview> {
     builder: (_, state) {
       if (state.hasError)
         return TextButton(
-          onPressed: () => setState(() => photo = load()),
+          onPressed: () => setState(() {
+            photo = load();
+          }),
           child: Text(widget.storeEvidence ? '간판 사진 다시 불러오기' : '메뉴판 다시 불러오기'),
         );
       if (!state.hasData) return const LinearProgressIndicator();

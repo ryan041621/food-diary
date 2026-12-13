@@ -41,7 +41,7 @@ void main() {
         case '/v1/visits':
           expect(r.headers['Authorization'], 'Bearer test-token');
           if (r.url.queryParameters.containsKey('month')) {
-            return http.Response(jsonEncode({'items':[{'storeId':id,'storeName':'Meal Cafe','recordedDate':previousMonth}]}),200);
+            return http.Response(jsonEncode({'items':[{'id':id,'storeId':id,'storeName':'Meal Cafe','recordedDate':previousMonth}]}),200);
           }
           if (r.method == 'GET') {
             return http.Response(jsonEncode({'monthSummary':{'month':'2026-12','visitCount':7,'paidKrw':17000,'withAmount':5},'previousMonths': saved ? [
@@ -150,5 +150,16 @@ void main() {
     await tester.tap(find.text('이전 달 지출 보기'));
     await tester.pumpAndSettle();
     expect(find.text("${previousMonth.substring(0, 7)} · 1,000원"), findsOneWidget);
+    await tester.tap(find.text('나의 식생활'));
+    await tester.pumpAndSettle();
+    for(final label in ['식당별 방문 기록','Meal Cafe','다시 방문 기록하기','오늘 방문 준비']){
+      await tester.ensureVisible(find.text(label));
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+    await tester.scrollUntilVisible(find.textContaining('방문 날짜 ·'),120,scrollable:find.byType(Scrollable).first);
+    expect(find.text('방문 날짜 · ${koreanDate(DateTime.now())}'),findsOneWidget);
+    expect(tester.widget<TextField>(find.widgetWithText(TextField,'결제액 (원, 선택)')).controller!.text,isEmpty);
+    expect(find.textContaining('선택한 식당 · Meal Cafe · New Seoul'),findsOneWidget);
   });
 }

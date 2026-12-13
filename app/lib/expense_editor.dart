@@ -150,7 +150,9 @@ class _ExpenseEditorState extends State<ExpenseEditor> {
       builder: (_, state) {
         if (state.hasError)
           return TextButton(
-            onPressed: () => setState(() => preview = read()),
+            onPressed: () => setState(() {
+              preview = null;
+            }),
             child: const Text('영수증 다시 불러오기'),
           );
         if (!state.hasData) return const LinearProgressIndicator();

@@ -1,3 +1,4 @@
+import 'restaurant_history.dart';
 import 'spending_trend.dart';
 import 'won.dart';
 
@@ -167,7 +168,9 @@ class _DiaryHubState extends State<DiaryHub> {
               onTap: store != null
                   ? () => Navigator.pop(context, store)
                   : s.hasError && !retired
-                  ? () => setState(() => details.remove(id))
+                  ? () => setState(() {
+                      details.remove(id);
+                    })
                   : null,
               trailing: IconButton(
                 tooltip: '즐겨찾기 해제',
@@ -277,6 +280,24 @@ class _DiaryHubState extends State<DiaryHub> {
           onSelect: move,
         ),
         const SizedBox(height: 12),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.history),
+          label: const Text('식당별 방문 기록'),
+          onPressed: () async {
+            final store = await Navigator.push<Json>(
+              context,
+              MaterialPageRoute<Json>(
+                builder: (_) => RestaurantHistory(
+                  api: widget.api,
+                  month: label,
+                  visits: rows,
+                  history: widget.months,
+                ),
+              ),
+            );
+            if (mounted && store != null) Navigator.pop(context, store);
+          },
+        ),
         Text('자주 간 식당', style: theme.textTheme.titleLarge),
         if (rows.isEmpty) const Text('이 달에 기록한 방문이 없어요.'),
         for (final id in ranked)
