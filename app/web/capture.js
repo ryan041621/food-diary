@@ -36,13 +36,13 @@ window.captureMeal = async function () {
           stop(video.srcObject);
           const photo=canvas.toDataURL('image/jpeg',0.92).split(',')[1];
           status.textContent='위치 확인 중…';
-          const finish=position=>{
+          const finish=(position,error=0)=>{
             const c=position?.coords;
             resolve(JSON.stringify({photo,position:c ?
-              {latitude:c.latitude,longitude:c.longitude,accuracyM:c.accuracy} : null}));
+              {latitude:c.latitude,longitude:c.longitude,accuracyM:c.accuracy} : {locationError:error}}));
           };
           if (!navigator.geolocation) return finish(null);
-          navigator.geolocation.getCurrentPosition(finish,()=>finish(null),
+          navigator.geolocation.getCurrentPosition(finish,e=>finish(null,e.code),
             {enableHighAccuracy:true,maximumAge:0,timeout:10000});
         } catch (error) { reject(error); }
       };

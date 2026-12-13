@@ -1,4 +1,5 @@
 import 'won.dart';
+
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -34,6 +35,8 @@ class PublicStore extends StatefulWidget {
 }
 
 class _PublicStoreState extends State<PublicStore> {
+  bool byPrice = false;
+  String search = '';
   Future<Json> load() => widget.api.get('/stores/${widget.id}');
   late Future<Json> details = load();
 
@@ -98,13 +101,24 @@ class _PublicStoreState extends State<PublicStore> {
               );
             }
             final store = snapshot.data!['store'] as Json;
-            final menus = objects(snapshot.data!['menus']);
+            final all = objects(snapshot.data!['menus']);
+            final menus = all
+                .where(
+                  (m) => (m['name'] as String).toLowerCase().contains(search),
+                )
+                .toList();
+            if (byPrice)
+              menus.sort(
+                (a, b) => ((a['priceKrw'] as int?) ?? 2147483648).compareTo(
+                  (b['priceKrw'] as int?) ?? 2147483648,
+                ),
+              );
             final text = Theme.of(context).textTheme;
             return ListView(
               padding: const EdgeInsets.all(20),
               children: [
                 Text(store['name'] as String, style: text.headlineSmall),
-                Text(store['address'] as String),
+                SelectableText(store['address'] as String),
                 const SizedBox(height: 12),
                 Text(
                   "${rating(store['averageRating'])} · 공개 리뷰 ${store['reviewCount']}개",
@@ -118,7 +132,24 @@ class _PublicStoreState extends State<PublicStore> {
                 ),
                 const Divider(height: 36),
                 Text('메뉴', style: text.titleLarge),
-                if (menus.isEmpty)
+                if (all.length >= 3) ...[
+                  TextField(
+                    decoration: const InputDecoration(labelText: '메뉴 검색'),
+                    onChanged: (q) =>
+                        setState(() => search = q.trim().toLowerCase()),
+                  ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: FilterChip(
+                      label: const Text('낮은 가격순'),
+                      selected: byPrice,
+                      onSelected: (v) => setState(() => byPrice = v),
+                    ),
+                  ),
+                ],
+                if (all.isNotEmpty && menus.isEmpty)
+                  const Text('검색 결과가 없어요.')
+                else if (menus.isEmpty)
                   const Text('아직 등록된 메뉴가 없어요.')
                 else
                   const Text('최근 등록 가격은 실제 판매가와 다를 수 있어요.'),

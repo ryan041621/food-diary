@@ -139,8 +139,21 @@ class _GrowthCardState extends State<GrowthCard>
                         ListTile(
                           contentPadding: EdgeInsets.zero,
                           title: Text(mission['name'] as String),
-                          subtitle: Text(
-                            "${mission['current']}/${mission['target']} · +${mission['rewardXp']} XP",
+                          subtitle: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                "${mission['current']}/${mission['target']} · +${mission['rewardXp']} XP",
+                              ),
+                              if ((mission['target'] as num) > 0)
+                                LinearProgressIndicator(
+                                  semanticsLabel: mission['name'] as String,
+                                  value:
+                                      ((mission['current'] as num) /
+                                              (mission['target'] as num))
+                                          .clamp(0.0, 1.0),
+                                ),
+                            ],
                           ),
                           trailing: mission['current'] == mission['target']
                               ? const Icon(

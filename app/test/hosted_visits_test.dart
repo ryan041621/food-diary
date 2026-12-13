@@ -25,6 +25,8 @@ void main() {
           return http.Response('{"access_token":"test-token"}', 200);
         case '/v1/me':
           return http.Response('{"id":"$id","nickname":"Ryan"}',200);
+        case '/v1/me/favorites':
+          return http.Response('{"code":"SYNC_PENDING","message":"pending"}',503);
         case '/v1/me/progress':
           expect(r.headers['Authorization'], 'Bearer test-token');
           return http.Response('{"xp":50,"level":1,"todaySlotsUsed":1,"nextLevelXp":51,"missions":[]}', 200);

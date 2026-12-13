@@ -106,6 +106,9 @@ class DiaryApi {
 
   Future<Json> put(String path, Json data) => _json('PUT', path, data: data);
 
+  Future<Json> deleteVisit(String id,int version) =>
+      _json('DELETE','/visits/$id',data:{'version':version});
+
   Future<Json> putProfile(Json data) => _json('PUT', '/me', data: data);
 
   Future<Json> get(String path) => _json('GET', path);

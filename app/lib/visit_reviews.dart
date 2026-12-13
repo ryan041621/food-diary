@@ -1,3 +1,4 @@
+import 'photo_preview.dart';
 import 'capture_stub.dart' if (dart.library.js_interop) 'capture_web.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -111,10 +112,16 @@ class _VisitReviewsState extends State<VisitReviews> {
       photoId = photoIdKey();
       key = requestKey();
       final position = shot.position;
-      evidence = position == null
+      evidence = position == null || position.containsKey('locationError')
           ? null
           : {...position, 'captureToken': ticket['token'], 'uploadId': photoId};
-      if (position == null) message = '위치 확인이 안 돼서 사진만 첨부했어요.';
+      if (evidence == null) {
+        message = switch (position?['locationError']) {
+          1 => '위치 권한이 꺼져 있어 사진만 첨부했어요. 브라우저의 사이트 설정에서 위치를 허용하고 다시 촬영할 수 있어요.',
+          3 => '위치 확인 시간이 지나 사진만 첨부했어요. 신호가 좋은 곳에서 다시 촬영해 주세요.',
+          _ => '위치를 확인하지 못해 사진만 첨부했어요. 기기의 위치 설정을 확인해 주세요.',
+        };
+      }
     } catch (_) {
       message = '촬영할 수 없어요. 음식 사진을 직접 선택해 주세요.';
     }
@@ -286,12 +293,20 @@ class _VisitReviewsState extends State<VisitReviews> {
                     ),
                 ],
               ),
-              if (photo != null)
-                Image.memory(
-                  photo!.bytes,
-                  height: 140,
-                  errorBuilder: (_, _, _) => const Text('미리보기 실패'),
+              if (photo != null) ...[
+                PhotoPreview(photo!.bytes, '음식 사진'),
+                TextButton(
+                  onPressed: busy
+                      ? null
+                      : () => setState(() {
+                          photo = null;
+                          evidence = null;
+                          message = '';
+                          key = requestKey();
+                        }),
+                  child: const Text('첨부 취소'),
                 ),
+              ],
               OutlinedButton(
                 onPressed: busy ? null : () => run(selectPhoto),
                 child: Text(photo == null ? '음식 사진 1장 선택' : '사진 교체'),

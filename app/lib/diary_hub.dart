@@ -12,7 +12,62 @@ class SavedStores {
   SavedStores(String member)
     : key = 'food-diary.stores.${sha256.convert(utf8.encode(member))}';
   final String key;
-  Set<String> read() {
+  Set<String>? remote;
+  bool syncing = false;
+  bool failed = false;
+  Future<void> sync(DiaryApi api) async {
+    if (syncing) return;
+    syncing = true;
+    failed = false;
+    try {
+      var data = await api.get('/me/favorites');
+      Set<String> old;
+      try {
+        old = legacy();
+      } catch (_) {
+        old = {};
+      }
+      for (final id in old) {
+        try {
+          data = await api.put('/me/favorites', {'storeId': id, 'saved': true});
+        } on ApiFailure catch (e) {
+          if (e.status != 410) rethrow;
+        }
+      }
+      remote = (data['ids'] as List).cast<String>().toSet();
+      if (old.isNotEmpty) clear();
+    } on ApiFailure catch (e) {
+      failed = e.code != 'SYNC_PENDING';
+    } catch (_) {
+      failed = true;
+    } finally {
+      syncing = false;
+    }
+  }
+
+  Future<void> change(DiaryApi api, String id, bool saved) async {
+    if (syncing) return;
+    if (failed) await sync(api);
+    if (failed)
+      throw const ApiFailure(503, 'SYNC_FAILED', '즐겨찾기 연결에 실패했어요. 다시 시도해 주세요.');
+    if (remote == null) {
+      if (read().contains(id) != saved) toggle(id);
+      return;
+    }
+    syncing = true;
+    try {
+      final data = await api.put('/me/favorites', {
+        'storeId': id,
+        'saved': saved,
+      });
+      remote = (data['ids'] as List).cast<String>().toSet();
+    } finally {
+      syncing = false;
+    }
+  }
+
+  Set<String> read() => remote ?? legacy();
+  Set<String> legacy() {
     final saved = jsonDecode(readSaved(key) ?? '[]') as List;
     return saved
         .whereType<String>()
@@ -71,12 +126,22 @@ class _DiaryHubState extends State<DiaryHub> {
     return ListView.builder(
       itemCount: ids.length + 1,
       itemBuilder: (context, i) {
+        if (i == 0 && widget.saved.failed)
+          return TextButton(
+            onPressed: () async {
+              await widget.saved.sync(widget.api);
+              if (mounted) setState(() {});
+            },
+            child: const Text('즐겨찾기 동기화 재시도'),
+          );
         if (i == 0)
           return Padding(
             padding: const EdgeInsets.all(18),
             child: Text(
               ids.isEmpty
                   ? '식당을 검색하고 별표를 눌러 즐겨찾기에 추가해 보세요.'
+                  : widget.saved.remote != null
+                  ? '계정에 저장한 식당입니다. 눌러서 방문을 기록하세요.'
                   : '이 브라우저에서 저장한 식당입니다. 눌러서 방문을 기록하세요.',
             ),
           );
@@ -106,13 +171,14 @@ class _DiaryHubState extends State<DiaryHub> {
               trailing: IconButton(
                 tooltip: '즐겨찾기 해제',
                 icon: const Icon(Icons.star, color: Color(0xffc17a00)),
-                onPressed: () {
+                onPressed: () async {
                   try {
-                    widget.saved.toggle(id);
-                    setState(() {});
+                    await widget.saved.change(widget.api, id, false);
+                    if (mounted) setState(() {});
                   } catch (_) {
+                    if (!context.mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('저장소를 확인해 주세요.')),
+                      const SnackBar(content: Text('동기화에 실패했어요. 다시 시도해 주세요.')),
                     );
                   }
                 },

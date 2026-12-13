@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
 import 'meal_photo.dart';
+import 'visit_editor.dart';
 
 class ExpenseEditor extends StatefulWidget {
   const ExpenseEditor({
@@ -181,6 +182,37 @@ class _ExpenseEditorState extends State<ExpenseEditor> {
                             "${visit!['storeName']} · ${visit!['recordedDate']}",
                             style: Theme.of(context).textTheme.titleMedium,
                           ),
+                          if (visit!.containsKey('canMove'))
+                            OutlinedButton(
+                              onPressed: busy
+                                  ? null
+                                  : () async {
+                                      if (remove ||
+                                          selected != null ||
+                                          amount.text.trim() !=
+                                              (visit!['paidKrw']?.toString() ??
+                                                  '')) {
+                                        setState(
+                                          () => message =
+                                              '지출 변경을 먼저 저장하거나 취소해 주세요.',
+                                        );
+                                        return;
+                                      }
+                                      final changed =
+                                          await Navigator.push<bool>(
+                                            context,
+                                            MaterialPageRoute<bool>(
+                                              builder: (_) => VisitEditor(
+                                                api: widget.api,
+                                                visit: visit!,
+                                              ),
+                                            ),
+                                          );
+                                      if (context.mounted && changed == true)
+                                        Navigator.pop(context, true);
+                                    },
+                              child: const Text('날짜 · 식당 · 개인 메모 · 삭제'),
+                            ),
                           const Text('리뷰를 공개해도 결제액과 영수증은 나만 볼 수 있어요.'),
                           TextField(
                             controller: amount,

@@ -164,6 +164,11 @@ class _ReportQueueState extends State<ReportQueue> {
     );
   }
 
+  String? target;
+  List<Json> get filtered => target == null
+      ? reports
+      : reports.where((r) => r['entityType'] == target).toList();
+
   Widget entry(Json item) {
     final kind = item['entityType'];
     final history = objects(item['history']);
@@ -266,6 +271,16 @@ class _ReportQueueState extends State<ReportQueue> {
                 },
           child: const Text('이의 심사'),
         ),
+        PopupMenuButton<String>(
+          tooltip: '신고 대상 필터',
+          enabled: !busy,
+          onSelected: (v) => setState(() => target = v == 'all' ? null : v),
+          itemBuilder: (_) => [
+            const PopupMenuItem(value: 'all', child: Text('전체 대상')),
+            for (final pair in _targets.entries)
+              PopupMenuItem(value: pair.key, child: Text(pair.value)),
+          ],
+        ),
         IconButton(
           onPressed: busy ? null : () => load(),
           tooltip: '새로고침',
@@ -297,14 +312,21 @@ class _ReportQueueState extends State<ReportQueue> {
                   ),
               ],
             ),
+            if (target != null)
+              TextButton(
+                onPressed: () => setState(() => target = null),
+                child: Text(
+                  "불러온 신고 중 ${_targets[target]} ${filtered.length}건 · 필터 해제",
+                ),
+              ),
             if (busy) const LinearProgressIndicator(),
             Expanded(
               child: ListView.builder(
                 key: ValueKey(closed),
                 padding: const EdgeInsets.all(12),
-                itemCount: reports.length + 1,
+                itemCount: filtered.length + 1,
                 itemBuilder: (_, i) {
-                  if (i < reports.length) return entry(reports[i]);
+                  if (i < filtered.length) return entry(filtered[i]);
                   if (busy) return const SizedBox.shrink();
                   if (error != null)
                     return Column(

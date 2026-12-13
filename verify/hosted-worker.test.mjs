@@ -31,6 +31,19 @@ test('Workers runtime forwards authenticated visit creation to the Supabase RPC'
   assert.deepEqual((await config.json()).providers,['google','custom:naver']);
   assert.equal((await worker.dispatchFetch('http://localhost/v1/search/naver?q=cafe')).status,503);
   assert.equal(upstream,undefined);
+  const mutate=(path,method,data,auth=true)=>worker.dispatchFetch('http://localhost/v1/'+path,{
+    method,headers:auth?{authorization:'Bearer test'}:{},body:JSON.stringify(data)});
+  const entry='visits/'+storeId;
+  const patch={version:0,storeId,recordedDate:'2026-01-01',privateNote:'hello'};
+  assert.equal((await mutate(entry,'PUT',patch,false)).status,401);
+  assert.equal((await mutate(entry,'PUT',{...patch,privateNote:'x'.repeat(501)})).status,400);
+  assert.equal((await mutate(entry,'PUT',patch)).status,200);
+  assert.match(upstream.url,/food_diary_change_visit$/);
+  assert.equal(upstream.data.note_input,'hello');
+  assert.equal((await mutate(entry,'DELETE',{version:1})).status,200);
+  assert.equal(upstream.data.remove_input,true);
+  assert.equal((await mutate('me/favorites','PUT',{storeId,saved:true})).status,200);
+  assert.deepEqual(upstream.data,{store_input:storeId,saved_input:true});
   const search=(q,authorization)=>worker.dispatchFetch('http://localhost/v1/search?q='+encodeURIComponent(q),
     {headers:authorization?{authorization}:{}});
   assert.equal((await search('  ')).status,400);

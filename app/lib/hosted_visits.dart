@@ -32,7 +32,8 @@ class HostedVisits extends StatefulWidget {
 }
 
 class _HostedVisitsState extends State<HostedVisits> {
-  SavedStores get favorites => SavedStores(profile!['id'] as String);
+  SavedStores? _favorites;
+  SavedStores get favorites => _favorites??=SavedStores(profile!['id'] as String);
 
   Widget star(Json store) {
     final id=store['id'] as String;
@@ -41,10 +42,7 @@ class _HostedVisitsState extends State<HostedVisits> {
     return IconButton(
       tooltip:saved?'즐겨찾기 해제':'즐겨찾기 추가',
       icon:Icon(saved?Icons.star:Icons.star_border,color:saved?const Color(0xffc17a00):null),
-      onPressed:busy?null:(){
-        try {favorites.toggle(id); setState((){});}
-        catch(_){ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('브라우저 저장소를 확인해 주세요.')));}
-      });
+      onPressed:busy?null:()=>run(()=>favorites.change(widget.api,id,!saved)));
   }
 
   Future<void> openHub(bool saved) async {
@@ -148,6 +146,7 @@ class _HostedVisitsState extends State<HostedVisits> {
     food.clear();
     region.clear();
     profile = null;
+    _favorites=null;
     editing = false;
     query.clear();
     registering = false;
@@ -270,6 +269,8 @@ class _HostedVisitsState extends State<HostedVisits> {
   Future<void> loadRecent() async {
     final result = await widget.api.get('/visits');
     if (!mounted) return;
+    if(profile?['id']!=null)await favorites.sync(widget.api);
+    if(!mounted)return;
     recent = objects(result['items']);
     growthVersion++;
     monthSummary = result['monthSummary'] as Json?;
@@ -393,12 +394,13 @@ class _HostedVisitsState extends State<HostedVisits> {
           Text(visit['storeName'] as String? ?? '식당'),
           if (visit['storeAddress'] case final String address) Text(address),
           Text("방문 날짜 · ${visit['recordedDate']}"),
+          if(visit['privateNote'] case final String note)Text('개인 메모 · $note'),
           Text(paid == null ? '결제액 미입력' : '결제액 · ${won(paid)}'),
         ]),
         actions: [
           if (visit['expenseVersion'] != null)
             TextButton(onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('내 지출 수정')),
+              child: Text(visit.containsKey('canMove')?'방문 · 지출 수정':'내 지출 수정')),
           if (widget.api.reviewsEnabled)
             TextButton(onPressed: () {
               viewedReviews = true;
@@ -414,7 +416,7 @@ class _HostedVisitsState extends State<HostedVisits> {
       final changed = await Navigator.push<bool>(context, MaterialPageRoute<bool>(
         builder: (_) => ExpenseEditor(api: widget.api, visitId: id)));
       if (mounted && changed == true) {
-        message = '지출을 저장했어요.';
+        message = '방문 기록을 갱신했어요.';
         await loadRecent();
       }
     }

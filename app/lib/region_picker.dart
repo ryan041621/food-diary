@@ -8,6 +8,7 @@ Future<Json?> chooseRegion(
   List<Json> path, {
   String emptyMessage = '등록된 지역이 없어요.',
 }) {
+  var term = '';
   final choices = api.get(
     path.isEmpty
         ? '/ranking-regions'
@@ -26,13 +27,36 @@ Future<Json?> chooseRegion(
             if (!state.hasData) return const LinearProgressIndicator();
             final items = objects(state.requireData['items']);
             if (items.isEmpty) return Text(emptyMessage);
-            return ListView.builder(
-              shrinkWrap: true,
-              itemCount: items.length,
-              itemBuilder: (_, i) => ListTile(
-                title: Text(items[i]['name'] as String),
-                onTap: () => Navigator.pop(ctx, items[i]),
-              ),
+            return StatefulBuilder(
+              builder: (_, update) {
+                final filtered = items
+                    .where(
+                      (item) =>
+                          (item['name'] as String).toLowerCase().contains(term),
+                    )
+                    .toList();
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    TextField(
+                      decoration: const InputDecoration(labelText: '지역 검색'),
+                      onChanged: (value) =>
+                          update(() => term = value.trim().toLowerCase()),
+                    ),
+                    if (filtered.isEmpty) const Text('검색 결과가 없어요.'),
+                    Flexible(
+                      child: ListView.builder(
+                        shrinkWrap: true,
+                        itemCount: filtered.length,
+                        itemBuilder: (_, i) => ListTile(
+                          title: Text(filtered[i]['name'] as String),
+                          onTap: () => Navigator.pop(ctx, filtered[i]),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
             );
           },
         ),
