@@ -3,7 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'diary_api.dart';
 
 class GrowthCard extends StatefulWidget {
-  const GrowthCard({super.key, required this.api});
+  const GrowthCard({super.key, required this.api, this.version = 0});
+  final int version;
   final DiaryApi api;
 
   @override
@@ -17,6 +18,12 @@ class _GrowthCardState extends State<GrowthCard>
   @override
   bool get wantKeepAlive => true;
 
+  @override
+  void didUpdateWidget(GrowthCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.version != oldWidget.version) progress = null;
+  }
+
   void refresh() => setState(() {
     progress = null;
   });
@@ -28,7 +35,7 @@ class _GrowthCardState extends State<GrowthCard>
     return FutureBuilder<Json>(
       future: progress ??= widget.api.get('/me/progress'),
       builder: (_, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
+        if (!snapshot.hasData && snapshot.connectionState != ConnectionState.done) {
           return const Padding(
             padding: EdgeInsets.all(12),
             child: Text('성장 기록 불러오는 중…'),

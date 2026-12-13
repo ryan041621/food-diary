@@ -687,7 +687,7 @@ class _HostedVisitsState extends State<HostedVisits> {
           if (monthSummary case final summary?)
             Card(color:forest,margin:const EdgeInsets.symmetric(vertical:10),
               child:monthTile(summary,current:true)),
-          if(!compact)GrowthCard(key: ValueKey(growthVersion), api: widget.api),
+          if(!compact)GrowthCard(version: growthVersion, api: widget.api),
           const SectionTitle(Icons.edit_outlined,'방문 기록하기'),
           TextField(key:searchField,controller: query, enabled: !busy, maxLength: 120,
             textInputAction:TextInputAction.search,
