@@ -41,4 +41,27 @@ void main() {
     expect(latin1.decode(result.bytes), isNot(contains('private-camera-data')));
     expect(result.contentType, 'image/png');
   });
+  test(
+    'portrait JPEG becomes a decodable PNG preview on web and native',
+    () async {
+      final bytes = base64Decode(
+        '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAUDBAQEAwUEBAQFBQUGBwwIBwcHBw8LCwkM'
+        'EQ8SEhEPERETFhwXExQaFRERGCEYGh0dHx8fExciJCIeJBweHx7/2wBDAQUFBQcGBw4I'
+        'CA4eFBEUHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4e'
+        'Hh4eHh7/wAARCABQACgDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAf/xAAU'
+        'EAEAAAAAAAAAAAAAAAAAAAAA/8QAFgEBAQEAAAAAAAAAAAAAAAAAAAcI/8QAFBEBAAAA'
+        'AAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8ApADMSugAAAAAAAAAAAAAAAAAAAAAAAAA'
+        'AAP/2Q==',
+      );
+      for (final limit in [32, 512]) {
+        final photo = await prepareMealPhoto(bytes, limit: limit);
+        final codec = await ui.instantiateImageCodec(photo.bytes);
+        final preview = (await codec.getNextFrame()).image;
+        expect(preview.width, limit == 32 ? 16 : 40);
+        expect(preview.height, limit == 32 ? 32 : 80);
+        preview.dispose();
+        codec.dispose();
+      }
+    },
+  );
 }

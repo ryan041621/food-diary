@@ -43,21 +43,23 @@ Future<MealPhoto> prepareMealPhoto(Uint8List bytes, {int limit = 1024}) async {
     '사진을 열 수 없어요. 다른 사진을 선택해 주세요.',
   );
   if (bytes.isEmpty || bytes.length > 10485760) throw invalid;
-  ui.ImmutableBuffer? buffer;
-  ui.ImageDescriptor? descriptor;
+  if (limit < 1 || limit > 1024) throw invalid;
   ui.Codec? codec;
   ui.Image? image;
   try {
-    buffer = await ui.ImmutableBuffer.fromUint8List(bytes);
-    descriptor = await ui.ImageDescriptor.encoded(buffer);
-    final width = descriptor.width;
-    final height = descriptor.height;
-    if (width * height > 50000000 || math.max(width, height) > 16384)
-      throw invalid;
-    if (limit < 1 || limit > 1024) throw invalid;
-    codec = await descriptor.instantiateCodec(
-      targetWidth: width >= height ? math.min(width, limit) : null,
-      targetHeight: height > width ? math.min(height, limit) : null,
+    // Encoded ImageDescriptor dimensions are unsupported on Flutter web.
+    // The codec owns the buffer and supplies the decoded dimensions here.
+    codec = await ui.instantiateImageCodecWithSize(
+      await ui.ImmutableBuffer.fromUint8List(bytes),
+      getTargetSize: (width, height) {
+        final longest = math.max(width, height);
+        if (longest > 16384 || width * height > 50000000) throw invalid;
+        if (longest <= limit) return const ui.TargetImageSize();
+        return ui.TargetImageSize(
+          width: math.max(1, (width * limit / longest).round()),
+          height: math.max(1, (height * limit / longest).round()),
+        );
+      },
     );
     if (codec.frameCount != 1) throw invalid;
     image = (await codec.getNextFrame()).image;
@@ -69,7 +71,5 @@ Future<MealPhoto> prepareMealPhoto(Uint8List bytes, {int limit = 1024}) async {
   } finally {
     image?.dispose();
     codec?.dispose();
-    descriptor?.dispose();
-    buffer?.dispose();
   }
 }
