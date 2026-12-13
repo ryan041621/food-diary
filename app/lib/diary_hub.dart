@@ -1,3 +1,4 @@
+import 'monthly_tastes.dart';
 import 'diary_style.dart';
 import 'restaurant_history.dart';
 import 'spending_trend.dart';
@@ -112,10 +113,12 @@ class _DiaryHubState extends State<DiaryHub> {
   );
   late DateTime month = current;
   Future<Json>? records;
+  bool showAllStores = false;
   final details = <String, Future<Json>>{};
   String get label => month.toIso8601String().substring(0, 7);
   void move(int delta) => setState(() {
     month = DateTime(month.year, month.month + delta);
+    showAllStores = false;
     records = null;
   });
 
@@ -244,32 +247,28 @@ class _DiaryHubState extends State<DiaryHub> {
     final stores = <String, String>{};
     final days = <String>{};
     final weekdays = List.filled(7, 0);
-    final scores = <String, List<int>>{};
-    final names = <String, String>{};
+    final tastes = MonthlyTastes(rows);
     for (final row in rows) {
       final id = row['storeId'] as String;
       visits[id] = (visits[id] ?? 0) + 1;
       stores[id] = row['storeName'] as String;
       days.add(row['recordedDate'] as String);
       weekdays[DateTime.parse(row['recordedDate'] as String).weekday - 1]++;
-      for (final review in objects(row['reviews'] ?? [])) {
-        final name = (review['menuName'] as String).trim();
-        final key = name.toLowerCase();
-        names[key] = name;
-        (scores[key] ??= []).add(review['stars'] as int);
-      }
     }
-    double average(String key) =>
-        scores[key]!.reduce((a, b) => a + b) / scores[key]!.length;
     final ranked = visits.keys.toList()
-      ..sort((a, b) => visits[b]!.compareTo(visits[a]!));
-    final menus = scores.keys.toList()
       ..sort((a, b) {
-        final diff = average(b).compareTo(average(a));
-        return diff == 0
-            ? scores[b]!.length.compareTo(scores[a]!.length)
-            : diff;
+        final diff = visits[b]!.compareTo(visits[a]!);
+        return diff != 0 ? diff : stores[a]!.compareTo(stores[b]!);
       });
+    final topStores = ranked
+        .takeWhile((id) => visits[id] == visits[ranked.first])
+        .map((id) => stores[id]!)
+        .toList();
+    final frequent = tastes.frequent;
+    final topMenus = frequent
+        .takeWhile((m) => m.visits == frequent.first.visits)
+        .map((m) => m.name)
+        .toList();
     final theme = Theme.of(context);
     return ListView(
       key: ValueKey(label),
@@ -279,9 +278,31 @@ class _DiaryHubState extends State<DiaryHub> {
           color: forest,
           child: Padding(
             padding: const EdgeInsets.all(18),
-            child: Text(
-              '방문 ${rows.length}회  ·  식당 ${visits.length}곳  ·  ${days.length}일 기록',
-              style: theme.textTheme.titleMedium?.copyWith(color: Colors.white),
+            child: DefaultTextStyle(
+              style: theme.textTheme.bodyMedium!.copyWith(color: Colors.white),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '방문 ${rows.length}회  ·  식당 ${visits.length}곳  ·  ${days.length}일 기록',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: Colors.white,
+                    ),
+                  ),
+                  if (rows.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(tastes.rating),
+                    const Divider(color: Colors.white30),
+                    Text(
+                      '최다 방문  ${leader(topStores, visits[ranked.first]!, "곳")}',
+                    ),
+                    if (topMenus.isNotEmpty)
+                      Text(
+                        '자주 먹은 메뉴  ${leader(topMenus, frequent.first.visits, "개")}',
+                      ),
+                  ],
+                ],
+              ),
             ),
           ),
         ),
@@ -313,7 +334,7 @@ class _DiaryHubState extends State<DiaryHub> {
         ),
         const SectionTitle(Icons.restaurant_outlined, '자주 간 식당'),
         if (rows.isEmpty) const Text('이 달에 기록한 방문이 없어요.'),
-        for (final id in ranked)
+        for (final id in ranked.take(showAllStores ? ranked.length : 5))
           ExpansionTile(
             key: ValueKey((label, id)),
             tilePadding: EdgeInsets.zero,
@@ -345,6 +366,13 @@ class _DiaryHubState extends State<DiaryHub> {
                 },
               ),
             ],
+          ),
+        if (ranked.length > 5)
+          TextButton(
+            onPressed: () => setState(() => showAllStores = !showAllStores),
+            child: Text(
+              showAllStores ? '상위 5곳만 보기' : '식당 ${ranked.length}곳 모두 보기',
+            ),
           ),
         const Divider(height: 32),
         if (rows.isNotEmpty) ...[
@@ -384,19 +412,7 @@ class _DiaryHubState extends State<DiaryHub> {
           ),
           const Divider(height: 32),
         ],
-        const SectionTitle(Icons.star_outline, '내가 높게 평가한 메뉴'),
-        Text(
-          menus.isEmpty
-              ? '별점이 있는 메뉴가 쌓이면 취향을 보여드려요.'
-              : '여러 식당의 같은 메뉴명을 묶어 평균 별점 순으로 보여드려요.',
-        ),
-        for (final m in menus.take(5))
-          ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(names[m]!),
-            subtitle: Text('평가 ${scores[m]!.length}회'),
-            trailing: Text('★ ${average(m).toStringAsFixed(1)}'),
-          ),
+        MenuRanking(key: ValueKey(label), tastes: tastes),
       ],
     );
   }
