@@ -18,7 +18,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('식당 평균 ★ 4.3'), findsOneWidget);
     expect(find.text('메뉴 평균 ★ 5.0'), findsOneWidget);
-    expect(find.text('최근 승인 가격 · 9500원'), findsOneWidget);
+    expect(find.text('최근 승인 가격 · 9,500원'), findsOneWidget);
   });
   testWidgets('vote once on another member’s suggestion', (tester) async {
     final api = DiaryApi(Uri.parse('https://worker.example'), MockClient((request) async {
@@ -36,7 +36,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('다른 회원의 메뉴 제안 확인'));
     await tester.pumpAndSettle();
-    expect(find.text('Rice · 5000원'), findsOneWidget);
+    expect(find.text('Rice · 5,000원'), findsOneWidget);
     await tester.tap(find.text('달라요'));
     await tester.pumpAndSettle();
     expect(find.text('확인 의견을 저장했어요.'), findsOneWidget);

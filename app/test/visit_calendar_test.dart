@@ -68,9 +68,18 @@ void main() {
         await t.pumpAndSettle();
       }
 
-      expect(find.text('월 합계 · 1,500원 · 미입력 1건'), findsOneWidget);
+      expect(find.text('월 방문 3건 · 합계 · 1,500원 · 미입력 1건'), findsOneWidget);
       await tap('목록 검색');
       expect(find.text('결과 3건 · 1,500원'), findsOneWidget);
+      await t.tap(find.byTooltip('기간·금액 필터'));
+      await t.pumpAndSettle();
+      await t.enterText(find.widgetWithText(TextField, '종료일'), '30');
+      await tap('적용');
+      expect(find.textContaining('29일 사이'), findsOneWidget);
+      await t.enterText(find.widgetWithText(TextField, '종료일'), '22');
+      await t.enterText(find.widgetWithText(TextField, '최대 금액'), '0');
+      await tap('적용');
+      expect(find.text('결과 1건 · 0원'), findsOneWidget);
       await tap('결제액 미입력만');
       expect(find.text('22일 · Deli'), findsNothing);
       expect(find.text('19일 · Cafe'), findsOneWidget);
@@ -88,7 +97,7 @@ void main() {
       await tap('19일 · Cafe');
       expect(find.text('19일 · 방문 2건'), findsOneWidget);
       expect(find.text('일 합계 · 5,000원'), findsOneWidget);
-      expect(find.text('월 합계 · 5,000원 · 미입력 0건'), findsOneWidget);
+      expect(find.text('월 방문 3건 · 합계 · 5,000원 · 미입력 0건'), findsOneWidget);
       expect(loads, 2);
     },
   );
@@ -170,7 +179,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Salad'));
       await tester.pumpAndSettle();
-      expect(find.text('5000원'), findsOneWidget);
+      expect(find.text('5,000원'), findsOneWidget);
       expect(find.text('★ 5점'), findsOneWidget);
       expect(find.text('★ 4점'), findsOneWidget);
       expect(find.text('Coffee'), findsNothing);

@@ -1,3 +1,4 @@
+import 'package:food_diary/favorite_memory.dart';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -37,8 +38,11 @@ void main() {
           return http.Response('{"stores":[{"id":"$id","name":"Meal Cafe","address":"Seoul"}]}', 200);
         case '/v1/visits':
           expect(r.headers['Authorization'], 'Bearer test-token');
+          if (r.url.queryParameters.containsKey('month')) {
+            return http.Response(jsonEncode({'items':[{'storeId':id,'recordedDate':previousMonth}]}),200);
+          }
           if (r.method == 'GET') {
-            return http.Response(jsonEncode({'previousMonths': saved ? [
+            return http.Response(jsonEncode({'monthSummary':{'month':'2026-12','visitCount':7,'paidKrw':17000,'withAmount':5},'previousMonths': saved ? [
               {'month': previousMonth.substring(0, 7), 'paidKrw': 1000, 'visitCount': 1, 'withAmount': 1}
             ] : [], 'items': saved ? [
               {'id': id, 'storeName': 'Meal Cafe', 'recordedDate': previousMonth, 'paidKrw': 1000}
@@ -61,12 +65,21 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: HostedVisits(api: api)));
     await tester.enterText(find.byType(TextField).at(0), 'test@example.org');
     await tester.enterText(find.byType(TextField).at(1), 'test-password');
+    await tester.tap(find.byTooltip('비밀번호 보기'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(find.byType(TextField).at(1)).obscureText,isFalse);
+    await tester.tap(find.text('이 기기에 이메일 기억하기'));
+    await tester.pumpAndSettle();
+    expect(readSaved('food-diary.login-email'),isNull);
     await tester.tap(find.text('로그인'));
     await tester.pumpAndSettle();
+    expect(readSaved('food-diary.login-email'),'test@example.org');
+    writeSaved('food-diary.login-email',null);
+    expect(find.text('지출 17,000원 · 미입력 2건'),findsOneWidget);
     expect(find.text('다음 레벨까지 1 XP'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, 'meal');
     expect(find.text('새 방문 저장'), findsNothing);
-    await tester.ensureVisible(find.text('방문한 식당 선택'));
+    await tester.scrollUntilVisible(find.text('방문한 식당 선택'),120,scrollable:find.byType(Scrollable).first);
     await tester.tap(find.text('방문한 식당 선택'));
     await tester.pumpAndSettle();
     final external = find.text('네이버 지역 검색에서 따로 보기');
@@ -90,7 +103,7 @@ void main() {
     expect(find.text('New Seoul'),findsOneWidget);
     await tester.tap(find.text('Meal Cafe'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.textContaining('방문 날짜 ·'));
+    await tester.scrollUntilVisible(find.textContaining('방문 날짜 ·'),120,scrollable:find.byType(Scrollable).first);
     expect(find.textContaining('선택한 식당 · Meal Cafe · New Seoul'),findsOneWidget);
     await tester.tap(find.textContaining('방문 날짜 ·'));
     await tester.pumpAndSettle();
@@ -105,12 +118,19 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('새 방문 저장'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('취소'));
+    await tester.pumpAndSettle();
+    expect(saved,isFalse);
+    await tester.tap(find.text('새 방문 저장'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('추가 저장'));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Meal Cafe · $previousMonth'));
-    expect(find.text('1000원'), findsOneWidget);
+    expect(find.text('1,000원'), findsOneWidget);
     await tester.tap(find.text('Meal Cafe · $previousMonth'));
     await tester.pumpAndSettle();
     final detail = find.byType(AlertDialog);
-    for (final label in ['Meal Cafe', '방문 날짜 · $previousMonth', '결제액 · 1000원']) {
+    for (final label in ['Meal Cafe', '방문 날짜 · $previousMonth', '결제액 · 1,000원']) {
       expect(find.descendant(of: detail, matching: find.text(label)), findsOneWidget);
     }
     await tester.tap(find.text('닫기'));
@@ -118,6 +138,6 @@ void main() {
     await tester.ensureVisible(find.text('이전 달 지출 보기'));
     await tester.tap(find.text('이전 달 지출 보기'));
     await tester.pumpAndSettle();
-    expect(find.text("${previousMonth.substring(0, 7)} · 1000원"), findsOneWidget);
+    expect(find.text("${previousMonth.substring(0, 7)} · 1,000원"), findsOneWidget);
   });
 }

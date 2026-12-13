@@ -1,3 +1,4 @@
+import 'won.dart';
 import 'package:material_ui/material_ui.dart';
 import 'diary_api.dart';
 import 'meal_photo.dart';
@@ -126,10 +127,10 @@ class _StoreMenusState extends State<StoreMenus> {
         if (objects(data['menus']).isEmpty) const Text('아직 등록된 메뉴가 없어요.'),
         for (final menu in objects(data['menus']))
           if (menu['prices'] case final List prices when prices.isNotEmpty)
-            ExpansionTile(title: menuTitle(menu), subtitle: Text("최근 승인 가격 · ${prices.first['krw']}원"),
+            ExpansionTile(title: menuTitle(menu), subtitle: Text("최근 승인 가격 · ${won(prices.first['krw'])}"),
               children: [
                 for (final entry in objects(prices))
-                  ListTile(title: Text("${entry['krw']}원"), subtitle: Text(koreanDate(DateTime.parse(entry['approvedAt'] as String)))),
+                  ListTile(title: Text("${won(entry['krw'])}"), subtitle: Text(koreanDate(DateTime.parse(entry['approvedAt'] as String)))),
               ])
           else
             ListTile(title: menuTitle(menu)),
@@ -137,7 +138,7 @@ class _StoreMenusState extends State<StoreMenus> {
           ExpansionTile(title: const Text('다른 회원의 메뉴 제안 확인'), children: [
             for (final item in objects(pending))
               ListTile(
-                title: Text([item['name'], if (item['priceKrw'] != null) "${item['priceKrw']}원"].join(' · ')),
+                title: Text([item['name'], if (item['priceKrw'] != null) "${won(item['priceKrw'])}"].join(' · ')),
                 subtitle: Wrap(children: [
                   for (final agrees in [true, false])
                     TextButton(onPressed: busy ? null : () => load(vote: {
@@ -172,7 +173,7 @@ class _StoreMenusState extends State<StoreMenus> {
         FilledButton(onPressed: busy ? null : () => load(submit: true), child: const Text('메뉴 제안')),
         if (objects(data['submitted']).isNotEmpty) const Text('내가 제안한 메뉴 · 검토 대기'),
         for (final menu in objects(data['submitted'])) ListTile(title: menuTitle(menu),
-          subtitle: menu['priceKrw'] == null ? null : Text("${menu['priceKrw']}원")),
+          subtitle: menu['priceKrw'] == null ? null : Text("${won(menu['priceKrw'])}")),
         if (data['reviewed'] case final List reviewed when reviewed.isNotEmpty) ...[
           const Text('내 메뉴 제안 검토 결과'),
           for (final menu in objects(reviewed))

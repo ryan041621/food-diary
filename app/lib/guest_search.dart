@@ -1,3 +1,4 @@
+import 'won.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
@@ -105,7 +106,7 @@ class _GuestSearchState extends State<GuestSearch> {
                   [
                     store['address'],
                     store['menu'],
-                    if (store['price'] != null) "${store['price']}원",
+                    if (store['price'] != null) "${won(store['price'])}",
                   ].whereType<String>().join(' · '),
                 ),
                 trailing: const Icon(Icons.chevron_right),

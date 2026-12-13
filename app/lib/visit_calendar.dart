@@ -1,3 +1,6 @@
+import 'visit_filters.dart';
+import 'won.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
@@ -24,6 +27,19 @@ class _VisitCalendarState extends State<VisitCalendar> {
   int? selectedDay;
   bool listMode = false;
   bool missingOnly = false;
+  VisitFilters filters = const VisitFilters();
+  Future<void> filter() async {
+    final next = await showDialog<VisitFilters>(
+      context: context,
+      builder: (_) => FilterDialog(current: filters, month: month),
+    );
+    if (!mounted || next == null) return;
+    setState(() {
+      filters = next;
+      if (next.amountSet) missingOnly = false;
+    });
+  }
+
   final search = TextEditingController();
 
   @override
@@ -46,13 +62,13 @@ class _VisitCalendarState extends State<VisitCalendar> {
   String total(List<Json> visits) {
     final amounts = visits.map((v) => v['paidKrw']).whereType<int>();
     if (amounts.isEmpty) return '금액 미입력';
-    final digits = amounts.fold<int>(0, (a, b) => a + b).toString();
-    return '${digits.replaceAllMapped(RegExp(r"(\d)(?=(\d{3})+$)"), (m) => "${m[1]},")}원';
+    return won(amounts.fold<int>(0, (a, b) => a + b));
   }
 
   Widget monthlyList(List<Json> items) {
     final term = search.text.trim().toLowerCase();
     final matches = items.where((v) {
+      if (!filters.includes(v)) return false;
       if (missingOnly && v['paidKrw'] != null) return false;
       return (v['storeName'] as String).toLowerCase().contains(term) ||
           objects(
@@ -88,10 +104,24 @@ class _VisitCalendarState extends State<VisitCalendar> {
                   '결과 ${matches.length}건 · ${matches.isEmpty ? "합계 없음" : total(matches)}',
                 ),
               ),
+              IconButton(
+                tooltip: '기간·금액 필터',
+                onPressed: filter,
+                icon: Icon(
+                  filters.active ? Icons.filter_alt : Icons.filter_alt_outlined,
+                ),
+              ),
               FilterChip(
                 label: const Text('결제액 미입력만'),
                 selected: missingOnly,
-                onSelected: (on) => setState(() => missingOnly = on),
+                onSelected: (on) => setState(() {
+                  missingOnly = on;
+                  if (on && filters.amountSet)
+                    filters = VisitFilters(
+                      start: filters.start,
+                      end: filters.end,
+                    );
+                }),
               ),
             ],
           ),
@@ -104,7 +134,7 @@ class _VisitCalendarState extends State<VisitCalendar> {
                   ),
                 )
               : ListView.builder(
-                  key: ValueKey((monthText, term, missingOnly)),
+                  key: ValueKey((monthText, term, missingOnly, filters)),
                   itemCount: matches.length,
                   itemBuilder: (context, i) {
                     final v = matches[i];
@@ -145,6 +175,7 @@ class _VisitCalendarState extends State<VisitCalendar> {
   String get monthText => month.toIso8601String().substring(0, 7);
 
   void load(DateTime next) {
+    filters = const VisitFilters();
     month = next;
     selectedDay = null;
     records = null;
@@ -308,7 +339,7 @@ class _VisitCalendarState extends State<VisitCalendar> {
                         const Divider(),
                         if (items.isNotEmpty)
                           Text(
-                            "월 합계 · ${total(items)} · 미입력 ${items.where((v) => v['paidKrw'] == null).length}건",
+                            "월 방문 ${items.length}건 · 합계 · ${total(items)} · 미입력 ${items.where((v) => v['paidKrw'] == null).length}건",
                           ),
                         if (day == null)
                           const Text('이 달에 저장한 방문이 없어요.')
@@ -328,7 +359,7 @@ class _VisitCalendarState extends State<VisitCalendar> {
                             trailing: Text(
                               visit['paidKrw'] == null
                                   ? '결제액 미입력'
-                                  : "${visit['paidKrw']}원",
+                                  : "${won(visit['paidKrw'])}",
                             ),
                           ),
                           if (widget.api.reviewsEnabled)

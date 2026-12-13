@@ -1,3 +1,4 @@
+import 'won.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -129,7 +130,7 @@ class _PublicStoreState extends State<PublicStore> {
                       [
                         menu['priceKrw'] == null
                             ? '가격 미등록'
-                            : "${menu['priceKrw']}원",
+                            : "${won(menu['priceKrw'])}",
                         rating(menu['averageRating']),
                       ].join(' · '),
                     ),

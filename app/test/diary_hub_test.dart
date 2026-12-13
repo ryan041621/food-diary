@@ -65,6 +65,7 @@ void main() {
                       {
                         'storeId': id,
                         'storeName': 'Cafe',
+                        'paidKrw': 12500,
                         'recordedDate': '2026-01-02',
                         'reviews': [
                           {'menuName': 'Soup', 'stars': 3},
@@ -80,6 +81,7 @@ void main() {
                       {
                         'storeId': 'other',
                         'storeName': 'Bistro',
+                        'paidKrw': 0,
                         'recordedDate': '2026-01-03',
                         'reviews': [
                           {'menuName': 'Soup', 'stars': 5},
@@ -98,6 +100,13 @@ void main() {
       );
       await t.pumpAndSettle();
       expect(find.text('방문 3회  ·  식당 2곳  ·  2일 기록'), findsOneWidget);
+      expect(find.text('월 지출 12,500원 · 평균 6,250원'), findsOneWidget);
+      await t.tap(find.text('Cafe'));
+      await t.pumpAndSettle();
+      expect(find.text('이 달 합계 12,500원'), findsOneWidget);
+      expect(find.text('2026-01-02'), findsNWidgets(2));
+      await t.tap(find.text('Cafe'));
+      await t.pumpAndSettle();
       expect(find.text('2회'), findsOneWidget);
       expect(find.text('요일별 방문 횟수'), findsOneWidget);
       await t.scrollUntilVisible(find.text('Soup'), 140);

@@ -1,3 +1,5 @@
+import 'favorite_memory.dart' if (dart.library.js_interop) 'favorite_web.dart';
+import 'won.dart';
 import 'guest_search.dart';
 import 'public_store.dart';
 import 'diary_hub.dart';
@@ -47,7 +49,7 @@ class _HostedVisitsState extends State<HostedVisits> {
 
   Future<void> openHub(bool saved) async {
     final store=await Navigator.push<Json>(context,MaterialPageRoute<Json>(
-      builder:(_)=>DiaryHub(api:widget.api,saved:favorites,favorites:saved)));
+      builder:(_)=>DiaryHub(api:widget.api,saved:favorites,favorites:saved,months:previousMonths??const [])));
     if(!mounted)return;
     setState((){
       if(store!=null){
@@ -62,8 +64,8 @@ class _HostedVisitsState extends State<HostedVisits> {
   }
 
   Widget shortcut(String label,IconData icon,VoidCallback action)=>Expanded(
-    child:TextButton(onPressed:busy?null:action,child:Column(mainAxisSize:MainAxisSize.min,
-      children:[Icon(icon),Text(label)])));
+    child:TextButton(style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(vertical:8,horizontal:2)),onPressed:busy?null:action,child:Column(mainAxisSize:MainAxisSize.min,
+      children:[Icon(icon),FittedBox(fit:BoxFit.scaleDown,child:Text(label))])));
 
   final pageScroll = ScrollController();
   final email = TextEditingController();
@@ -88,6 +90,7 @@ class _HostedVisitsState extends State<HostedVisits> {
   int growthVersion = 0;
   bool signedIn = false;
   bool busy = false;
+  bool confirmingVisit = false;
   String message = '';
   String key = requestKey();
   String recordedDate = koreanDate(DateTime.now());
@@ -120,9 +123,24 @@ class _HostedVisitsState extends State<HostedVisits> {
   }
 
   String loginEmail = "";
+  static const emailKey = 'food-diary.login-email';
+  bool rememberEmail = false;
+  bool visiblePassword = false;
+
+  void saveEmail(String? value) {
+    try {
+      writeSaved(emailKey, value);
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('이메일 저장 설정을 변경하지 못했어요. 브라우저 저장소를 확인해 주세요.')));
+    }
+  }
 
   void logout() {
     loginEmail = "";
+    visiblePassword = false;
+    password.clear();
+    if (!rememberEmail) email.clear();
     widget.social?.discardCallback();
     widget.api.signOut();
     signedIn = false;
@@ -151,6 +169,10 @@ class _HostedVisitsState extends State<HostedVisits> {
   @override
   void initState() {
     super.initState();
+    try {
+      email.text = readSaved(emailKey) ?? '';
+      rememberEmail = email.text.isNotEmpty;
+    } catch (_) {}
     if (sharedStoreId(Uri.base) case final String id) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) openPublicStore(context, widget.api, id);
@@ -175,6 +197,8 @@ class _HostedVisitsState extends State<HostedVisits> {
       setState(() {
         if(profile!=null){try{favorites.clear();}catch(_){}}
         logout();
+        rememberEmail = false;
+        saveEmail(null);
         email.clear();
         password.clear();
         message = '탈퇴 요청이 접수되어 계정 접근을 차단했어요. 인증 계정과 사진 삭제는 처리 중입니다.';
@@ -184,11 +208,14 @@ class _HostedVisitsState extends State<HostedVisits> {
   }
 
   Future<void> login() async {
+    visiblePassword = false;
     final secret = password.text;
     password.clear();
     final address = email.text.trim();
     await widget.api.loginWithPassword(address, secret);
     widget.social?.discardCallback();
+    if (!mounted) return;
+    if (rememberEmail) saveEmail(address);
     loginEmail = address;
     await finishLogin();
   }
@@ -305,6 +332,23 @@ class _HostedVisitsState extends State<HostedVisits> {
       return;
     }
     if (storeId != pendingStore || paid != pendingAmount || pendingDate != recordedDate) {
+      final month=recordedDate.substring(0,7);
+      final data=await widget.api.get('/visits?month=$month');
+      if(!mounted)return;
+      final duplicate=objects(data['items']).any((v)=>v['storeId']==storeId&&v['recordedDate']==recordedDate);
+      if(duplicate){
+        setState(()=>confirmingVisit=true);
+        final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+          title:const Text('같은 날 방문한 식당이에요'),
+          content:Text("${selected!['name']} · $recordedDate\n별도 방문으로 추가할까요?"),
+          actions:[
+            TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('취소')),
+            FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('추가 저장')),
+          ]));
+        if(!mounted)return;
+        setState(()=>confirmingVisit=false);
+        if(confirmed!=true)return;
+      }
       key = requestKey();
       pendingDate = recordedDate;
       pendingAmount = paid;
@@ -349,7 +393,7 @@ class _HostedVisitsState extends State<HostedVisits> {
           Text(visit['storeName'] as String? ?? '식당'),
           if (visit['storeAddress'] case final String address) Text(address),
           Text("방문 날짜 · ${visit['recordedDate']}"),
-          Text(paid == null ? '결제액 미입력' : '결제액 · ${paid}원'),
+          Text(paid == null ? '결제액 미입력' : '결제액 · ${won(paid)}'),
         ]),
         actions: [
           if (visit['expenseVersion'] != null)
@@ -403,12 +447,22 @@ class _HostedVisitsState extends State<HostedVisits> {
           const SizedBox(height:12),
           Text('오늘은 어디서 드셨나요?',textAlign:TextAlign.center,style:Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height:24),
-          TextField(controller: email, keyboardType: TextInputType.emailAddress,
+          TextField(controller: email, enabled: !busy, autofillHints: const [AutofillHints.username], keyboardType: TextInputType.emailAddress,
             decoration: const InputDecoration(labelText: '이메일')),
           const SizedBox(height:12),
-          TextField(controller: password, obscureText: true, onSubmitted:(_)=>run(login),
-            decoration: const InputDecoration(labelText: '비밀번호')),
-          const SizedBox(height:16),
+          TextField(controller: password, enabled: !busy, obscureText: !visiblePassword,
+            autocorrect: false, enableSuggestions: false, autofillHints: const [AutofillHints.password],
+            onSubmitted:(_)=>run(login),
+            decoration: InputDecoration(labelText: '비밀번호',suffixIcon: IconButton(
+              tooltip: visiblePassword ? '비밀번호 숨기기' : '비밀번호 보기',
+              icon: Icon(visiblePassword ? Icons.visibility_off : Icons.visibility),
+              onPressed: busy ? null : () => setState(()=>visiblePassword = !visiblePassword)))),
+          CheckboxListTile(contentPadding:EdgeInsets.zero,controlAffinity:ListTileControlAffinity.leading,
+            title:const Text('이 기기에 이메일 기억하기'),value:rememberEmail,
+            onChanged:busy?null:(checked){
+              setState(()=>rememberEmail=checked==true);
+              if(!rememberEmail) saveEmail(null);
+            }),
           FilledButton(onPressed: busy ? null : () => run(login), child: const Text('로그인')),
           TextButton.icon(onPressed:busy?null:()=>Navigator.push(context,
             MaterialPageRoute<void>(builder:(_)=>GuestSearch(api:widget.api))),
@@ -459,6 +513,13 @@ class _HostedVisitsState extends State<HostedVisits> {
             OutlinedButton(onPressed: busy ? null : () => Navigator.push(context,
               MaterialPageRoute<void>(builder: (_) => RevisitQueue(api: widget.api))),
               child: const Text('재방문 심사')),
+          if (monthSummary case final summary?)
+            Card(color:Theme.of(context).colorScheme.primaryContainer,
+              child:ListTile(
+                title:Text("${summary['month']} · 방문 ${summary['visitCount']}건"),
+                subtitle:Text("지출 ${won(summary['paidKrw'])} · 미입력 ${summary['visitCount']-summary['withAmount']}건"),
+                trailing:const Icon(Icons.chevron_right),
+                onTap:busy?null:()=>openCalendar(summary['month'] as String))),
           GrowthCard(key: ValueKey(growthVersion), api: widget.api),
           Text('방문 기록하기',style:Theme.of(context).textTheme.titleLarge),
           const SizedBox(height:12),
@@ -498,7 +559,7 @@ class _HostedVisitsState extends State<HostedVisits> {
           for (final store in stores ?? <Json>[])
             ListTile(trailing:star(store),title: Text(store['name'] as String), subtitle: Text([
                 store['address'], if (store['menu'] != null) store['menu'],
-                if (store['price'] != null) "${store['price']}원",
+                if (store['price'] != null) "${won(store['price'])}",
               ].join(' · ')),
               onTap: busy ? null : () => setState(() { selected = store; stores = null; registering = false; })),
           if (selected != null)
@@ -526,18 +587,11 @@ class _HostedVisitsState extends State<HostedVisits> {
           TextField(controller: visitId, enabled: !busy, decoration: const InputDecoration(labelText: '방문 ID')),
           OutlinedButton(onPressed: busy ? null : () => run(read), child: const Text('방문 조회')),]),
           const Divider(),
-          if (monthSummary case final summary?) ...[
-            OutlinedButton(onPressed: busy ? null : () => openCalendar(summary['month'] as String),
-              child: const Text('방문 달력 보기')),
-            Text("${summary['month']} 방문 결제액 합계 · ${summary['paidKrw']}원"),
-            Text("방문 ${summary['visitCount']}건 중 결제액 입력 ${summary['withAmount']}건"),
-            const Divider(),
-          ],
           if (previousMonths case final months?)
             ExpansionTile(title: const Text('이전 달 지출 보기'), children: [
               if (months.isEmpty) const ListTile(title: Text('이전 달 방문 기록이 없어요.')),
               for (final month in months)
-                ListTile(onTap: busy ? null : () => openCalendar(month['month'] as String), title: Text("${month['month']} · ${month['paidKrw']}원"),
+                ListTile(onTap: busy ? null : () => openCalendar(month['month'] as String), title: Text("${month['month']} · ${won(month['paidKrw'])}"),
                   subtitle: Text("방문 ${month['visitCount']}건 중 결제액 입력 ${month['withAmount']}건")),
             ]),
           Text('최근 방문 20건',style:Theme.of(context).textTheme.titleLarge),
@@ -545,7 +599,7 @@ class _HostedVisitsState extends State<HostedVisits> {
           if (recent?.isEmpty == true) const Text('아직 저장한 방문이 없어요.'),
           for (final visit in recent ?? <Json>[])
             ListTile(title: Text("${visit['storeName'] ?? '식당'} · ${visit['recordedDate']}"),
-              subtitle: Text(visit['paidKrw'] == null ? '결제액 미입력' : "${visit['paidKrw']}원"),
+              subtitle: Text(visit['paidKrw'] == null ? '결제액 미입력' : "${won(visit['paidKrw'])}"),
               onTap: busy ? null : () {
                 visitId.text = visit['id'] as String;
                 run(read);
@@ -556,7 +610,7 @@ class _HostedVisitsState extends State<HostedVisits> {
           },child:const Text('내 이용 내역 · 이의 신청')),
           TextButton(onPressed: busy ? null : () => setState(() { logout(); message = ''; }), child: const Text('로그아웃')),
         ],
-        if (busy) const LinearProgressIndicator(),
+        if (busy && !confirmingVisit) const LinearProgressIndicator(),
         if (message.isNotEmpty) Text(message),
       ]),
     )),

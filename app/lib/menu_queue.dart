@@ -1,3 +1,4 @@
+import 'won.dart';
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
@@ -105,7 +106,7 @@ class _MenuQueueState extends State<MenuQueue> {
             key: ValueKey(item['id']),
             title: Text("${item['storeName']} · ${item['name']}"),
             subtitle: Text(
-              "${item['address']}\n${item['priceKrw'] == null ? '가격 미입력' : "${item['priceKrw']}원"} · 동의 ${item['agreements']} · 이견 ${item['disagreements']}",
+              "${item['address']}\n${item['priceKrw'] == null ? '가격 미입력' : "${won(item['priceKrw'])}"} · 동의 ${item['agreements']} · 이견 ${item['disagreements']}",
             ),
             children: [
               if ((item['storeState'] ?? 'active') != 'active')

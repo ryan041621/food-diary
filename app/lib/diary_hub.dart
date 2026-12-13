@@ -1,3 +1,5 @@
+import 'won.dart';
+
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
@@ -36,10 +38,12 @@ class DiaryHub extends StatefulWidget {
     required this.api,
     required this.saved,
     required this.favorites,
+    this.months = const [],
   });
   final DiaryApi api;
   final SavedStores saved;
   final bool favorites;
+  final List<Json> months;
   @override
   State<DiaryHub> createState() => _DiaryHubState();
 }
@@ -120,6 +124,38 @@ class _DiaryHubState extends State<DiaryHub> {
     );
   }
 
+  Widget spending(List<Json> rows) {
+    final amounts = rows.map((v) => v['paidKrw']).whereType<int>();
+    final sum = amounts.fold<int>(0, (a, b) => a + b);
+    final previous = DateTime(
+      month.year,
+      month.month - 1,
+    ).toIso8601String().substring(0, 7);
+    final last = widget.months.where((m) => m['month'] == previous).firstOrNull;
+    final diff = sum - (last?['paidKrw'] as int? ?? 0);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            amounts.isEmpty
+                ? '입력된 결제액이 없어요.'
+                : '월 지출 ${won(sum)} · 평균 ${won((sum / amounts.length).round())}',
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          Text(
+            '결제액 입력 ${amounts.length}건 기준 · 미입력 ${rows.length - amounts.length}건',
+          ),
+          if (amounts.isNotEmpty && last != null && last['withAmount'] > 0)
+            Text(
+              "전월 입력액 ${won(last['paidKrw'])} · ${diff == 0 ? '동일' : '${won(diff.abs())} ${diff > 0 ? '증가' : '감소'}'}",
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget report(List<Json> rows) {
     final visits = <String, int>{};
     final stores = <String, String>{};
@@ -165,18 +201,42 @@ class _DiaryHubState extends State<DiaryHub> {
             ),
           ),
         ),
-        const SizedBox(height: 18),
+        if (rows.isNotEmpty) spending(rows),
+        const SizedBox(height: 12),
         Text('자주 간 식당', style: theme.textTheme.titleLarge),
         if (rows.isEmpty) const Text('이 달에 기록한 방문이 없어요.'),
-        for (final id in ranked.take(5))
-          ListTile(
-            contentPadding: EdgeInsets.zero,
+        for (final id in ranked)
+          ExpansionTile(
+            key: ValueKey((label, id)),
+            tilePadding: EdgeInsets.zero,
             title: Text(stores[id]!),
-            trailing: Text('${visits[id]}회'),
-            subtitle: LinearProgressIndicator(
-              value: visits[id]! / rows.length,
-              semanticsLabel: '전체 방문 중 비율',
-            ),
+            subtitle: Text('${visits[id]}회'),
+            children: [
+              Builder(
+                builder: (_) {
+                  final entries = rows.where((r) => r['storeId'] == id);
+                  final amounts = entries
+                      .map((r) => r['paidKrw'])
+                      .whereType<int>();
+                  return Column(
+                    children: [
+                      Text(
+                        amounts.isEmpty
+                            ? '결제액 미입력'
+                            : '이 달 합계 ${won(amounts.fold<int>(0, (a, b) => a + b))}',
+                      ),
+                      for (final v in entries)
+                        ListTile(
+                          title: Text(v['recordedDate'] as String),
+                          trailing: Text(
+                            v['paidKrw'] == null ? '미입력' : won(v['paidKrw']),
+                          ),
+                        ),
+                    ],
+                  );
+                },
+              ),
+            ],
           ),
         const Divider(height: 32),
         if (rows.isNotEmpty) ...[
