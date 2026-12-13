@@ -724,7 +724,7 @@ class _HostedVisitsState extends State<HostedVisits> {
           if (monthSummary case final summary?)
             Card(color:forest,margin:const EdgeInsets.symmetric(vertical:10),
               child:monthTile(summary,current:true)),
-          if(!compact)GrowthCard(key: ValueKey(growthVersion), api: widget.api),
+          if(!compact)GrowthCard(version: growthVersion, api: widget.api),
           Padding(key:recordStart,padding:const EdgeInsets.only(top:4),child:const SectionTitle(Icons.edit_outlined,'방문 기록하기')),
           Checklist({'식당 선택':selected!=null,'방문 저장':savedId!=null}),
           if(selected!=null&&savedId==null)const Text('방문 날짜를 확인해 주세요. 결제액은 나중에 입력해도 돼요.'),
