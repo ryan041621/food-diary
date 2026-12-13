@@ -1,3 +1,4 @@
+import 'diary_style.dart';
 import 'social_stub.dart' if (dart.library.js_interop) 'social_browser.dart';
 import 'meal_photo.dart';
 import 'package:flutter/foundation.dart';
@@ -23,14 +24,7 @@ void main() {
   if (_fixtureToken.isEmpty) {
     runApp(MaterialApp(title: '푸드 다이어리',
       debugShowCheckedModeBanner:false,
-      theme:ThemeData(
-        colorScheme:ColorScheme.fromSeed(seedColor:const Color(0xff176951)),
-        scaffoldBackgroundColor:const Color(0xfffafcf9),
-        inputDecorationTheme:const InputDecorationTheme(
-          border:OutlineInputBorder(borderRadius:BorderRadius.all(Radius.circular(14))),
-          filled:true,fillColor:Colors.white),
-        filledButtonTheme:FilledButtonThemeData(style:FilledButton.styleFrom(minimumSize:const Size(64,48))),
-      ),home: HostedVisits(api: api, social: browserLogin())));
+      theme:diaryTheme(),home: HostedVisits(api: api, social: browserLogin())));
   } else {
     runApp(FoodDiaryApp(api: api));
   }

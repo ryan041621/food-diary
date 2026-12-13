@@ -167,7 +167,7 @@ class _ExpenseEditorState extends State<ExpenseEditor> {
     return PopScope(
       canPop: !busy,
       child: Scaffold(
-        appBar: AppBar(title: const Text('내 지출 · 영수증')),
+        appBar: AppBar(title: const Text('방문 · 지출 수정')),
         body: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
@@ -215,7 +215,9 @@ class _ExpenseEditorState extends State<ExpenseEditor> {
                                     },
                               child: const Text('날짜 · 식당 · 개인 메모 · 삭제'),
                             ),
+                          const SizedBox(height: 16),
                           const Text('리뷰를 공개해도 결제액과 영수증은 나만 볼 수 있어요.'),
+                          const SizedBox(height: 12),
                           TextField(
                             controller: amount,
                             enabled: !busy,

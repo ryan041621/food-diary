@@ -1,3 +1,4 @@
+import 'diary_style.dart';
 import 'restaurant_history.dart';
 import 'spending_trend.dart';
 import 'won.dart';
@@ -136,13 +137,25 @@ class _DiaryHubState extends State<DiaryHub> {
             },
             child: const Text('즐겨찾기 동기화 재시도'),
           );
+        if (i == 0 && ids.isEmpty)
+          return const Padding(
+            padding: EdgeInsets.all(28),
+            child: Column(
+              children: [
+                MealArt(128),
+                SizedBox(height: 20),
+                Text(
+                  '식당을 검색하고 별표를 눌러 즐겨찾기에 추가해 보세요.',
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          );
         if (i == 0)
           return Padding(
             padding: const EdgeInsets.all(18),
             child: Text(
-              ids.isEmpty
-                  ? '식당을 검색하고 별표를 눌러 즐겨찾기에 추가해 보세요.'
-                  : widget.saved.remote != null
+              widget.saved.remote != null
                   ? '계정에 저장한 식당입니다. 눌러서 방문을 기록하세요.'
                   : '이 브라우저에서 저장한 식당입니다. 눌러서 방문을 기록하세요.',
             ),
@@ -263,12 +276,12 @@ class _DiaryHubState extends State<DiaryHub> {
       padding: const EdgeInsets.all(16),
       children: [
         Card(
-          color: theme.colorScheme.primaryContainer,
+          color: forest,
           child: Padding(
             padding: const EdgeInsets.all(18),
             child: Text(
               '방문 ${rows.length}회  ·  식당 ${visits.length}곳  ·  ${days.length}일 기록',
-              style: theme.textTheme.titleMedium,
+              style: theme.textTheme.titleMedium?.copyWith(color: Colors.white),
             ),
           ),
         ),
@@ -298,7 +311,7 @@ class _DiaryHubState extends State<DiaryHub> {
             if (mounted && store != null) Navigator.pop(context, store);
           },
         ),
-        Text('자주 간 식당', style: theme.textTheme.titleLarge),
+        const SectionTitle(Icons.restaurant_outlined, '자주 간 식당'),
         if (rows.isEmpty) const Text('이 달에 기록한 방문이 없어요.'),
         for (final id in ranked)
           ExpansionTile(
@@ -335,7 +348,7 @@ class _DiaryHubState extends State<DiaryHub> {
           ),
         const Divider(height: 32),
         if (rows.isNotEmpty) ...[
-          Text('요일별 방문 횟수', style: theme.textTheme.titleLarge),
+          const SectionTitle(Icons.bar_chart, '요일별 방문 횟수'),
           const SizedBox(height: 12),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
@@ -353,7 +366,11 @@ class _DiaryHubState extends State<DiaryHub> {
                                 weekdays[i] /
                                 weekdays.reduce((a, b) => a > b ? a : b),
                         decoration: BoxDecoration(
-                          color: weekdays[i] == 0
+                          color:
+                              weekdays[i] ==
+                                  weekdays.reduce((a, b) => a > b ? a : b)
+                              ? const Color(0xffd47724)
+                              : weekdays[i] == 0
                               ? theme.colorScheme.outlineVariant
                               : theme.colorScheme.primary,
                           borderRadius: BorderRadius.circular(5),
@@ -367,7 +384,7 @@ class _DiaryHubState extends State<DiaryHub> {
           ),
           const Divider(height: 32),
         ],
-        Text('내가 높게 평가한 메뉴', style: theme.textTheme.titleLarge),
+        const SectionTitle(Icons.star_outline, '내가 높게 평가한 메뉴'),
         Text(
           menus.isEmpty
               ? '별점이 있는 메뉴가 쌓이면 취향을 보여드려요.'

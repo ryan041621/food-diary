@@ -177,7 +177,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('12'));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Salad'));
+      await tester.scrollUntilVisible(find.text('Salad'),80,scrollable:find.byType(Scrollable).first);
       await tester.pumpAndSettle();
       expect(find.text('5,000원'), findsOneWidget);
       expect(find.text('★ 5점'), findsOneWidget);

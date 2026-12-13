@@ -1,3 +1,4 @@
+import 'diary_style.dart';
 import 'visit_filters.dart';
 import 'won.dart';
 
@@ -323,10 +324,18 @@ class _VisitCalendarState extends State<VisitCalendar> {
                                       : TextButton(
                                           style: TextButton.styleFrom(
                                             padding: EdgeInsets.zero,
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(13),
+                                            ),
+                                            foregroundColor: d == day
+                                                ? Colors.white
+                                                : forest,
+                                            disabledForegroundColor: muted,
                                             backgroundColor: d == day
-                                                ? Theme.of(context)
-                                                      .colorScheme
-                                                      .primaryContainer
+                                                ? forest
+                                                : byDay.containsKey(d)
+                                                ? mint
                                                 : null,
                                           ),
                                           onPressed: byDay.containsKey(d)
@@ -334,10 +343,46 @@ class _VisitCalendarState extends State<VisitCalendar> {
                                                   () => selectedDay = d,
                                                 )
                                               : null,
-                                          child: Text(
-                                            '$d',
-                                            semanticsLabel:
-                                                '$d일 방문 ${byDay[d]?.length ?? 0}건',
+                                          child: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Text(
+                                                '$d',
+                                                semanticsLabel:
+                                                    '$d일 방문 ${byDay[d]?.length ?? 0}건',
+                                              ),
+                                              if (byDay.containsKey(d))
+                                                Row(
+                                                  mainAxisAlignment:
+                                                      MainAxisAlignment.center,
+                                                  children: [
+                                                    for (
+                                                      int i = 0;
+                                                      i <
+                                                          byDay[d]!.length
+                                                              .clamp(1, 3);
+                                                      i++
+                                                    )
+                                                      Container(
+                                                        width: 4,
+                                                        height: 4,
+                                                        margin:
+                                                            const EdgeInsets.symmetric(
+                                                              horizontal: 1,
+                                                              vertical: 2,
+                                                            ),
+                                                        decoration:
+                                                            BoxDecoration(
+                                                              shape: BoxShape
+                                                                  .circle,
+                                                              color: d == day
+                                                                  ? apricot
+                                                                  : forest,
+                                                            ),
+                                                      ),
+                                                  ],
+                                                ),
+                                            ],
                                           ),
                                         ),
                                 ),
@@ -345,13 +390,28 @@ class _VisitCalendarState extends State<VisitCalendar> {
                           ),
                         const Divider(),
                         if (items.isNotEmpty)
-                          Text(
-                            "월 방문 ${items.length}건 · 합계 · ${total(items)} · 미입력 ${items.where((v) => v['paidKrw'] == null).length}건",
+                          Container(
+                            padding: const EdgeInsets.all(14),
+                            margin: const EdgeInsets.only(bottom: 14),
+                            decoration: BoxDecoration(
+                              color: mint,
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Text(
+                              "월 방문 ${items.length}건 · 합계 · ${total(items)} · 미입력 ${items.where((v) => v['paidKrw'] == null).length}건",
+                              style: const TextStyle(
+                                color: ink,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                           ),
                         if (day == null)
                           const Text('이 달에 저장한 방문이 없어요.')
                         else
-                          Text('$day일 · 방문 ${visits.length}건'),
+                          Text(
+                            '$day일 · 방문 ${visits.length}건',
+                            style: Theme.of(context).textTheme.titleLarge,
+                          ),
                         if (visits.length > 1) Text('일 합계 · ${total(visits)}'),
                         for (final visit in visits) ...[
                           ListTile(

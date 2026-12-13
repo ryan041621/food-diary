@@ -1,4 +1,6 @@
+import 'diary_style.dart';
 import 'won.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
@@ -72,6 +74,23 @@ class _GuestSearchState extends State<GuestSearch> {
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            if (stores == null && error == null && !busy)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 18),
+                child: Column(
+                  children: [
+                    MealArt(110),
+                    SizedBox(height: 10),
+                    Text(
+                      '어떤 음식을 찾으세요?',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 20,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             TextField(
               controller: query,
               enabled: !busy,

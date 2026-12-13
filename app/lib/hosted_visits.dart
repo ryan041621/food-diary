@@ -1,3 +1,5 @@
+import 'diary_style.dart';
+import 'welcome.dart';
 import 'favorite_memory.dart' if (dart.library.js_interop) 'favorite_web.dart';
 import 'won.dart';
 import 'guest_search.dart';
@@ -78,9 +80,10 @@ class _HostedVisitsState extends State<HostedVisits> {
 
   Widget shortcut(String label,IconData icon,VoidCallback action)=>Expanded(
     child:TextButton(style:TextButton.styleFrom(padding:const EdgeInsets.symmetric(vertical:8,horizontal:2)),onPressed:busy?null:action,child:Column(mainAxisSize:MainAxisSize.min,
-      children:[Icon(icon),FittedBox(fit:BoxFit.scaleDown,child:Text(label))])));
+      children:[Icon(icon,size:24),const SizedBox(height:5),FittedBox(fit:BoxFit.scaleDown,child:Text(label))])));
 
   final visitForm = GlobalKey();
+  final searchField = GlobalKey();
   final pageScroll = ScrollController();
   final email = TextEditingController();
   final password = TextEditingController();
@@ -316,16 +319,35 @@ class _HostedVisitsState extends State<HostedVisits> {
     }
   }
 
+  Widget notice()=>Semantics(liveRegion:true,child:Container(
+    decoration:BoxDecoration(color:const Color(0xffffefce),borderRadius:BorderRadius.circular(12)),
+    padding:const EdgeInsets.all(12),margin:const EdgeInsets.symmetric(vertical:8),
+    child:Row(children:[const Icon(Icons.info_outline,size:19,color:ink),const SizedBox(width:10),
+      Expanded(child:Text(message,style:const TextStyle(color:ink)))])));
+
   Widget monthTile(Json data,{bool current=false}){
     final month=data['month'] as String;
     final visits=data['visitCount'] as int;
     final entered=data['withAmount'] as int;
     final missing=visits-entered;
     final amount=visits==0?'방문 없음':entered==0?'결제액 미입력':won(data['paidKrw']);
+    if(current)return Padding(padding:const EdgeInsets.symmetric(vertical:6),child:Column(children:[
+      ListTile(
+        contentPadding:const EdgeInsets.symmetric(horizontal:20,vertical:4),
+        title:Text('$month · 방문 $visits건',style:const TextStyle(color:Color(0xffc5e7d1),fontWeight:FontWeight.w600)),
+        subtitle:Padding(padding:const EdgeInsets.only(top:6),child:Text(entered==0?amount:'지출 $amount · 미입력 $missing건',
+          style:const TextStyle(color:Colors.white,fontSize:19,fontWeight:FontWeight.bold))),
+        trailing:const Icon(Icons.calendar_today_outlined,color:apricot),
+        onTap:busy?null:()=>openCalendar(month)),
+      if(missing>0)Align(alignment:Alignment.centerLeft,child:Padding(padding:const EdgeInsets.only(left:10),
+        child:TextButton.icon(style:TextButton.styleFrom(foregroundColor:apricot),
+          icon:const Icon(Icons.edit_outlined,size:18),label:Text('미입력 $missing건 바로 보기'),
+          onPressed:busy?null:()=>openCalendar(month,missing:true)))),
+    ]));
     return Column(children:[
       ListTile(
-        title: Text(current?'$month · 방문 $visits건':'$month · $amount'),
-        subtitle: Text(current?(entered==0?amount:'지출 $amount · 미입력 $missing건'):'방문 ${visits}건 중 결제액 입력 $entered건'),
+        title: Text('$month · $amount'),
+        subtitle: Text('방문 ${visits}건 중 결제액 입력 $entered건'),
         trailing:const Icon(Icons.chevron_right),
         onTap:busy?null:()=>openCalendar(month)),
       if(missing>0)TextButton.icon(
@@ -460,13 +482,15 @@ class _HostedVisitsState extends State<HostedVisits> {
   @override
   Widget build(BuildContext context) => Scaffold(
     bottomNavigationBar: signedIn && profile!=null && !editing ? Material(
-      elevation:5, color:Theme.of(context).colorScheme.surface,
+      elevation:2, color:Colors.white,
       child:SafeArea(top:false,child:Row(children:[
         shortcut('방문 달력',Icons.calendar_today_outlined,()=>openCalendar(koreanDate(DateTime.now()).substring(0,7))),
         shortcut('즐겨찾기',Icons.star_border,()=>openHub(true)),
         shortcut('나의 식생활',Icons.bar_chart,()=>openHub(false)),
       ]))) : null,
-    appBar: AppBar(title: const FittedBox(fit:BoxFit.scaleDown, child:Text('푸드 다이어리')), actions: [
+    appBar: AppBar(title: const FittedBox(fit:BoxFit.scaleDown, child:Row(children:[
+      CircleAvatar(backgroundColor:forest,radius:17,child:Icon(Icons.restaurant_menu,color:Colors.white,size:20)),
+      SizedBox(width:9),Text('푸드 다이어리')])), actions: [
       if (!signedIn || profile != null)
         IconButton(tooltip: '방문 랭킹', icon: const Icon(Icons.leaderboard_outlined),
           onPressed: busy ? null : () => Navigator.push(context, MaterialPageRoute<void>(
@@ -476,21 +500,14 @@ class _HostedVisitsState extends State<HostedVisits> {
           MaterialPageRoute<void>(builder: (_) => PublicFeed(api: widget.api, viewer: profile?['id'] as String?))),
           child: const Text('공개 리뷰')),
     ]),
-    body: Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 520),
-      child: ListView(controller: pageScroll, keyboardDismissBehavior:ScrollViewKeyboardDismissBehavior.onDrag, padding: const EdgeInsets.all(16), children: [
-        if (!signedIn) ...[
-          const SizedBox(height:24),
-          Icon(Icons.restaurant_menu,size:46,color:Theme.of(context).colorScheme.primary),
-          const SizedBox(height:12),
-          Text('오늘은 어디서 드셨나요?',textAlign:TextAlign.center,style:Theme.of(context).textTheme.headlineSmall),
-          const SizedBox(height:24),
+    body: !signedIn ? Welcome(fields:[
           TextField(controller: email, enabled: !busy, autofillHints: const [AutofillHints.username], keyboardType: TextInputType.emailAddress,
-            decoration: const InputDecoration(labelText: '이메일')),
+            decoration: const InputDecoration(prefixIcon:Icon(Icons.mail_outline),labelText: '이메일')),
           const SizedBox(height:12),
           TextField(controller: password, enabled: !busy, obscureText: !visiblePassword,
             autocorrect: false, enableSuggestions: false, autofillHints: const [AutofillHints.password],
             onSubmitted:(_)=>run(login),
-            decoration: InputDecoration(labelText: '비밀번호',suffixIcon: IconButton(
+            decoration: InputDecoration(prefixIcon:const Icon(Icons.lock_outline),labelText: '비밀번호',suffixIcon: IconButton(
               tooltip: visiblePassword ? '비밀번호 숨기기' : '비밀번호 보기',
               icon: Icon(visiblePassword ? Icons.visibility_off : Icons.visibility),
               onPressed: busy ? null : () => setState(()=>visiblePassword = !visiblePassword)))),
@@ -500,7 +517,9 @@ class _HostedVisitsState extends State<HostedVisits> {
               setState(()=>rememberEmail=checked==true);
               if(!rememberEmail) saveEmail(null);
             }),
-          FilledButton(onPressed: busy ? null : () => run(login), child: const Text('로그인')),
+          if(message.isNotEmpty)notice(),
+          FilledButton(onPressed: busy ? null : () => run(login), child: busy ? const SizedBox.square(dimension:20,child:CircularProgressIndicator(strokeWidth:2)) : const Text('로그인')),
+          const SizedBox(height:6),
           TextButton.icon(onPressed:busy?null:()=>Navigator.push(context,
             MaterialPageRoute<void>(builder:(_)=>GuestSearch(api:widget.api))),
             icon:const Icon(Icons.search),label:const Text('로그인 없이 식당 찾기')),
@@ -510,7 +529,9 @@ class _HostedVisitsState extends State<HostedVisits> {
           for (final provider in widget.social?.providers ?? const <String>[])
             OutlinedButton(onPressed: busy ? null : () => run(() => widget.social!.start(widget.api, provider)),
               child: Text('${providerNames[provider]}로 로그인')),
-        ] else if (editing) ...[
+    ]):Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 520),
+      child: ListView(controller: pageScroll, keyboardDismissBehavior:ScrollViewKeyboardDismissBehavior.onDrag, padding: const EdgeInsets.all(16), children: [
+        if (editing) ...[
           Text(profile == null ? '어떤 이름으로 기록할까요?' : '내 프로필', style: Theme.of(context).textTheme.titleLarge),
           TextField(controller: nickname, enabled: !busy, maxLength: 30,
             decoration: const InputDecoration(labelText: '닉네임 (필수)')),
@@ -529,7 +550,9 @@ class _HostedVisitsState extends State<HostedVisits> {
           TextButton(onPressed: busy ? null : () => setState(() { logout(); message = ''; }), child: const Text('로그아웃')),
         ] else ...[
           Row(children: [
-            Expanded(child: Text("${profile!['nickname']}님", style: Theme.of(context).textTheme.titleMedium)),
+            const CircleAvatar(backgroundColor:mint,foregroundColor:forest,child:Icon(Icons.person_outline)),
+            const SizedBox(width:10),
+            Expanded(child: Text("${profile!['nickname']}님", style: Theme.of(context).textTheme.titleLarge)),
             TextButton(onPressed: busy ? null : () => setState(editProfile), child: const Text('프로필 수정')),
           ]),
           if (profile?['moderationRole'] case final String role)
@@ -551,16 +574,17 @@ class _HostedVisitsState extends State<HostedVisits> {
               MaterialPageRoute<void>(builder: (_) => RevisitQueue(api: widget.api))),
               child: const Text('재방문 심사')),
           if (monthSummary case final summary?)
-            Card(color:Theme.of(context).colorScheme.primaryContainer,
+            Card(color:forest,margin:const EdgeInsets.symmetric(vertical:10),
               child:monthTile(summary,current:true)),
           GrowthCard(key: ValueKey(growthVersion), api: widget.api),
-          Text('방문 기록하기',style:Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height:12),
-          TextField(controller: query, enabled: !busy, maxLength: 120,
-            decoration: const InputDecoration(labelText: '식당 이름, 주소, 메뉴 또는 가격'),
+          const SectionTitle(Icons.edit_outlined,'방문 기록하기'),
+          TextField(key:searchField,controller: query, enabled: !busy, maxLength: 120,
+            textInputAction:TextInputAction.search,
+            decoration: InputDecoration(labelText: '식당 이름, 주소, 메뉴 또는 가격',counterText:'',
+              suffixIcon:IconButton(tooltip:'등록된 식당 검색',icon:const Icon(Icons.search),onPressed:busy?null:()=>run(search))),
             onChanged: (_) => setState(() { stores = null; selected = null; registering = false; }),
             onSubmitted: (_) => run(search)),
-          OutlinedButton(onPressed: busy ? null : () => run(search), child: const Text('등록된 식당 검색')),
+          if(stores!=null || selected!=null)const SizedBox(height:10),
           if (stores?.isEmpty == true) const Text('검색된 식당이 없어요.'),
           if (widget.api.naverEnabled && stores != null && query.text.trim().isNotEmpty)
             TextButton(onPressed: busy ? null : () => Navigator.push(context, MaterialPageRoute<void>(
@@ -596,8 +620,8 @@ class _HostedVisitsState extends State<HostedVisits> {
               ].join(' · ')),
               onTap: busy ? null : () => setState(() { selected = store; stores = null; registering = false; })),
           if (selected != null)
-            Row(key:visitForm,children:[Expanded(child:Text(['선택한 식당', selected!['name'], if (selected!['address'] != null) selected!['address']].join(' · ' ))),IconButton(tooltip:'식당 정보 및 공유',icon:const Icon(Icons.info_outline),
-              onPressed: busy ? null : () => openPublicStore(context,widget.api,selected!['id'] as String)),star(selected!)]),
+            Material(color:mint,borderRadius:BorderRadius.circular(16),child:Padding(padding:const EdgeInsets.fromLTRB(14,6,4,6),child:Row(key:visitForm,children:[Expanded(child:Text(['선택한 식당', selected!['name'], if (selected!['address'] != null) selected!['address']].join(' · ' ))),IconButton(tooltip:'식당 정보 및 공유',icon:const Icon(Icons.info_outline),
+              onPressed: busy ? null : () => openPublicStore(context,widget.api,selected!['id'] as String)),star(selected!)]))),
           if (widget.api.reviewsEnabled && selected?['address'] != null)
             TextButton(onPressed: busy ? null : () => Navigator.push(context, MaterialPageRoute<void>(
               builder: (_) => StoreRequests(api: widget.api, correctionOf: selected))),
@@ -606,16 +630,23 @@ class _HostedVisitsState extends State<HostedVisits> {
             TextButton(onPressed: busy ? null : () => Navigator.push(context,
               MaterialPageRoute<void>(builder: (_) => StoreMenus(api: widget.api, store: store))),
               child: const Text('식당 메뉴 보기')),
-          OutlinedButton(onPressed: busy ? null : chooseDate, child: Text('방문 날짜 · $recordedDate')),
+          const SizedBox(height:12),
+          OutlinedButton.icon(onPressed: busy ? null : chooseDate, icon:const Icon(Icons.calendar_today_outlined,size:18),label: Text('방문 날짜 · $recordedDate')),
+          const SizedBox(height:10),
           TextField(controller: amount, enabled: !busy, keyboardType: TextInputType.number,
             decoration: const InputDecoration(labelText: '결제액 (원, 선택)')),
+          const SizedBox(height:12),
           if (selected == null)
             FilledButton(onPressed: busy ? null : () => run(() async {
-              pageScroll.jumpTo(0);
               if (stores == null) await search();
+              if(!mounted)return;
+              final target=searchField.currentContext;
+              if(target!=null)await Scrollable.ensureVisible(target,alignment:0.05);
+              else if(pageScroll.hasClients)pageScroll.jumpTo(0);
             }), child: const Text('방문한 식당 선택'))
           else
             FilledButton(onPressed: busy ? null : () => run(save), child: const Text('새 방문 저장')),
+          if(message.isNotEmpty)notice(),
           ExpansionTile(title:const Text('방문 ID로 찾기'),children:[
           TextField(controller: visitId, enabled: !busy, decoration: const InputDecoration(labelText: '방문 ID')),
           OutlinedButton(onPressed: busy ? null : () => run(read), child: const Text('방문 조회')),]),
@@ -626,16 +657,20 @@ class _HostedVisitsState extends State<HostedVisits> {
               for (final month in months)
                 monthTile(month),
             ]),
-          Text('최근 방문 20건',style:Theme.of(context).textTheme.titleLarge),
+          const SectionTitle(Icons.history,'최근 방문 20건'),
           TextButton(onPressed: busy ? null : () => run(loadRecent), child: const Text('목록 새로고침')),
-          if (recent?.isEmpty == true) const Text('아직 저장한 방문이 없어요.'),
+          if (recent?.isEmpty == true) const Card(child:Padding(padding:EdgeInsets.all(20),child:Column(children:[
+            MealArt(88),SizedBox(height:12),Text('아직 저장한 방문이 없어요.'),Text('방문한 식당을 선택해 첫 기록을 남겨 보세요.',textAlign:TextAlign.center),
+          ]))),
           for (final visit in recent ?? <Json>[])
-            ListTile(title: Text("${visit['storeName'] ?? '식당'} · ${visit['recordedDate']}"),
+            Card(margin:const EdgeInsets.only(bottom:8),child:ListTile(
+              leading:const CircleAvatar(backgroundColor:mint,foregroundColor:forest,child:Icon(Icons.restaurant_outlined,size:20)),
+              trailing:const Icon(Icons.chevron_right),title: Text("${visit['storeName'] ?? '식당'} · ${visit['recordedDate']}"),
               subtitle: Text(visit['paidKrw'] == null ? '결제액 미입력' : "${won(visit['paidKrw'])}"),
               onTap: busy ? null : () {
                 visitId.text = visit['id'] as String;
                 run(read);
-              }),
+              })),
           TextButton(onPressed: busy ? null : () async {
             await Navigator.push(context, MaterialPageRoute<void>(builder: (_) => SanctionsPage(api:widget.api)));
             if(mounted)setState(()=>growthVersion++);
@@ -643,7 +678,7 @@ class _HostedVisitsState extends State<HostedVisits> {
           TextButton(onPressed: busy ? null : () => setState(() { logout(); message = ''; }), child: const Text('로그아웃')),
         ],
         if (busy && !confirmingVisit) const LinearProgressIndicator(),
-        if (message.isNotEmpty) Text(message),
+        if (message.isNotEmpty && (editing || profile==null)) notice(),
       ]),
     )),
   );
