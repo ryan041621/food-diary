@@ -27,12 +27,14 @@ class DiaryApi {
   final http.Client client;
   String? _token;
   bool reviewsEnabled = false;
+  bool photoPilot = false;
   bool naverEnabled = false;
 
   Future<AuthConfig> authConfig() async {
     final response = await _request('GET', origin.resolve('/visit-check/config'));
     final config = jsonDecode(utf8.decode(response.bodyBytes)) as Json;
     reviewsEnabled = config['reviewsEnabled'] == true;
+    photoPilot = reviewsEnabled && config['photoPilot'] == true;
     naverEnabled = config['naverEnabled'] == true;
     final project = Uri.parse(config['project'] as String);
     final key = config['key'] as String;
@@ -143,6 +145,11 @@ class DiaryApi {
     await _request('PUT', origin.resolve('/v1/food-photos/$id'),
         bytes: photo.bytes, headers: {'Content-Type': photo.contentType});
   }
+
+  Future<Json> editReview(Json review, int stars, String body) =>
+      _json('PATCH',"/reviews/${review['id']}",data:{
+        'oldStars':review['stars'],'oldBody':review['body'],'stars':stars,'body':body,
+      });
 
   Future<Json> changeReview(String id, String? visibility) => visibility == null
       ? _json('DELETE', '/reviews/$id')

@@ -203,3 +203,48 @@ export async function privatePhoto(request, env, id, error, kind='food') {
     return error(409,'UPLOAD_CLOSED','이미 저장된 사진은 교체할 수 없어요.');
   return Response.json({id,status:'ready'},{headers,status:result ? 201 : 200});
 }
+
+// Bounded trial on the existing project. Only the Worker can call the object
+// RPC. The caller's bearer is forwarded unchanged for owner/withdrawal checks.
+export function pilotStorage(env,request) {
+  const token=env.DIARY_PILOT_TOKEN;
+  if (env.FOOD_PHOTOS || !/^[a-f0-9]{64}$/.test(token??'')) return null;
+  const project=new URL(env.SUPABASE_URL);
+  if(project.protocol!=='https:') return null;
+  const authorization=request.headers.get('authorization');
+  async function rpc(op,path=null,image=null,pattern=null) {
+    const res=await fetch(new URL('/rest/v1/rpc/food_diary_pilot_object',project.origin),{
+      method:'POST',redirect:'manual',headers:{'content-type':'application/json',apikey:env.SUPABASE_PUBLISHABLE_KEY,
+        'x-diary-pilot':token,...(op!=='ready' && authorization?{authorization}:{})},
+      body:JSON.stringify({op,object_path:path,image_input:image,pattern_input:pattern}),
+      signal:AbortSignal.timeout(op==='ready'?3500:20000),
+    });
+    if(!res.ok)throw Object.assign(Error('Photo service unavailable'),{status:res.status});
+    return res.json();
+  }
+  return {
+    async ready(){try{return (await rpc('ready'))?.ready===true;}catch{return false;}},
+    async get(path){
+      const value=await rpc('get',path);
+      if(!value)return null;
+      const raw=atob(value.image);
+      const body=new Uint8Array(raw.length);
+      for(let i=0;i<raw.length;i++)body[i]=raw.charCodeAt(i);
+      return {body};
+    },
+    async head(path){
+      const meta=await rpc('head',path);
+      return meta?{customMetadata:meta}:null;
+    },
+    async put(path,bytes,options){
+      if(bytes.byteLength>1600000)throw Object.assign(Error('Photo size'),{status:413});
+      const data=new Uint8Array(bytes);
+      let raw='';
+      for(let i=0;i<data.length;i+=16384)raw+=String.fromCharCode(...data.subarray(i,i+16384));
+      const result=await rpc('put',path,btoa(raw),options.customMetadata.pattern??null);
+      return result.created?result:null;
+    },
+    // Receipt retirement already deletes the row atomically in Postgres.
+    async delete(){},
+  };
+}

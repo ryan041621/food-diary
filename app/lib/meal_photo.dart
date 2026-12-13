@@ -6,7 +6,7 @@ import 'package:file_selector/file_selector.dart';
 
 import 'diary_api.dart';
 
-Future<MealPhoto?> pickMealPhoto() async {
+Future<MealPhoto?> pickMealPhoto({int limit = 1024}) async {
   const types = {
     'jpg': 'image/jpeg',
     'jpeg': 'image/jpeg',
@@ -32,11 +32,11 @@ Future<MealPhoto?> pickMealPhoto() async {
       '10 MB 이하의 JPEG, PNG 또는 WebP 사진을 선택해 주세요.',
     );
   }
-  return prepareMealPhoto(await file.readAsBytes());
+  return prepareMealPhoto(await file.readAsBytes(), limit: limit);
 }
 
 // Re-encode pixels only. Original file names and camera metadata stay on device.
-Future<MealPhoto> prepareMealPhoto(Uint8List bytes) async {
+Future<MealPhoto> prepareMealPhoto(Uint8List bytes, {int limit = 1024}) async {
   const invalid = ApiFailure(
     400,
     'PHOTO_INVALID',
@@ -54,7 +54,7 @@ Future<MealPhoto> prepareMealPhoto(Uint8List bytes) async {
     final height = descriptor.height;
     if (width * height > 50000000 || math.max(width, height) > 16384)
       throw invalid;
-    const limit = 1024;
+    if (limit < 1 || limit > 1024) throw invalid;
     codec = await descriptor.instantiateCodec(
       targetWidth: width >= height ? math.min(width, limit) : null,
       targetHeight: height > width ? math.min(height, limit) : null,

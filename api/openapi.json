@@ -619,37 +619,56 @@
         "additionalProperties": false
       },
       "ReviewPatch": {
-        "type": "object",
-        "properties": {
-          "foodUploadId": {
-            "type": "string",
-            "format": "uuid"
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "visibility": {
+                "type": "string",
+                "enum": [
+                  "public",
+                  "private"
+                ]
+              }
+            },
+            "required": [
+              "visibility"
+            ],
+            "additionalProperties": false
           },
-          "stars": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 5
-          },
-          "visibility": {
-            "type": "string",
-            "enum": [
-              "public",
-              "private"
-            ]
-          },
-          "body": {
-            "type": "string",
-            "maxLength": 1000
-          },
-          "tags": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
+          {
+            "type": "object",
+            "properties": {
+              "stars": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              },
+              "body": {
+                "type": "string",
+                "maxLength": 1000
+              },
+              "oldStars": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 5
+              },
+              "oldBody": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "maxLength": 1000
+              }
+            },
+            "required": [
+              "stars",
+              "body",
+              "oldStars"
+            ],
+            "additionalProperties": false
           }
-        },
-        "required": [],
-        "additionalProperties": false
+        ]
       },
       "Review": {
         "type": "object",
@@ -3592,7 +3611,7 @@
       },
       "patch": {
         "operationId": "patchReview",
-        "summary": "리뷰 내용·별점·사진·공개 범위 수정",
+        "summary": "리뷰 별점·한줄평 또는 공개 범위 수정",
         "parameters": [
           {
             "name": "reviewId",
@@ -3620,7 +3639,16 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Review"
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
                 }
               }
             }
@@ -3677,6 +3705,16 @@
           },
           "422": {
             "description": "검증 실패",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "이용 제한 또는 숨김 처리된 리뷰",
             "content": {
               "application/json": {
                 "schema": {

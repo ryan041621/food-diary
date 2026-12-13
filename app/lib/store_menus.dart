@@ -11,9 +11,9 @@ class StoreMenus extends StatefulWidget {
     super.key,
     required this.api,
     required this.store,
-    this.pickPhoto = pickMealPhoto,
+    this.pickPhoto,
   });
-  final Future<MealPhoto?> Function() pickPhoto;
+  final Future<MealPhoto?> Function()? pickPhoto;
   final DiaryApi api;
   final Json store;
 
@@ -49,7 +49,9 @@ class _StoreMenusState extends State<StoreMenus> {
       message = '';
     });
     try {
-      final photo = await widget.pickPhoto();
+      final photo =
+          await (widget.pickPhoto?.call() ??
+              pickMealPhoto(limit: widget.api.photoPilot ? 512 : 1024));
       if (!mounted || photo == null) return;
       boards[photoIdKey()] = photo;
       proposalKey = requestKey();

@@ -590,7 +590,7 @@ class _HostedVisitsState extends State<HostedVisits> {
             TextButton(onPressed: busy ? null : () => Navigator.push(context, MaterialPageRoute<void>(
               builder: (_) => NaverSearch(api: widget.api, query: query.text.trim()))),
               child: const Text('네이버 지역 검색에서 따로 보기')),
-          if (widget.api.reviewsEnabled) ...[
+          if (widget.api.reviewsEnabled && !widget.api.photoPilot) ...[
             TextButton(onPressed: busy ? null : () => Navigator.push(context, MaterialPageRoute<void>(
               builder: (_) => StoreRequests(api: widget.api))), child: const Text('내 식당 신청')),
             if (profile?['moderationRole'] != null)
@@ -622,7 +622,7 @@ class _HostedVisitsState extends State<HostedVisits> {
           if (selected != null)
             Material(color:mint,borderRadius:BorderRadius.circular(16),child:Padding(padding:const EdgeInsets.fromLTRB(14,6,4,6),child:Row(key:visitForm,children:[Expanded(child:Text(['선택한 식당', selected!['name'], if (selected!['address'] != null) selected!['address']].join(' · ' ))),IconButton(tooltip:'식당 정보 및 공유',icon:const Icon(Icons.info_outline),
               onPressed: busy ? null : () => openPublicStore(context,widget.api,selected!['id'] as String)),star(selected!)]))),
-          if (widget.api.reviewsEnabled && selected?['address'] != null)
+          if (widget.api.reviewsEnabled && !widget.api.photoPilot && selected?['address'] != null)
             TextButton(onPressed: busy ? null : () => Navigator.push(context, MaterialPageRoute<void>(
               builder: (_) => StoreRequests(api: widget.api, correctionOf: selected))),
               child: const Text('식당 정보 수정 제안')),

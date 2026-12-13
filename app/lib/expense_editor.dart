@@ -11,11 +11,11 @@ class ExpenseEditor extends StatefulWidget {
     super.key,
     required this.api,
     required this.visitId,
-    this.pickPhoto = pickMealPhoto,
+    this.pickPhoto,
   });
   final DiaryApi api;
   final String visitId;
-  final Future<MealPhoto?> Function() pickPhoto;
+  final Future<MealPhoto?> Function()? pickPhoto;
   @override
   State<ExpenseEditor> createState() => _ExpenseEditorState();
 }
@@ -72,7 +72,9 @@ class _ExpenseEditorState extends State<ExpenseEditor> {
   }
 
   Future<void> pick() async {
-    final photo = await widget.pickPhoto();
+    final photo =
+        await (widget.pickPhoto?.call() ??
+            pickMealPhoto(limit: widget.api.photoPilot ? 512 : 1024));
     if (!mounted || photo == null) return;
     selected = photo;
     uploadId = photoIdKey();

@@ -1,6 +1,6 @@
 import { naverEnabled, searchNaver } from './naver.mjs';
 import { cleanPhotos } from './photo-cleanup.mjs';
-import { privatePhoto, photoProof } from './food-photos.mjs';
+import { privatePhoto, photoProof, pilotStorage } from './food-photos.mjs';
 import checkPage from './visit-check.html';
 
 // PostgREST verifies the user's bearer token. RPCs scope access with auth.uid().
@@ -12,6 +12,8 @@ export default {
   },
   async fetch(request, env) {
     const path = new URL(request.url).pathname;
+    const pilot=pilotStorage(env,request);
+    if(pilot)env={...env,FOOD_PHOTOS:pilot,PHOTO_SIGNING_KEY:env.DIARY_PILOT_TOKEN};
     if (request.method === 'GET' && path === '/visit-check') {
       return new Response(checkPage, {headers:{
         'content-type':'text/html; charset=utf-8', 'cache-control':'no-store',
@@ -20,10 +22,11 @@ export default {
     }
     if (request.method === 'GET' && path === '/visit-check/config') {
       if (!env.SUPABASE_PUBLISHABLE_KEY?.startsWith('sb_publishable_')) return new Response(null, {status:503});
+      const ready=pilot?await pilot.ready():!!env.FOOD_PHOTOS && /^[a-f0-9]{64}$/.test(env.PHOTO_SIGNING_KEY ?? '');
       return Response.json({project:new URL(env.SUPABASE_URL).origin, key:env.SUPABASE_PUBLISHABLE_KEY,
         providers:['kakao','google','custom:naver','apple'].filter(p=>(env.OAUTH_PROVIDERS??'').split(',').map(x=>x.trim()).includes(p)),
         naverEnabled:naverEnabled(env),
-        reviewsEnabled:!!env.FOOD_PHOTOS && /^[a-f0-9]{64}$/.test(env.PHOTO_SIGNING_KEY ?? '')});
+        reviewsEnabled:ready,photoPilot:!!pilot && ready},{headers:{'cache-control':'no-store'}});
     }
     const menuRoute = /^\/v1\/stores\/([^/]+)\/menus(\/votes)?$/.exec(path);
     const menus = menuRoute && uuid.test(menuRoute[1]) && (request.method === 'POST' || (!menuRoute[2] && request.method === 'GET'));
@@ -89,9 +92,13 @@ export default {
     if (!favorites && !changeVisit && !withdraw && !beginWithdrawal && !evidence && !submitStore && !requests && !decideStore && !location && !revisits && !decideRevisit && !storeDetail && !storeAction && !history && !receipt && !expense && !board && !submitMenu && !menuQueue && !decideMenu && !ranking && !regions && !uuid.test(capture || verify) && !notices && !appeal && !resolveAppeal && !adminList && !moderate && !social && !publicRead && !blocks && !block && !profile && !progress && !reviews && !saveReview && !changeReview && !photo && !menus && !register && !create && !search && !list && !read) return error(404, 'NOT_FOUND', '경로를 확인해 주세요.');
     const authorization = request.headers.get('authorization');
     if (((!search && !storeDetail && !ranking && !regions && !publicRead && !listComments) || authorization !== null) && !/^Bearer \S+$/i.test(authorization ?? '')) return error(401, 'UNAUTHORIZED', '로그인이 필요합니다.');
+    if(pilot && (evidence || submitStore || verify || capture)) return error(503,'PHOTO_DISABLED','방문 인증과 식당 사진 심사는 준비 중입니다.');
     if (photo || board || receipt || evidence) {
       try { return await privatePhoto(request,env,id.toLowerCase(),error,evidence?"store":receipt?"receipt":board?"menu":"food"); }
-      catch { return error(503,'PHOTO_UNAVAILABLE','사진 저장소에 연결할 수 없어요.'); }
+      catch (e) {
+        if(pilot && e.status===413)return error(413,'PHOTO_LIMIT','사진 테스트 용량을 초과했어요. 작은 사진으로 다시 시도해 주세요.');
+        if(pilot && e.status===409)return error(409,'UPLOAD_CLOSED','만료된 사진이에요. 다시 선택해 주세요.');
+        return error(503,'PHOTO_UNAVAILABLE','사진 저장소에 연결할 수 없어요.'); }
     }
     let payload = list ? {} : {visit_id: id};
     let rpc;
@@ -461,10 +468,21 @@ export default {
         rpc = 'food_diary_change_review';
         let action = 'delete';
         if (request.method === 'PATCH') {
-          action = (await request.json().catch(()=>null))?.visibility;
-          if (!['private','public'].includes(action)) return error(400,'VALIDATION_ERROR','공개 범위를 선택해 주세요.');
+          const data=await request.json().catch(()=>null);
+          if(data && Object.hasOwn(data,'stars')){
+            const valid=n=>Number.isInteger(n)&&n>=1&&n<=5;
+            if(!valid(data.stars)||!valid(data.oldStars)||typeof data.body!=='string'||data.body.length>1000||
+              (data.oldBody!=null && (typeof data.oldBody!=='string'||data.oldBody.length>1000)) ||
+              Object.keys(data).some(k=>!['stars','body','oldStars','oldBody'].includes(k)))
+              return error(400,'VALIDATION_ERROR','별점과 한줄평을 확인해 주세요.');
+            rpc='food_diary_edit_review';
+            payload={review_input:id,stars_input:data.stars,body_input:data.body.trim(),old_stars:data.oldStars,old_body:data.oldBody??null};
+          }else{
+            action=data?.visibility;
+            if (!['private','public'].includes(action) || Object.keys(data).length!==1) return error(400,'VALIDATION_ERROR','공개 범위를 선택해 주세요.');
+          }
         }
-        payload = {review_input:id,action_input:action};
+        if(rpc==='food_diary_change_review')payload = {review_input:id,action_input:action};
       }
       if (saveReview) {
         const data = await request.json().catch(()=>null);
@@ -483,9 +501,11 @@ export default {
           stars_input:data.stars,body_input:data.body ?? null,visibility_input:data.visibility,key_input:key};
       }
       if (read) rpc = 'food_diary_visit';
+      const signedPilot=pilot && (saveReview || submitMenu || (expense && payload.proof_input));
+      if(signedPilot)rpc=rpc.replace('food_diary_','food_diary_pilot_');
       const response = await fetch(new URL('/rest/v1/rpc/' + rpc, project.origin), {
         method:'POST', redirect:'manual',
-        headers:{...(authorization ? {authorization} : {}), apikey:env.SUPABASE_PUBLISHABLE_KEY, 'content-type':'application/json'},
+        headers:{...(authorization ? {authorization} : {}),...(signedPilot?{'x-diary-pilot':env.DIARY_PILOT_TOKEN}:{}), apikey:env.SUPABASE_PUBLISHABLE_KEY, 'content-type':'application/json'},
         body:JSON.stringify(payload),
       });
       if (favorites && response.status===404) return error(503,'SYNC_PENDING','즐겨찾기는 현재 이 기기에만 저장돼요.');
@@ -518,6 +538,7 @@ export default {
       if (moderate && response.status===409)
         return error(409,'STALE_REPORT','이미 처리됐거나 상태가 변경됐어요. 목록을 새로고침해 주세요.');
       if (moderate && response.status===404) return error(404,'NOT_FOUND','신고를 찾을 수 없어요.');
+      if(changeReview && response.status===409)return error(409,'REVIEW_CHANGED','다른 곳에서 변경된 리뷰예요. 최신 내용을 확인해 주세요.');
       if (response.status === 409 && saveReview)
         return error(409,'REVIEW_CONFLICT','이미 사용한 사진 또는 요청입니다. 저장된 리뷰를 확인해 주세요.');
       if (response.status === 409 && rpc === 'food_diary_vote_menu')

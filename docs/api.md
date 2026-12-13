@@ -22,7 +22,7 @@
 - 앱은 방문 상세 또는 월별 달력에서 `GET /v1/visits/{visitId}/reviews`로 본인의 삭제되지 않은 리뷰를 조회합니다.
 - `POST /v1/reviews`는 Idempotency-Key, visitId, menuId, foodUploadId 한 개, 정수 stars, visibility, 선택 body를 받습니다. Worker가 현재 회원의 비공개 객체를 조회하고 회원 UUID·사진 UUID·저장한 SHA-256을 콜론으로 이어 HMAC-SHA256 서명을 생성합니다. 앱에는 서명을 반환하지 않습니다. Supabase도 auth.uid() 기준으로 서명을 검증합니다.
 - 방문 잠금 후 사진, 리뷰, XP, 재시도 결과를 하나의 트랜잭션에 저장합니다. 같은 키로 같은 내용을 다시 보내면 최초 응답을 반환합니다. 다른 입력이나 다른 요청에서 이미 사용한 사진은 409입니다.
-- `PATCH /v1/reviews/{id}`는 본인 리뷰의 visibility만 변경합니다. `DELETE /v1/reviews/{id}`는 본인 리뷰를 비공개로 전환하고 삭제 시각을 기록합니다. 실물 파일 정리는 [사진 정리 절차](photo-recovery.md)를 따릅니다.
+- `PATCH /v1/reviews/{id}`는 본인 리뷰의 공개 범위만 바꾸는 `{visibility}` 또는 별점·한줄평을 바꾸는 `{stars,body,oldStars,oldBody}`를 받습니다. 내용 수정에는 photo-pilot.sql이 필요합니다. 별점은 정수 1~5, 한줄평은 1,000자 이내입니다. 이전 값이 다르면 409로 새로고침을 요청합니다. 동일 내용 재시도는 성공하며 사진·메뉴·공개 범위·XP는 유지됩니다. `DELETE /v1/reviews/{id}`는 본인 리뷰를 비공개로 전환하고 삭제 시각을 기록합니다. 시범 DB에서는 삭제 시 사진 행도 제거됩니다. R2 실물 파일 정리는 [사진 정리 절차](photo-recovery.md)를 따릅니다.
 - DB에 extensions.pgcrypto가 필요합니다. 별도 비밀 관리 경로로 32바이트 난수를 소문자 64자리 16진수 문자열로 만들어 Worker secret PHOTO_SIGNING_KEY와 비공개 food_diary.photo_signing의 단일 행 secret에 같은 문자열을 설정합니다. 값은 소스, 배포 로그, 채팅에 남기지 않습니다. Worker에 FOOD_PHOTOS와 키가 모두 있을 때만 앱에 리뷰 진입점을 표시합니다. DB 키가 없을 때 저장은 차단됩니다.
 
 ### 달력과 평점 조회

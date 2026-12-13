@@ -50,7 +50,14 @@ void main() {
           items.clear();
         } else {
           expect(request.method, 'PATCH');
-          items.single['visibility'] = jsonDecode(request.body)['visibility'];
+          final patch = jsonDecode(request.body);
+          if (patch.containsKey('stars')) {
+            expect(patch['oldStars'], 4);
+            items.single['stars'] = patch['stars'];
+            items.single['body'] = patch['body'];
+          } else {
+            items.single['visibility'] = patch['visibility'];
+          }
         }
         return http.Response('{}', 200);
       }),
@@ -97,6 +104,16 @@ void main() {
     expect(find.textContaining("미션 +10 XP"), findsOneWidget);
     await tap('공개로 변경');
     await tap('확인');
+    expect(items.single['visibility'], 'public');
+    await tap('리뷰 수정');
+    await tester.tap(find.byTooltip('수정 5점'));
+    await tester.enterText(
+      find.widgetWithText(TextField, '한줄평 수정'),
+      'excellent',
+    );
+    await tap('수정 저장');
+    expect(items.single['stars'], 5);
+    expect(items.single['body'], 'excellent');
     expect(items.single['visibility'], 'public');
     await tap('삭제');
     await tap('확인');

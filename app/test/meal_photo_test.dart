@@ -27,6 +27,13 @@ void main() {
         ...utf8.encode('private-camera-data'),
       ]),
     );
+    final trial = await prepareMealPhoto(
+      Uint8List.sublistView(data),
+      limit: 512,
+    );
+    final dims = ByteData.sublistView(trial.bytes);
+    expect(dims.getUint32(16), 512);
+    expect(dims.getUint32(20), 256);
     final header = ByteData.sublistView(result.bytes);
     expect(header.getUint32(16), 1024);
     expect(header.getUint32(20), 512);

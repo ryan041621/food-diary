@@ -1,0 +1,140 @@
+import {pgcrypto} from '@electric-sql/pglite/contrib/pgcrypto';
+import {pendingSql} from '../scripts/pending_sql.mjs';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import {PGlite} from '@electric-sql/pglite';
+
+import { crc32, deflateSync } from 'node:zlib';
+
+function png(pixel, metadata = false,width=1,height=1,color=6) {
+  function block(type, data) {
+    const out = Buffer.alloc(12 + data.length);
+    out.writeUInt32BE(data.length);
+    out.write(type, 4);
+    out.set(data, 8);
+    out.writeUInt32BE(crc32(out.subarray(4,-4)), out.length-4);
+    return out;
+  }
+  const header=Buffer.from('00000001000000010806000000','hex');
+  header[9]=color;
+  header.writeUInt32BE(width,0);
+  header.writeUInt32BE(height,4);
+  return Buffer.concat([
+    Buffer.from('89504e470d0a1a0a','hex'),
+    block('IHDR', header),
+    ...(metadata ? [block('eXIf',Buffer.from('private-location'))] : []),
+    block('IDAT',deflateSync(Buffer.from(pixel))),
+    block('IEND',Buffer.alloc(0)),
+  ]);
+}
+import {createHash} from 'node:crypto';
+import {Miniflare} from 'miniflare';
+test('photo trial through Worker and database with separate members and public reader',async t=>{
+  const db = new PGlite({extensions:{pgcrypto}});
+  t.after(() => db.close());
+  await db.exec(`create role anon; create role authenticated; create schema auth;
+    create function auth.uid() returns uuid language sql as $$select nullif(current_setting('test.subject'),'')::uuid$$;`);
+  for (const name of ['core','supabase-visits','register-store','menu-candidates','visit-calendar']) {
+    await db.exec(await readFile(new URL('../db/'+name+'.sql',import.meta.url),'utf8'));
+  }
+  const file=name=>readFile(new URL('../'+name,import.meta.url),'utf8');
+  await db.exec(await pendingSql());
+  await db.exec(await file('db/phase2.sql'));
+  const token=crypto.randomUUID().replaceAll('-','').repeat(2);
+  const sql=(await file('db/photo-pilot.sql')).replace(/[a-f0-9]{64}/,createHash('sha256').update(token).digest('hex'));
+
+  const one=async(q,p=[])=>Object.values((await db.query(q,p)).rows[0])[0];
+  const a=crypto.randomUUID(),b=crypto.randomUUID();
+  await db.query("insert into members(id,nickname,profile_completed) values($1,'a',true),($2,'b',true)",[a,b]);
+  await one("select set_config('test.subject',$1,false)",[a]);
+  const store=await one("select public.food_diary_register_store('Cafe','Seoul')");
+  const menu=await one("insert into menus(store_id,name) values($1,'Soup') returning id",[store.id]);
+  const visit=await one("select public.food_diary_create_visit($1,current_date,15000,$2)",[store.id,crypto.randomUUID()]);
+  const worker=new Miniflare({
+    compatibilityDate:'2026-07-30',
+    modules:await Promise.all(['supabase.mjs','food-photos.mjs','naver.mjs','photo-cleanup.mjs','visit-check.html'].map(async path =>
+      ({path,type:path.endsWith('.html')?'Text':'ESModule',contents:await file('worker/'+path)}))),
+    bindings:{DIARY_PILOT_TOKEN:token,SUPABASE_URL:'https://project.example',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test'},
+    outboundService:async req=>{
+      const actor=req.headers.get('authorization')?.slice(7)??'';
+      if(req.url.endsWith('/auth/v1/user'))return Response.json({id:actor});
+      const name=new URL(req.url).pathname.split('/').at(-1);
+      assert.match(name,/^food_diary_[a-z_]+$/);
+      const data=await req.json();
+      const args=Object.keys(data).map((k,i)=>k+'=> $'+(i+1));
+      const vals=Object.entries(data).map(([k,v])=>['patch_input','boards_input'].includes(k)?JSON.stringify(v):v);
+      await db.exec(actor?'set role authenticated':'set role anon');
+      try{
+        await one("select set_config('test.subject',$1,false)",[actor]);
+        await one("select set_config('request.headers',$1,false)",[JSON.stringify({'x-diary-pilot':req.headers.get('x-diary-pilot')})]);
+        return Response.json((await one('select public.'+name+'('+args.join(',')+')',vals))??null);
+      }catch(e){
+        if(!e.code?.startsWith('PT') && e.code!=='42883')console.error(name,e.code);
+        return new Response(null,{status:e.code?.startsWith('PT')?Number(e.code.slice(2)):500});
+      }finally{await db.exec('reset role');}
+    }
+  });
+  t.after(()=>worker.dispose());
+  const call=(path,method='GET',data,user=a,headers={})=>worker.dispatchFetch('http://localhost/v1/'+path,{
+    method,body:Buffer.isBuffer(data)?data:JSON.stringify(data),headers:{
+      ...(user?{authorization:'Bearer '+user}:{}),'content-type':Buffer.isBuffer(data)?'image/png':'application/json',
+      'idempotency-key':crypto.randomUUID(),...headers}});
+  const pending=await (await worker.dispatchFetch('http://localhost/visit-check/config')).json();
+  assert.equal(pending.reviewsEnabled,false);
+  assert.ok(!JSON.stringify(pending).includes(token));
+  await db.exec(sql);await db.exec(sql);
+  await db.exec("reset request.headers; set role anon");
+  await assert.rejects(one("select public.food_diary_pilot_object('ready',null,null,null)"),{code:'PT403'});
+  await assert.rejects(one("select count(*) from food_diary.pilot_objects"),{code:'42501'});
+  await db.exec('reset role');
+  const config=await (await worker.dispatchFetch('http://localhost/visit-check/config')).json();
+  assert.equal(config.photoPilot,true);assert.equal(config.reviewsEnabled,true);
+  assert.ok(!JSON.stringify(config).includes(token));
+  const photo=crypto.randomUUID(),path='food-photos/'+photo;
+  const image=png([0,1,2,3,255],true);
+  assert.equal((await call(path,'PUT',image)).status,201);
+  assert.equal((await call(path,'PUT',image)).status,200);
+  assert.equal((await call(path,'PUT',png([0,1,3,4,255]))).status,409);
+  const payload={visitId:visit.id,menuId:menu,stars:4,foodUploadId:photo,body:'good',visibility:'private'};
+  const key={'idempotency-key':crypto.randomUUID()};
+  const saved=await call('reviews','POST',payload,a,key);
+  assert.equal(saved.status,201);
+  const review=(await saved.json()).id;
+  assert.equal((await (await call('reviews','POST',payload,a,key)).json()).id,review);
+  assert.equal((await call(path,'GET',undefined,b)).status,404);
+  const privateRead=await call(path);
+  assert.equal(privateRead.status,200);
+  assert.ok(!Buffer.from(await privateRead.arrayBuffer()).includes('private-location'));
+  const url='reviews/'+review;
+  const pub=()=>call(url+'/photo','GET',undefined,null);
+  assert.equal((await pub()).status,404);
+  const edit={stars:5,body:'great',oldStars:4,oldBody:'good'};
+  assert.equal((await call(url,'PATCH',{visibility:'public',body:'ignored'})).status,400);
+  assert.equal((await call(url,'PATCH',edit,b)).status,404);
+  assert.equal((await call(url,'PATCH',{...edit,stars:3.5})).status,400);
+  assert.equal((await call(url,'PATCH',edit)).status,200);
+  assert.equal((await call(url,'PATCH',{...edit,stars:1})).status,409);
+  assert.equal((await call(url,'PATCH',{visibility:'public'})).status,200);
+  assert.equal((await pub()).status,200);
+  assert.equal((await call(url,'PATCH',{visibility:'private'})).status,200);
+  assert.equal((await pub()).status,404);
+  assert.equal((await call(url,'DELETE')).status,200);
+  assert.equal(await one("select count(*)::int from pilot_objects"),0);
+  const receipt=crypto.randomUUID();
+  assert.equal((await call('receipts/'+receipt,'PUT',image)).status,201);
+  const expense=(id,n)=>call('visits/'+visit.id,'PATCH',{receiptUploadId:id},a,{'if-match':'"'+n+'"'});
+  assert.equal((await expense(receipt,0)).status,200);
+  assert.equal((await call('receipts/'+receipt,'GET',undefined,b)).status,404);
+  assert.equal((await expense(null,1)).status,200);
+  assert.equal(await one("select count(*)::int from pilot_objects"),0);
+  const board=crypto.randomUUID();
+  assert.equal((await call('menu-boards/'+board,'PUT',image)).status,201);
+  assert.equal((await call('menu-submissions','POST',{storeId:store.id,candidate:{name:'tea',priceKrw:500},menuBoardUploadIds:[board]})).status,202);
+  assert.equal((await call('menu-boards/'+board)).status,200);
+  await db.query(`insert into pilot_objects(path,owner_id,photo_id,kind,pixels,digest)
+    select 'fixture-'||n,$1,gen_random_uuid(),'food',decode('00','hex'),'fixture' from generate_series(1,299) n`,[a]);
+  assert.equal((await call('food-photos/'+crypto.randomUUID(),'PUT',image)).status,413);
+  await db.query('insert into withdrawals(member_id) values($1)',[a]);
+  assert.equal(await one("select count(*)::int from pilot_objects"),0);
+});

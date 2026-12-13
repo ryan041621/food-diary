@@ -1,3 +1,5 @@
+import 'review_editor.dart';
+import 'store_menus.dart';
 import 'photo_preview.dart';
 import 'capture_stub.dart' if (dart.library.js_interop) 'capture_web.dart';
 
@@ -13,12 +15,12 @@ class VisitReviews extends StatefulWidget {
     required this.api,
     required this.visit,
     this.capture = captureMeal,
-    this.pickPhoto = pickMealPhoto,
+    this.pickPhoto,
   });
   final Future<({MealPhoto photo, Json? position})?> Function() capture;
   final DiaryApi api;
   final Json visit;
-  final Future<MealPhoto?> Function() pickPhoto;
+  final Future<MealPhoto?> Function()? pickPhoto;
   @override
   State<VisitReviews> createState() => _VisitReviewsState();
 }
@@ -84,7 +86,9 @@ class _VisitReviewsState extends State<VisitReviews> {
   }
 
   Future<void> selectPhoto() async {
-    final chosen = await widget.pickPhoto();
+    final chosen =
+        await (widget.pickPhoto?.call() ??
+            pickMealPhoto(limit: widget.api.photoPilot ? 512 : 1024));
     if (chosen == null) return;
     evidence = null;
     photo = chosen;
@@ -204,6 +208,15 @@ class _VisitReviewsState extends State<VisitReviews> {
     });
   }
 
+  Future<void> edit(Json review) async {
+    final changed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => ReviewEditor(api: widget.api, review: review),
+    );
+    if (mounted && changed == true) await run(load);
+  }
+
   Widget saved(Json review) {
     final id = review['foodUploadId'] as String;
     final isPrivate = review['visibility'] == 'private';
@@ -213,6 +226,10 @@ class _VisitReviewsState extends State<VisitReviews> {
           ListTile(
             title: Text("${review['menuName']} · ${review['stars']}점"),
             subtitle: Text(review['body'] as String? ?? ''),
+            leading: Tooltip(
+              message: isPrivate ? '비공개' : '공개',
+              child: Icon(isPrivate ? Icons.lock_outline : Icons.public),
+            ),
           ),
           FoodPhoto(
             api: widget.api,
@@ -230,6 +247,10 @@ class _VisitReviewsState extends State<VisitReviews> {
               TextButton(
                 onPressed: busy ? null : () => change(review, null),
                 child: const Text('삭제'),
+              ),
+              TextButton(
+                onPressed: busy ? null : () => edit(review),
+                child: const Text('리뷰 수정'),
               ),
             ],
           ),
@@ -252,14 +273,37 @@ class _VisitReviewsState extends State<VisitReviews> {
             if (status == 'verified') const Text('인증된 방문'),
             if (status == 'pending') const Text('재방문 검토 중'),
             if (busy) const LinearProgressIndicator(),
-            if (message.isNotEmpty) Text(message),
             if (reload && !busy)
               TextButton(
                 onPressed: () => run(load),
                 child: const Text('다시 불러오기'),
               ),
-            if (menus?.isEmpty == true)
+            if (widget.api.photoPilot)
+              const Text('사진 테스트 · 긴 변을 최대 512px로 줄여 저장해요. 민감한 정보는 가려 주세요.'),
+            if (menus?.isEmpty == true) ...[
               const Text('등록된 메뉴가 없어요. 식당 메뉴에서 제안한 뒤 승인되면 리뷰를 남길 수 있어요.'),
+              if (storeNote == null)
+                OutlinedButton(
+                  onPressed: busy
+                      ? null
+                      : () async {
+                          await Navigator.push(
+                            context,
+                            MaterialPageRoute<void>(
+                              builder: (_) => StoreMenus(
+                                api: widget.api,
+                                store: {
+                                  'id': widget.visit['storeId'],
+                                  'name': widget.visit['storeName'],
+                                },
+                              ),
+                            ),
+                          );
+                          if (mounted) await run(load);
+                        },
+                  child: const Text('식당 메뉴 제안하기'),
+                ),
+            ],
             if (menus?.isNotEmpty == true) ...[
               const Text('대표 메뉴 한 가지'),
               Wrap(
@@ -311,7 +355,8 @@ class _VisitReviewsState extends State<VisitReviews> {
                 onPressed: busy ? null : () => run(selectPhoto),
                 child: Text(photo == null ? '음식 사진 1장 선택' : '사진 교체'),
               ),
-              if (widget.visit['recordedDate'] == koreanDate(DateTime.now()) &&
+              if (!widget.api.photoPilot &&
+                  widget.visit['recordedDate'] == koreanDate(DateTime.now()) &&
                   storeNote == null &&
                   status == 'general') ...[
                 const Text(
@@ -336,11 +381,14 @@ class _VisitReviewsState extends State<VisitReviews> {
                 onChanged: (_) => key = requestKey(),
                 decoration: const InputDecoration(labelText: '한줄평 (선택)'),
               ),
+              const Text('먼저 나만 볼 수 있게 저장해요. 저장 후 공개로 변경할 수 있어요.'),
               FilledButton(
                 onPressed: busy ? null : () => run(save),
                 child: const Text('비공개 리뷰 저장'),
               ),
             ],
+            if (message.isNotEmpty)
+              Semantics(liveRegion: true, child: Text(message)),
             const Divider(),
             Text('이 방문에 남긴 리뷰 ${reviews.length}개'),
             for (final review in reviews)
