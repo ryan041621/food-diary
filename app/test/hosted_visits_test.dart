@@ -78,6 +78,24 @@ void main() {
     expect(readSaved('food-diary.login-email'),'test@example.org');
     writeSaved('food-diary.login-email',null);
     expect(find.text('지출 17,000원 · 미입력 2건'),findsOneWidget);
+    Future<void> quick(String label) async {
+      await tester.tap(find.byTooltip('홈 바로가기'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+    await quick('홈 지출 가리기');
+    expect(find.text('지출 가림'),findsOneWidget);
+    expect(find.textContaining('17,000원'),findsNothing);
+    await quick('홈 지출 보이기');
+    await quick('성장 카드 접기');
+    expect(find.text('다음 레벨까지 1 XP'),findsNothing);
+    await quick('성장 카드 펼치기');
+    await tester.tap(find.text('내 활동'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ryan님의 기록'),findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     await tester.tap(find.text('미입력 2건 바로 보기'));
     await tester.pumpAndSettle();
     expect(find.text('월별 방문 목록'),findsOneWidget);

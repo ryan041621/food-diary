@@ -17,10 +17,14 @@ class VisitCalendar extends StatefulWidget {
     required this.api,
     required this.initialMonth,
     this.startWithMissing = false,
+    this.startWithAlbum = false,
+    this.startWithUnreviewed = false,
+    this.initialDay,
   });
   final DiaryApi api;
   final String initialMonth;
-  final bool startWithMissing;
+  final bool startWithMissing, startWithAlbum, startWithUnreviewed;
+  final int? initialDay;
 
   @override
   State<VisitCalendar> createState() => _VisitCalendarState();
@@ -227,8 +231,12 @@ class _VisitCalendarState extends State<VisitCalendar> {
   @override
   void initState() {
     super.initState();
-    listMode = missingOnly = widget.startWithMissing;
+    missingOnly = widget.startWithMissing;
+    noReview = widget.startWithUnreviewed && widget.api.reviewsEnabled;
+    listMode = missingOnly || noReview;
+    album = !listMode && widget.startWithAlbum && widget.api.reviewsEnabled;
     load(DateTime.parse('${widget.initialMonth}-01'));
+    selectedDay = widget.initialDay;
   }
 
   String get monthText => month.toIso8601String().substring(0, 7);
