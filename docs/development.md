@@ -1,5 +1,7 @@
 # 기술 검증과 개발 착수
 
+[작업 번호 및 제안 목록](numbering.md) · 아래 구현 백로그의 1~4는 실행 순서입니다. 작업을 지정할 때는 분류별 ID를 씁니다.
+
 기존 Flutter, Next.js, Cloudflare Workers, PostgreSQL/Supabase, R2, 네이버 지도, 메뉴판 인식, FCM, GitHub, Sentry 구성을 기준으로 합니다.
 
 | 의존성 | 현재 확인 결과 | 통과 기준 |
