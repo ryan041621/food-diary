@@ -9,6 +9,7 @@ import 'visit_reviews.dart';
 import 'expense_editor.dart';
 import 'food_photo.dart';
 import 'meal_album.dart';
+import 'visit_csv.dart';
 
 class VisitCalendar extends StatefulWidget {
   const VisitCalendar({
@@ -31,7 +32,8 @@ class _VisitCalendarState extends State<VisitCalendar> {
   int? selectedDay;
   bool album = false;
   bool listMode = false;
-  bool missingOnly = false;
+  bool missingOnly = false, noReview = false;
+  bool unreviewed(Json v) => objects(v['reviews'] ?? []).isEmpty;
   VisitFilters filters = const VisitFilters();
   Future<void> filter() async {
     final next = await showDialog<VisitFilters>(
@@ -74,103 +76,150 @@ class _VisitCalendarState extends State<VisitCalendar> {
     final term = search.text.trim().toLowerCase();
     final matches = items.where((v) {
       if (!filters.includes(v)) return false;
+      if (noReview && !unreviewed(v)) return false;
       if (missingOnly && v['paidKrw'] != null) return false;
       return (v['storeName'] as String).toLowerCase().contains(term) ||
           objects(
             v['reviews'] ?? [],
           ).any((r) => (r['menuName'] as String).toLowerCase().contains(term));
     }).toList();
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: TextField(
-            controller: search,
-            onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(
-              labelText: '이 달의 식당·메뉴 검색',
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: search.text.isEmpty
-                  ? null
-                  : IconButton(
-                      tooltip: '검색어 지우기',
-                      onPressed: () => setState(search.clear),
-                      icon: const Icon(Icons.clear),
-                    ),
-            ),
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
+    return CustomScrollView(
+      slivers: [
+        SliverToBoxAdapter(
+          child: Column(
             children: [
-              Expanded(
-                child: Text(
-                  '결과 ${matches.length}건 · ${matches.isEmpty ? "합계 없음" : total(matches)}',
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: TextField(
+                  controller: search,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    labelText: '이 달의 식당·메뉴 검색',
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: search.text.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: '검색어 지우기',
+                            onPressed: () => setState(search.clear),
+                            icon: const Icon(Icons.clear),
+                          ),
+                  ),
                 ),
               ),
-              IconButton(
-                tooltip: '기간·금액 필터',
-                onPressed: filter,
-                icon: Icon(
-                  filters.active ? Icons.filter_alt : Icons.filter_alt_outlined,
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '결과 ${matches.length}건 · ${matches.isEmpty ? "합계 없음" : total(matches)}',
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: '기간·금액 필터',
+                      onPressed: filter,
+                      icon: Icon(
+                        filters.active
+                            ? Icons.filter_alt
+                            : Icons.filter_alt_outlined,
+                      ),
+                    ),
+                    ExportVisits(month: monthText, rows: matches),
+                  ],
                 ),
               ),
-              FilterChip(
-                label: const Text('결제액 미입력만'),
-                selected: missingOnly,
-                onSelected: (on) => setState(() {
-                  missingOnly = on;
-                  if (on && filters.amountSet)
-                    filters = VisitFilters(
-                      start: filters.start,
-                      end: filters.end,
-                    );
-                }),
+              Wrap(
+                spacing: 6,
+                children: [
+                  FilterChip(
+                    label: const Text('결제액 미입력만'),
+                    selected: missingOnly,
+                    onSelected: (on) => setState(() {
+                      missingOnly = on;
+                      if (on && filters.amountSet)
+                        filters = VisitFilters(
+                          start: filters.start,
+                          end: filters.end,
+                        );
+                    }),
+                  ),
+                  if (widget.api.reviewsEnabled)
+                    FilterChip(
+                      label: const Text('리뷰 미작성만'),
+                      selected: noReview,
+                      onSelected: (on) => setState(() => noReview = on),
+                    ),
+                ],
               ),
+              if (widget.api.reviewsEnabled && items.isNotEmpty)
+                Text(
+                  '월 전체 · 결제액 미입력 ${items.where((v) => v["paidKrw"] == null).length}건 · 리뷰 미작성 ${items.where(unreviewed).length}건',
+                ),
             ],
           ),
         ),
-        Expanded(
-          child: matches.isEmpty
-              ? Center(
-                  child: Text(
-                    items.isEmpty
-                        ? '이 달에 저장한 방문이 없어요.'
-                        : missingOnly && term.isEmpty && !filters.active
-                        ? '이 달의 결제액을 모두 입력했어요.'
-                        : '조건에 맞는 방문이 없어요.',
-                  ),
-                )
-              : ListView.builder(
-                  key: ValueKey((monthText, term, missingOnly, filters)),
-                  itemCount: matches.length,
-                  itemBuilder: (context, i) {
-                    final v = matches[i];
-                    final date = DateTime.parse(v['recordedDate'] as String);
-                    final menus = objects(v['reviews'] ?? [])
-                        .map((r) => r['menuName'])
-                        .join(' · ');
-                    return ListTile(
-                      title: Text("${date.day}일 · ${v['storeName']}"),
-                      subtitle: Text(
-                        [
-                          if (menus.isNotEmpty) menus,
-                          v['paidKrw'] == null ? '결제액 미입력' : total([v]),
-                        ].join(' · '),
-                      ),
-                      trailing: TextButton(
-                        onPressed: () => edit(v),
-                        child: const Text('지출 수정'),
-                      ),
-                      onTap: () => setState(() {
-                        selectedDay = date.day;
-                        listMode = false;
-                      }),
-                    );
-                  },
+        if (matches.isEmpty)
+          SliverFillRemaining(
+            hasScrollBody: false,
+            child: Center(
+              child: Text(
+                items.isEmpty
+                    ? '이 달에 저장한 방문이 없어요.'
+                    : noReview &&
+                          !missingOnly &&
+                          term.isEmpty &&
+                          !filters.active
+                    ? '이 달의 모든 방문에 리뷰가 있어요.'
+                    : missingOnly &&
+                          !noReview &&
+                          term.isEmpty &&
+                          !filters.active
+                    ? '이 달의 결제액을 모두 입력했어요.'
+                    : '조건에 맞는 방문이 없어요.',
+              ),
+            ),
+          )
+        else
+          SliverList.builder(
+            key: ValueKey((monthText, term, missingOnly, noReview, filters)),
+            itemCount: matches.length,
+            itemBuilder: (context, i) {
+              final v = matches[i];
+              final date = DateTime.parse(v['recordedDate'] as String);
+              final menus = objects(v['reviews'] ?? [])
+                  .map((r) => r['menuName'])
+                  .join(' · ');
+              return ListTile(
+                title: Text("${date.day}일 · ${v['storeName']}"),
+                subtitle: Text(
+                  [
+                    if (menus.isNotEmpty) menus,
+                    if (widget.api.reviewsEnabled && unreviewed(v)) '리뷰 미작성',
+                    v['paidKrw'] == null ? '결제액 미입력' : total([v]),
+                  ].join(' · '),
                 ),
-        ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (widget.api.reviewsEnabled && unreviewed(v))
+                      IconButton(
+                        tooltip: '리뷰 작성',
+                        icon: const Icon(Icons.rate_review_outlined),
+                        onPressed: () => openReviews(v),
+                      ),
+                    TextButton(
+                      onPressed: () => edit(v),
+                      child: const Text('지출 수정'),
+                    ),
+                  ],
+                ),
+                onTap: () => setState(() {
+                  selectedDay = date.day;
+                  listMode = false;
+                }),
+              );
+            },
+          ),
       ],
     );
   }

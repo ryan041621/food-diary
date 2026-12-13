@@ -230,3 +230,11 @@ Worker는 음식 사진에만 보조 비교값을 계산합니다. 화면을 가
 [예산 SQL](../db/monthly-budget.sql) 적용 후 본인의 `GET /v1/visits?month=YYYY-MM` 응답에 `budget`이 추가됩니다. 초기값은 `{"amount":null,"version":0}`입니다. 필드 자체가 없는 이전 서버에서는 나의 식생활 화면을 닫을 때 사라지는 계산기만 제공합니다.
 
 `PUT /v1/me/budget`은 `{"month":"2026-12","amount":300000,"version":0}`을 받아 갱신된 예산과 버전을 반환합니다. 1900년 1월부터 한국 시간 이번 달까지 허용합니다. 양의 정수 999,999,999원 이하를 받으며 null은 목표 해제입니다. 동일 값 재전송은 성공하고 버전이 다른 변경 요청은 409입니다. 목표를 해제해도 버전을 남겨 오래된 요청의 복원을 방지합니다. 탈퇴 시 모든 달의 행을 제거합니다. 예산은 공개 응답과 클라이언트 영구 저장소에 포함하지 않습니다.
+
+### 개인 즐겨찾기 분류
+
+[맛집 관리 SQL](../db/favorite-details.sql)은 기존 saved_stores를 확장합니다. GET·PUT `/v1/me/favorites`는 기존 ids와 함께 본인 식당 ID별 details를 반환합니다. name, address, active는 식당 정보이며 plan, tags, note, revision은 본인의 저장 정보입니다. 분류·태그·메모가 있는 항목을 기존 별표로 해제하면 409입니다.
+
+`PUT /v1/me/favorite-details`는 storeId, revision, plan(saved·want·again), tags(쉼표 구분 100자), note(500자), remove(불리언)를 받습니다. 삭제 후 재등록하면 새 revision이 부여됩니다. 동일 값 재전송은 성공하고 충돌은 409입니다. 탈퇴 시 기존 saved_stores 삭제 절차가 개인 메모도 제거합니다. 응답을 캐시하거나 메모를 로그에 기록하지 않습니다.
+
+CSV는 브라우저에서 현재 검색된 본인 방문 데이터로 생성합니다. 새 다운로드 API나 외부 전송은 없습니다. UTF-8 BOM, CRLF와 따옴표 이스케이프를 적용하고 수식으로 해석될 수 있는 텍스트 앞에는 작은따옴표를 붙입니다.

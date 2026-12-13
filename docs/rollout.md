@@ -2,6 +2,10 @@
 
 **2026-12-13 운영 전환 완료** · [통합 SQL](../db/rollout.sql) 적용 확인 완료. [비회원 검색 SQL](../db/guest-search.sql)도 적용됐으며 두 파일 모두 재실행할 필요가 없습니다.
 
+## GPS·예산·맛집 관리 일괄 적용
+
+phase2.sql과 photo-pilot.sql까지 적용한 프로젝트에서는 [diary-update.sql](../db/diary-update.sql)을 한 번만 실행합니다. 새 위치·권한·테스트 데이터는 넣지 않습니다. 기존 GPS와 예산 기능을 이미 적용해도 재실행할 수 있습니다. 이전에 두 기능을 모두 적용한 프로젝트는 [favorite-details.sql](../db/favorite-details.sql)만 실행해도 됩니다. 새로고침과 로그인 후 [맛집 관리와 방문 목록 점검](acceptance.md#맛집-관리와-방문-목록-점검)을 진행합니다. 아래 이전 단계 SQL은 별도 실행하지 않습니다.
+
 ## 예산과 GPS 일괄 적용
 
 phase2.sql과 photo-pilot.sql까지 적용한 프로젝트에서는 [GPS와 월별 예산 통합 SQL](../db/gps-and-budget.sql)을 한 번 실행하면 됩니다. 기존 GPS 시범 SQL을 이미 적용한 경우 [월별 예산 SQL](../db/monthly-budget.sql)만 실행해도 됩니다. 두 경로 중 하나를 선택합니다. 통합 파일은 하나의 트랜잭션이며 재실행 시 기존 목표를 보존합니다. 적용 후 새로고침하고 [예산 점검](acceptance.md#월별-식비-예산-점검)과 [GPS 점검](acceptance.md#gps-방문-인증-점검)을 진행합니다.

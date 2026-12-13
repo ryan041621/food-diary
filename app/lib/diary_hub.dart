@@ -1,4 +1,5 @@
 import 'monthly_budget.dart';
+import 'favorite_details.dart';
 import 'monthly_tastes.dart';
 import 'diary_style.dart';
 import 'restaurant_history.dart';
@@ -18,6 +19,12 @@ class SavedStores {
     : key = 'food-diary.stores.${sha256.convert(utf8.encode(member))}';
   final String key;
   Set<String>? remote;
+  Json? annotations;
+  void accept(Json data) {
+    remote = (data['ids'] as List).cast<String>().toSet();
+    annotations = data['details'] as Json?;
+  }
+
   bool syncing = false;
   bool failed = false;
   Future<void> sync(DiaryApi api) async {
@@ -39,7 +46,7 @@ class SavedStores {
           if (e.status != 410) rethrow;
         }
       }
-      remote = (data['ids'] as List).cast<String>().toSet();
+      accept(data);
       if (old.isNotEmpty) clear();
     } on ApiFailure catch (e) {
       failed = e.code != 'SYNC_PENDING';
@@ -65,7 +72,7 @@ class SavedStores {
         'storeId': id,
         'saved': saved,
       });
-      remote = (data['ids'] as List).cast<String>().toSet();
+      accept(data);
     } finally {
       syncing = false;
     }
@@ -130,6 +137,16 @@ class _DiaryHubState extends State<DiaryHub> {
       ids = widget.saved.read().toList().reversed.toList();
     } catch (_) {
       return const Center(child: Text('브라우저 저장소를 확인해 주세요.'));
+    }
+    if (widget.saved.annotations != null &&
+        !widget.saved.failed &&
+        ids.isNotEmpty) {
+      return FavoriteDetails(
+        api: widget.api,
+        ids: ids,
+        details: widget.saved.annotations!,
+        onChanged: (data) => setState(() => widget.saved.accept(data)),
+      );
     }
     return ListView.builder(
       itemCount: ids.length + 1,
