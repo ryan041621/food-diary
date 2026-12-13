@@ -69,3 +69,11 @@ test('unexpected project prevents any auth settings request',async()=>{
   assert.equal(status(results),2);
   assert.equal(contacted,false);
 });
+test('private notes and anonymous favorites must never appear in live results',async()=>{
+  const results=await checkLive(fixture({
+    '/v1/feed':()=>Response.json({items:[{visibility:'public',privateNote:'sensitive'}]}),
+    '/v1/me/favorites':()=>Response.json({ids:['sensitive']}),
+  }));
+  assert.deepEqual(results.filter(r=>r.state==='fail').map(r=>r.label),['공개 피드 응답','즐겨찾기 비회원 차단']);
+  assert.doesNotMatch(JSON.stringify(results),/sensitive/);
+});

@@ -1,3 +1,4 @@
+import 'spending_trend.dart';
 import 'won.dart';
 
 import 'dart:convert';
@@ -255,6 +256,7 @@ class _DiaryHubState extends State<DiaryHub> {
       });
     final theme = Theme.of(context);
     return ListView(
+      key: ValueKey(label),
       padding: const EdgeInsets.all(16),
       children: [
         Card(
@@ -268,6 +270,12 @@ class _DiaryHubState extends State<DiaryHub> {
           ),
         ),
         if (rows.isNotEmpty) spending(rows),
+        SpendingTrend(
+          month: month,
+          rows: rows,
+          history: widget.months,
+          onSelect: move,
+        ),
         const SizedBox(height: 12),
         Text('자주 간 식당', style: theme.textTheme.titleLarge),
         if (rows.isEmpty) const Text('이 달에 기록한 방문이 없어요.'),

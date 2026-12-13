@@ -13,9 +13,11 @@ class VisitCalendar extends StatefulWidget {
     super.key,
     required this.api,
     required this.initialMonth,
+    this.startWithMissing = false,
   });
   final DiaryApi api;
   final String initialMonth;
+  final bool startWithMissing;
 
   @override
   State<VisitCalendar> createState() => _VisitCalendarState();
@@ -130,7 +132,11 @@ class _VisitCalendarState extends State<VisitCalendar> {
           child: matches.isEmpty
               ? Center(
                   child: Text(
-                    items.isEmpty ? '이 달에 저장한 방문이 없어요.' : '조건에 맞는 방문이 없어요.',
+                    items.isEmpty
+                        ? '이 달에 저장한 방문이 없어요.'
+                        : missingOnly && term.isEmpty && !filters.active
+                        ? '이 달의 결제액을 모두 입력했어요.'
+                        : '조건에 맞는 방문이 없어요.',
                   ),
                 )
               : ListView.builder(
@@ -169,6 +175,7 @@ class _VisitCalendarState extends State<VisitCalendar> {
   @override
   void initState() {
     super.initState();
+    listMode = missingOnly = widget.startWithMissing;
     load(DateTime.parse('${widget.initialMonth}-01'));
   }
 

@@ -41,7 +41,7 @@ void main() {
         case '/v1/visits':
           expect(r.headers['Authorization'], 'Bearer test-token');
           if (r.url.queryParameters.containsKey('month')) {
-            return http.Response(jsonEncode({'items':[{'storeId':id,'recordedDate':previousMonth}]}),200);
+            return http.Response(jsonEncode({'items':[{'storeId':id,'storeName':'Meal Cafe','recordedDate':previousMonth}]}),200);
           }
           if (r.method == 'GET') {
             return http.Response(jsonEncode({'monthSummary':{'month':'2026-12','visitCount':7,'paidKrw':17000,'withAmount':5},'previousMonths': saved ? [
@@ -78,14 +78,23 @@ void main() {
     expect(readSaved('food-diary.login-email'),'test@example.org');
     writeSaved('food-diary.login-email',null);
     expect(find.text('지출 17,000원 · 미입력 2건'),findsOneWidget);
+    await tester.tap(find.text('미입력 2건 바로 보기'));
+    await tester.pumpAndSettle();
+    expect(find.text('월별 방문 목록'),findsOneWidget);
+    expect(tester.widget<FilterChip>(find.byType(FilterChip)).selected,isTrue);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
     expect(find.text('다음 레벨까지 1 XP'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, 'meal');
     expect(find.text('새 방문 저장'), findsNothing);
     await tester.scrollUntilVisible(find.text('방문한 식당 선택'),120,scrollable:find.byType(Scrollable).first);
+    await Scrollable.ensureVisible(tester.element(find.text('방문한 식당 선택')),alignment:0.5);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('방문한 식당 선택'));
     await tester.pumpAndSettle();
     final external = find.text('네이버 지역 검색에서 따로 보기');
-    await tester.ensureVisible(external);
+    await Scrollable.ensureVisible(tester.element(external),alignment:0.5);
+    await tester.pumpAndSettle();
     await tester.tap(external);
     await tester.pumpAndSettle();
     expect(find.textContaining('검색을 사용할 수 없어요'),findsOneWidget);

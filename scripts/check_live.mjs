@@ -4,7 +4,7 @@ import {pathToFileURL} from 'node:url';
 
 const origin = 'https://food-diary-visits.le850828.workers.dev';
 const publicFields = new Set(['id','name','address','menu','price']);
-const privateFields = ['paidKrw','receiptId','receiptUrl','latitude','longitude','foodUploadId','storageKey'];
+const privateFields = ['privateNote','private_note','receiptUploadId','paidKrw','receiptId','receiptUrl','latitude','longitude','foodUploadId','storageKey'];
 const project = 'https://hyvhpdhwvqxlkifgpxnk.supabase.co';
 const providers = ['google','kakao','custom:naver'];
 
@@ -80,7 +80,7 @@ export async function checkLive(request = fetch, compareBuild = false) {
     return response.status===200 && Array.isArray(items) &&
       items.every(item=>item.visibility==='public' && !privateFields.some(k=>k in item));
   });
-  for(const [label,path] of [['프로필','me'],['성장 기록','me/progress'],['방문','visits'],
+  for(const [label,path] of [['프로필','me'],['즐겨찾기','me/favorites'],['성장 기록','me/progress'],['방문','visits'],
     ['영수증','receipts/12345678-1234-4234-8234-123456789abc'],['신고 관리','admin/reports']]) {
     await check(label+' 비회원 차단','/v1/'+path,async response=>
       response.status===401 && (await response.json()).code==='UNAUTHORIZED');

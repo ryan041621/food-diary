@@ -300,9 +300,28 @@ class _HostedVisitsState extends State<HostedVisits> {
     }
   }
 
-  Future<void> openCalendar(String month) async {
+  Widget monthTile(Json data,{bool current=false}){
+    final month=data['month'] as String;
+    final visits=data['visitCount'] as int;
+    final entered=data['withAmount'] as int;
+    final missing=visits-entered;
+    final amount=visits==0?'방문 없음':entered==0?'결제액 미입력':won(data['paidKrw']);
+    return Column(children:[
+      ListTile(
+        title: Text(current?'$month · 방문 $visits건':'$month · $amount'),
+        subtitle: Text(current?(entered==0?amount:'지출 $amount · 미입력 $missing건'):'방문 ${visits}건 중 결제액 입력 $entered건'),
+        trailing:const Icon(Icons.chevron_right),
+        onTap:busy?null:()=>openCalendar(month)),
+      if(missing>0)TextButton.icon(
+        icon:const Icon(Icons.edit_outlined),
+        label:Text('미입력 $missing건 바로 보기'),
+        onPressed:busy?null:()=>openCalendar(month,missing:true)),
+    ]);
+  }
+
+  Future<void> openCalendar(String month,{bool missing=false}) async {
     await Navigator.push(context, MaterialPageRoute<void>(
-      builder: (_) => VisitCalendar(api: widget.api, initialMonth: month),
+      builder: (_) => VisitCalendar(api: widget.api, initialMonth: month,startWithMissing:missing),
     ));
     if (mounted) await run(loadRecent);
   }
@@ -517,11 +536,7 @@ class _HostedVisitsState extends State<HostedVisits> {
               child: const Text('재방문 심사')),
           if (monthSummary case final summary?)
             Card(color:Theme.of(context).colorScheme.primaryContainer,
-              child:ListTile(
-                title:Text("${summary['month']} · 방문 ${summary['visitCount']}건"),
-                subtitle:Text("지출 ${won(summary['paidKrw'])} · 미입력 ${summary['visitCount']-summary['withAmount']}건"),
-                trailing:const Icon(Icons.chevron_right),
-                onTap:busy?null:()=>openCalendar(summary['month'] as String))),
+              child:monthTile(summary,current:true)),
           GrowthCard(key: ValueKey(growthVersion), api: widget.api),
           Text('방문 기록하기',style:Theme.of(context).textTheme.titleLarge),
           const SizedBox(height:12),
@@ -593,8 +608,7 @@ class _HostedVisitsState extends State<HostedVisits> {
             ExpansionTile(title: const Text('이전 달 지출 보기'), children: [
               if (months.isEmpty) const ListTile(title: Text('이전 달 방문 기록이 없어요.')),
               for (final month in months)
-                ListTile(onTap: busy ? null : () => openCalendar(month['month'] as String), title: Text("${month['month']} · ${won(month['paidKrw'])}"),
-                  subtitle: Text("방문 ${month['visitCount']}건 중 결제액 입력 ${month['withAmount']}건")),
+                monthTile(month),
             ]),
           Text('최근 방문 20건',style:Theme.of(context).textTheme.titleLarge),
           TextButton(onPressed: busy ? null : () => run(loadRecent), child: const Text('목록 새로고침')),
