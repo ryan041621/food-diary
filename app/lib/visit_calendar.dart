@@ -1,3 +1,4 @@
+import 'entry_tools.dart';
 import 'diary_style.dart';
 import 'visit_filters.dart';
 import 'won.dart';
@@ -34,6 +35,35 @@ class _VisitCalendarState extends State<VisitCalendar> {
   late DateTime month;
   Future<Json>? records;
   int? selectedDay;
+  String order = '최근순', weekday = '모든 요일';
+  static const labels = [
+    '모든 요일',
+    '월요일',
+    '화요일',
+    '수요일',
+    '목요일',
+    '금요일',
+    '토요일',
+    '일요일',
+  ];
+  Future<void> jump() async {
+    final today = DateTime.parse(koreanDate(DateTime.now()));
+    final date = await showDatePicker(
+      context: context,
+      initialDate: month.isAfter(today) ? today : month,
+      firstDate: DateTime(1900),
+      lastDate: today,
+      helpText: '방문 날짜로 이동',
+    );
+    if (mounted && date != null)
+      setState(() {
+        load(DateTime(date.year, date.month));
+        selectedDay = date.day;
+        album = false;
+        listMode = false;
+      });
+  }
+
   bool album = false;
   bool listMode = false;
   bool missingOnly = false, noReview = false;
@@ -78,15 +108,21 @@ class _VisitCalendarState extends State<VisitCalendar> {
 
   Widget monthlyList(List<Json> items) {
     final term = search.text.trim().toLowerCase();
-    final matches = items.where((v) {
-      if (!filters.includes(v)) return false;
-      if (noReview && !unreviewed(v)) return false;
-      if (missingOnly && v['paidKrw'] != null) return false;
-      return (v['storeName'] as String).toLowerCase().contains(term) ||
-          objects(
-            v['reviews'] ?? [],
-          ).any((r) => (r['menuName'] as String).toLowerCase().contains(term));
-    }).toList();
+    final matches = orderedVisits(
+      items.where((v) {
+        if (weekday != labels.first &&
+            labels[DateTime.parse(v['recordedDate']).weekday] != weekday)
+          return false;
+        if (!filters.includes(v)) return false;
+        if (noReview && !unreviewed(v)) return false;
+        if (missingOnly && v['paidKrw'] != null) return false;
+        return (v['storeName'] as String).toLowerCase().contains(term) ||
+            objects(v['reviews'] ?? []).any(
+              (r) => (r['menuName'] as String).toLowerCase().contains(term),
+            );
+      }),
+      order,
+    );
     return CustomScrollView(
       slivers: [
         SliverToBoxAdapter(
@@ -135,6 +171,35 @@ class _VisitCalendarState extends State<VisitCalendar> {
               Wrap(
                 spacing: 6,
                 children: [
+                  VisitOrder(order, (o) => setState(() => order = o)),
+                  PopupMenuButton<String>(
+                    tooltip: '요일 선택',
+                    initialValue: weekday,
+                    onSelected: (w) => setState(() => weekday = w),
+                    itemBuilder: (_) => [
+                      for (final w in labels)
+                        PopupMenuItem(value: w, child: Text(w)),
+                    ],
+                    child: Chip(label: Text(weekday)),
+                  ),
+                  if (filters.active ||
+                      noReview ||
+                      missingOnly ||
+                      search.text.isNotEmpty ||
+                      weekday != labels.first ||
+                      order != visitOrders.first)
+                    IconButton(
+                      tooltip: '목록 조건 초기화',
+                      icon: const Icon(Icons.refresh),
+                      onPressed: () => setState(() {
+                        search.clear();
+                        filters = const VisitFilters();
+                        missingOnly = false;
+                        noReview = false;
+                        weekday = labels.first;
+                        order = visitOrders.first;
+                      }),
+                    ),
                   FilterChip(
                     label: const Text('결제액 미입력만'),
                     selected: missingOnly,
@@ -172,12 +237,14 @@ class _VisitCalendarState extends State<VisitCalendar> {
                     : noReview &&
                           !missingOnly &&
                           term.isEmpty &&
-                          !filters.active
+                          !filters.active &&
+                          weekday == labels.first
                     ? '이 달의 모든 방문에 리뷰가 있어요.'
                     : missingOnly &&
                           !noReview &&
                           term.isEmpty &&
-                          !filters.active
+                          !filters.active &&
+                          weekday == labels.first
                     ? '이 달의 결제액을 모두 입력했어요.'
                     : '조건에 맞는 방문이 없어요.',
               ),
@@ -185,7 +252,15 @@ class _VisitCalendarState extends State<VisitCalendar> {
           )
         else
           SliverList.builder(
-            key: ValueKey((monthText, term, missingOnly, noReview, filters)),
+            key: ValueKey((
+              monthText,
+              term,
+              missingOnly,
+              noReview,
+              filters,
+              order,
+              weekday,
+            )),
             itemCount: matches.length,
             itemBuilder: (context, i) {
               final v = matches[i];
@@ -327,9 +402,17 @@ class _VisitCalendarState extends State<VisitCalendar> {
                           ),
                     child: const Text('이전 달'),
                   ),
-                  Text(
-                    monthText,
-                    style: Theme.of(context).textTheme.titleLarge,
+                  Flexible(
+                    child: Tooltip(
+                      message: '날짜로 이동',
+                      child: TextButton(
+                        onPressed: jump,
+                        child: Text(
+                          monthText,
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
+                      ),
+                    ),
                   ),
                   TextButton(
                     onPressed: monthText.compareTo(current) >= 0
@@ -375,6 +458,9 @@ class _VisitCalendarState extends State<VisitCalendar> {
                       (byDay[date.day] ??= []).add(visit);
                     }
                     final day = selectedDay ?? byDay.keys.firstOrNull;
+                    final days = byDay.keys.toList()..sort();
+                    final before = days.where((n) => n < (day ?? 0)).lastOrNull;
+                    final after = days.where((n) => n > (day ?? 0)).firstOrNull;
                     final visits = byDay[day] ?? <Json>[];
                     final offset = month.weekday % 7;
                     final last = DateTime(month.year, month.month + 1, 0).day;
@@ -486,9 +572,31 @@ class _VisitCalendarState extends State<VisitCalendar> {
                         if (day == null)
                           const Text('이 달에 저장한 방문이 없어요.')
                         else
-                          Text(
-                            '$day일 · 방문 ${visits.length}건',
-                            style: Theme.of(context).textTheme.titleLarge,
+                          Row(
+                            children: [
+                              IconButton(
+                                tooltip: '이전 기록일',
+                                icon: const Icon(Icons.chevron_left),
+                                onPressed: before == null
+                                    ? null
+                                    : () =>
+                                          setState(() => selectedDay = before),
+                              ),
+                              Expanded(
+                                child: Text(
+                                  '$day일 · 방문 ${visits.length}건',
+                                  textAlign: TextAlign.center,
+                                  style: Theme.of(context).textTheme.titleLarge,
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: '다음 기록일',
+                                icon: const Icon(Icons.chevron_right),
+                                onPressed: after == null
+                                    ? null
+                                    : () => setState(() => selectedDay = after),
+                              ),
+                            ],
                           ),
                         if (visits.length > 1) Text('일 합계 · ${total(visits)}'),
                         for (final visit in visits) ...[

@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'diary_api.dart';
 import 'csv_stub.dart' if (dart.library.js_interop) 'csv_web.dart';
 
-String _cell(String text) {
+String csvCell(String text) {
   // Quoting alone does not prevent spreadsheet formula evaluation.
   final value =
       RegExp(r'^[\s\x00-\x1f\u200b-\u200f\ufeff]*[=+@\-＝＋＠－]').hasMatch(text)
@@ -21,11 +21,11 @@ String visitCsv(List<Json> visits) {
         .join(' / ');
     output.write(
       [
-        _cell(v['recordedDate'] as String),
-        _cell(v['storeName'] as String),
+        csvCell(v['recordedDate'] as String),
+        csvCell(v['storeName'] as String),
         (v['paidKrw'] as int?)?.toString() ?? '',
         reviews.length,
-        _cell(menus),
+        csvCell(menus),
       ].join(','),
     );
     output.write('\r\n');

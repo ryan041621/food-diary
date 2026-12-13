@@ -1,3 +1,4 @@
+import 'entry_tools.dart';
 import 'activity_page.dart';
 import 'diary_style.dart';
 import 'welcome.dart';
@@ -49,6 +50,7 @@ class _HostedVisitsState extends State<HostedVisits> {
   }
 
   Future<void> openHub(bool saved) async {
+    FocusManager.instance.primaryFocus?.unfocus();
     final store=await Navigator.push<Json>(context,MaterialPageRoute<Json>(
       builder:(_)=>DiaryHub(api:widget.api,saved:favorites,favorites:saved,months:previousMonths??const [])));
     if(!mounted)return;
@@ -107,7 +109,10 @@ class _HostedVisitsState extends State<HostedVisits> {
   List<Json>? previousMonths;
   int growthVersion = 0;
   bool hideCosts=false, compact=false;
-  String recentFilter='전체';
+  String recentFilter='전체', recentTerm='', recentOrder='최근순';
+  String? savedId;
+  VoidCallback? restoreDraft;
+  final recentSearch=TextEditingController();
   bool signedIn = false;
   bool busy = false;
   bool confirmingVisit = false;
@@ -119,7 +124,7 @@ class _HostedVisitsState extends State<HostedVisits> {
 
   @override
   void dispose() {
-    for (final controller in [email, password, nickname, food, region, amount, visitId, query, name, address]) {
+    for (final controller in [recentSearch, email, password, nickname, food, region, amount, visitId, query, name, address]) {
       controller.dispose();
     }
     pageScroll.dispose();
@@ -157,6 +162,7 @@ class _HostedVisitsState extends State<HostedVisits> {
   }
 
   void logout() {
+    savedId=null;restoreDraft=null;recentSearch.clear();recentTerm='';recentOrder='최근순';
     hideCosts=false; compact=false; recentFilter="전체";
     loginEmail = "";
     visiblePassword = false;
@@ -289,7 +295,7 @@ class _HostedVisitsState extends State<HostedVisits> {
     if (recent == null) await loadRecent();
   }
 
-  bool showRecent(Json visit)=>switch(recentFilter){
+  bool showRecent(Json visit)=>(visit['storeName']??'').toString().toLowerCase().contains(recentTerm) && switch(recentFilter){
     '오늘 방문'=>visit['recordedDate']==koreanDate(DateTime.now()),
     '금액 미입력'=>visit['paidKrw']==null,
     _=>true,
@@ -383,6 +389,16 @@ class _HostedVisitsState extends State<HostedVisits> {
       FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('입력 초기화'))]));
     if(ok!=true||!mounted)return;
     setState((){
+      final oldQuery=query.text,oldAmount=amount.text,oldName=name.text,oldAddress=address.text,oldDate=recordedDate;
+      final chosen=selected, results=stores,creating=registering;
+      final lastKey=key,lastStore=pendingStore,lastDate=pendingDate,lastAmount=pendingAmount;
+      restoreDraft=(){
+        query.text=oldQuery;amount.text=oldAmount;name.text=oldName;address.text=oldAddress;
+        recordedDate=oldDate;selected=chosen;stores=results;registering=creating;
+        key=lastKey;pendingStore=lastStore;pendingDate=lastDate;pendingAmount=lastAmount;
+        restoreDraft=null;
+      };
+      savedId=null;
       query.clear();amount.clear();name.clear();address.clear();stores=null;selected=null;registering=false;
       pendingStore=null;pendingDate=null;pendingAmount=null;recordedDate=koreanDate(DateTime.now());message='';
     });
@@ -443,7 +459,7 @@ class _HostedVisitsState extends State<HostedVisits> {
     final storeId = selected?['id'];
     if (storeId == null) return;
     final text = amount.text.trim();
-    final paid = int.tryParse(text);
+    final paid = parsePayment(text);
     if (text.isNotEmpty && (paid == null || paid < 0 || paid > 2147483647)) {
       message = '결제액을 0원 이상의 정수로 입력해 주세요.';
       return;
@@ -478,6 +494,8 @@ class _HostedVisitsState extends State<HostedVisits> {
     }, key);
     if (!mounted) return;
     visitId.text = visit['id'] as String;
+    savedId=visitId.text;
+    restoreDraft=null;
     pendingDate = null;
     message = '방문을 저장했습니다.';
     try {
@@ -611,7 +629,7 @@ class _HostedVisitsState extends State<HostedVisits> {
           Row(children: [
             TextButton.icon(onPressed:busy?null:()=>openActivity(0),icon:const Icon(Icons.person_outline),label:const Text('내 활동')),
             const SizedBox(width:6),
-            Expanded(child: Text("${profile!['nickname']}님", style: Theme.of(context).textTheme.titleLarge)),
+            Expanded(child: Text("${profile!['nickname']}님", maxLines:2,overflow:TextOverflow.ellipsis,style: Theme.of(context).textTheme.titleLarge)),
             TextButton(onPressed: busy ? null : () => setState(editProfile), child: const Text('프로필 수정')),
             quickMenu(),
           ]),
@@ -691,20 +709,37 @@ class _HostedVisitsState extends State<HostedVisits> {
               MaterialPageRoute<void>(builder: (_) => StoreMenus(api: widget.api, store: store))),
               child: const Text('식당 메뉴 보기')),
           const SizedBox(height:12),
-          OutlinedButton.icon(onPressed: busy ? null : chooseDate, icon:const Icon(Icons.calendar_today_outlined,size:18),label: Text('방문 날짜 · $recordedDate')),
+          if(restoreDraft!=null)TextButton.icon(icon:const Icon(Icons.undo),label:const Text('초기화 되돌리기'),onPressed:busy?null:()async{
+            final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+              title:const Text('이전 입력을 복원할까요?'),content:const Text('현재 입력 중인 내용을 덮어써요.'),
+              actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:const Text('취소')),FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('복원'))]));
+            if(mounted&&ok==true&&restoreDraft!=null)setState(restoreDraft!);
+          }),
+          Row(children:[Expanded(child:OutlinedButton.icon(onPressed: busy ? null : chooseDate, icon:const Icon(Icons.calendar_today_outlined,size:18),label: Text('방문 날짜 · $recordedDate'))),
+            PopupMenuButton<int>(tooltip:'방문 날짜 빠른 선택',enabled:!busy,icon:const Icon(Icons.history),
+              onSelected:(n)=>setState(()=>recordedDate=koreanDate(DateTime.now().subtract(Duration(days:n)))),
+              itemBuilder:(_)=>[for(final e in {0:'오늘',1:'어제',2:'그제',7:'일주일 전'}.entries)PopupMenuItem(value:e.key,child:Text(e.value))])]),
           const SizedBox(height:10),
           TextField(controller: amount, enabled: !busy, keyboardType: TextInputType.number,
             decoration: InputDecoration(labelText: '결제액 (원, 선택)',suffixIcon:PopupMenuButton<int>(
               enabled:!busy,tooltip:'결제액 빠른 입력',icon:const Icon(Icons.add_circle_outline),
               onSelected:(add){
-                final value=amount.text.trim().isEmpty?0:int.tryParse(amount.text.trim());
+                if(add==-1){
+                  splitPayment(context,amount.text).then((n){if(mounted&&n!=null)amount.text=n.toString();});
+                  return;
+                }
+                final value=amount.text.trim().isEmpty?0:parsePayment(amount.text);
                 if(add==0){amount.clear();return;}
                 if(value==null||value<0||value+add>2147483647){
                   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('결제액을 확인해 주세요.')));return;
                 }
                 amount.text=(value+add).toString();
-              },itemBuilder:(_)=>[for(final n in [1000,5000,10000,0])PopupMenuItem(value:n,child:Text(n==0?'비우기':'+${won(n)}'))]))),
+              },itemBuilder:(_)=>[const PopupMenuItem(value:-1,child:Text('내 몫 계산')),for(final n in [1000,5000,10000,0])PopupMenuItem(value:n,child:Text(n==0?'비우기':'+${won(n)}'))]))),
           const SizedBox(height:12),
+          ValueListenableBuilder(valueListenable:amount,builder:(_,v,child){
+            final n=parsePayment(v.text);
+            return v.text.trim().isEmpty?const SizedBox.shrink():Text(n==null?'0~2,147,483,647원 사이의 정수를 입력해 주세요.':hideCosts?'지출 가림':'저장할 금액 · ${won(n)}');
+          }),
           if (selected == null)
             FilledButton(onPressed: busy ? null : () => run(() async {
               if (stores == null) await search();
@@ -716,6 +751,7 @@ class _HostedVisitsState extends State<HostedVisits> {
           else
             FilledButton(onPressed: busy ? null : () => run(save), child: const Text('새 방문 저장')),
           if(message.isNotEmpty)notice(),
+          if(savedId case final id?)TextButton(onPressed:busy?null:(){visitId.text=id;run(read);},child:const Text('방금 저장한 방문 열기')),
           ExpansionTile(title:const Text('방문 ID로 찾기'),children:[
           TextField(controller: visitId, enabled: !busy, decoration: const InputDecoration(labelText: '방문 ID')),
           OutlinedButton(onPressed: busy ? null : () => run(read), child: const Text('방문 조회')),]),
@@ -731,12 +767,16 @@ class _HostedVisitsState extends State<HostedVisits> {
           if (recent?.isEmpty == true) const Card(child:Padding(padding:EdgeInsets.all(20),child:Column(children:[
             MealArt(88),SizedBox(height:12),Text('아직 저장한 방문이 없어요.'),Text('방문한 식당을 선택해 첫 기록을 남겨 보세요.',textAlign:TextAlign.center),
           ]))),
+          if(recent?.isNotEmpty==true)TextField(controller:recentSearch,onTapOutside:(_)=>FocusManager.instance.primaryFocus?.unfocus(),decoration:InputDecoration(labelText:'최근 식당 검색',
+            suffixIcon:IconButton(tooltip:'최근 검색 지우기',icon:const Icon(Icons.clear),onPressed:()=>setState((){recentSearch.clear();recentTerm='';}))),
+            onChanged:(s)=>setState(()=>recentTerm=s.trim().toLowerCase())),
           if(recent?.isNotEmpty==true)Wrap(spacing:6,children:[
+            VisitOrder(recentOrder,(o)=>setState(()=>recentOrder=o)),
             for(final filter in ['전체','오늘 방문','금액 미입력'])
               ChoiceChip(label:Text(filter),selected:recentFilter==filter,onSelected:(_)=>setState(()=>recentFilter=filter)),
           ]),
           if(recent?.isNotEmpty==true && !recent!.any(showRecent))const Text('최근 20건 중 해당하는 방문이 없어요.'),
-          for (final visit in (recent ?? <Json>[]).where(showRecent))
+          for (final visit in orderedVisits((recent ?? <Json>[]).where(showRecent),recentOrder))
             Card(margin:const EdgeInsets.only(bottom:8),child:ListTile(
               leading:const CircleAvatar(backgroundColor:mint,foregroundColor:forest,child:Icon(Icons.restaurant_outlined,size:20)),
               trailing:const Icon(Icons.chevron_right),title: Text("${visit['storeName'] ?? '식당'} · ${visit['recordedDate']}"),

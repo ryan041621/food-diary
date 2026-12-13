@@ -22,6 +22,59 @@ class MealAlbum extends StatefulWidget {
 class _MealAlbumState extends State<MealAlbum> {
   final search = TextEditingController();
   int minimum = 0;
+  String order = '최근순';
+  void browse(List<({Json visit, Json review})> photos) {
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: const Text('사진 넘겨보기')),
+          body: SafeArea(
+            child: PageView.builder(
+              itemCount: photos.length,
+              itemBuilder: (ctx, i) {
+                final (:visit, :review) = photos[i];
+                return Column(
+                  children: [
+                    Expanded(
+                      child: LayoutBuilder(
+                        builder: (_, box) => Center(
+                          child: FoodPhoto(
+                            api: widget.api,
+                            id: review['foodUploadId'],
+                            menuName: review['menuName'],
+                            height: box.maxHeight,
+                            expandable: true,
+                          ),
+                        ),
+                      ),
+                    ),
+                    ListTile(
+                      title: Text(
+                        "${review['menuName']} · ★ ${review['stars']}",
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      subtitle: Text(
+                        "${visit['recordedDate']} · ${visit['storeName']}",
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      trailing: Text('${i + 1} / ${photos.length}'),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        widget.openReviews(visit);
+                      },
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   void dispose() {
@@ -41,6 +94,15 @@ class _MealAlbumState extends State<MealAlbum> {
                   (review['menuName'] as String).toLowerCase().contains(term)))
             (visit: visit, review: review),
     ];
+    if (order != '최근순')
+      photos.sort((a, b) {
+        final diff = (a.visit['recordedDate'] as String).compareTo(
+          b.visit['recordedDate'],
+        );
+        if (order == '오래된 순') return diff;
+        final rating = (b.review['stars'] as int).compareTo(a.review['stars']);
+        return rating == 0 ? -diff : rating;
+      });
     final count = photos.map((p) => p.visit['id']).toSet().length;
     return CustomScrollView(
       scrollCacheExtent: const ScrollCacheExtent.pixels(0),
@@ -69,6 +131,21 @@ class _MealAlbumState extends State<MealAlbum> {
                 Wrap(
                   spacing: 6,
                   children: [
+                    PopupMenuButton<String>(
+                      tooltip: '사진 정렬',
+                      onSelected: (o) => setState(() => order = o),
+                      itemBuilder: (_) => [
+                        for (final o in ['최근순', '오래된 순', '별점 높은 순'])
+                          PopupMenuItem(value: o, child: Text(o)),
+                      ],
+                      child: Chip(label: Text(order)),
+                    ),
+                    if (photos.isNotEmpty)
+                      IconButton(
+                        tooltip: '사진 넘겨보기',
+                        icon: const Icon(Icons.slideshow),
+                        onPressed: () => browse(photos),
+                      ),
                     for (final entry in {0: '전체', 4: '4점 이상', 5: '5점'}.entries)
                       ChoiceChip(
                         label: Text(entry.value),

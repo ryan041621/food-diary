@@ -1,3 +1,5 @@
+import 'comparison_page.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'activity_data.dart';
@@ -341,6 +343,18 @@ class _ActivityPageState extends State<ActivityPage> {
                     onPressed: () => setState(search.clear),
                   ),
           ),
+        ),
+        OutlinedButton.icon(
+          onPressed: () => push(
+            ComparisonPage(
+              api: widget.api,
+              data: a,
+              saved: widget.saved,
+              range: range,
+            ),
+          ),
+          icon: const Icon(Icons.bar_chart),
+          label: const Text('맞춤 비교'),
         ),
         if (query.isNotEmpty) ...[
           Text('검색 결과 ${filtered.length}개'),

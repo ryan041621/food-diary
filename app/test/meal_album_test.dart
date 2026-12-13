@@ -149,6 +149,17 @@ void main() {
       expect(find.text('사진 3장 · 방문 1건'), findsOneWidget);
       await tap('4점 이상');
       expect(find.text('사진 2장 · 방문 1건'), findsOneWidget);
+      await tap('최근순');
+      await tap('별점 높은 순');
+      await t.tap(find.byTooltip('사진 넘겨보기'));
+      await t.pumpAndSettle();
+      expect(find.text('Tea · ★ 5'), findsOneWidget);
+      await t.drag(find.byType(PageView), const Offset(-650, 0));
+      await t.pumpAndSettle();
+      expect(find.text('Cake · ★ 4'), findsOneWidget);
+      expect(find.text('2 / 2'), findsOneWidget);
+      await t.pageBack();
+      await t.pumpAndSettle();
       await tap('5점');
       expect(find.text('사진 1장 · 방문 1건'), findsOneWidget);
       for (final term in [' cafe ', 'TEA', 'cake']) {

@@ -71,6 +71,15 @@ void main() {
       expect(find.text('월 방문 3건 · 합계 · 1,500원 · 미입력 1건'), findsOneWidget);
       await tap('목록 검색');
       expect(find.text('결과 3건 · 1,500원'), findsOneWidget);
+      await tap('모든 요일');
+      await tap('목요일');
+      expect(find.text('결과 1건 · 0원'), findsOneWidget);
+      await tap('최근순');
+      await tap('높은 금액순');
+      await t.tap(find.byTooltip('목록 조건 초기화'));
+      await t.pumpAndSettle();
+      expect(find.text('결과 3건 · 1,500원'), findsOneWidget);
+      expect(find.text('최근순'), findsOneWidget);
       await t.tap(find.byTooltip('기간·금액 필터'));
       await t.pumpAndSettle();
       await t.enterText(find.widgetWithText(TextField, '종료일'), '30');
@@ -177,7 +186,11 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('12'));
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(find.text('Salad'),80,scrollable:find.byType(Scrollable).first);
+      await tester.scrollUntilVisible(
+        find.text('Salad'),
+        80,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.pumpAndSettle();
       expect(find.text('5,000원'), findsOneWidget);
       expect(find.text('★ 5점'), findsOneWidget);
@@ -234,6 +247,17 @@ void main() {
     expect(find.text('29일 · 방문 2건'), findsOneWidget);
     expect(find.text('0원'), findsOneWidget);
     expect(find.text('결제액 미입력'), findsOneWidget);
+    await tester.tap(find.byTooltip('이전 기록일'));
+    await tester.pumpAndSettle();
+    expect(find.text('1일 · 방문 1건'), findsOneWidget);
+    await tester.tap(find.byTooltip('다음 기록일'));
+    await tester.pumpAndSettle();
+    expect(find.text('29일 · 방문 2건'), findsOneWidget);
+    await tester.tap(find.text('2024-02'));
+    await tester.pumpAndSettle();
+    expect(find.text('방문 날짜로 이동'), findsOneWidget);
+    Navigator.pop(tester.element(find.byType(DatePickerDialog)));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('1'));
     await tester.pumpAndSettle();
     expect(find.text('Deli'), findsOneWidget);
