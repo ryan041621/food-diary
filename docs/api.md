@@ -210,3 +210,16 @@ Worker는 음식 사진에만 보조 비교값을 계산합니다. 화면을 가
 `GET /v1/search?q=검색어`는 인증 헤더가 없으면 [비회원 검색 함수](../db/guest-search.sql)를 사용합니다. 공백뿐인 입력은 거절합니다. 최대 120자, 최대 20건이며 활성 식당의 id, name, address 및 일치한 승인 메뉴 menu와 최근 승인 가격 price만 반환합니다. 로그인하면 기존 회원 함수를 사용합니다. 잘못된 인증 헤더는 401로 거절합니다.
 
 비회원 함수가 설치되지 않아 PostgREST에서 404를 받으면 Worker는 503과 `GUEST_SEARCH_PENDING`을 반환합니다. 이때만 앱이 같은 검색어의 공개 피드 첫 페이지에서 식당 ID 중복을 제거해 보여 줍니다. 닉네임 검색도 포함될 수 있고 전체 식당·가격 검색이 아님을 표시합니다. 기존 통합 SQL 식별자는 별도 함수의 설치 여부를 나타내지 않습니다.
+
+## 2차 방문 관리와 즐겨찾기
+
+모두 회원 전용입니다. [phase2.sql](../db/phase2.sql)을 적용하면 단건 방문 응답에 privateNote와 canMove가 포함됩니다. 지출과 방문 변경은 expenseVersion을 공유합니다. 공개 목록에는 개인 메모를 포함하지 않습니다.
+
+| 요청 | 본문 및 결과 |
+| --- | --- |
+| PUT /v1/visits/{id} | version, storeId, recordedDate, privateNote(최대 500자). 변경된 내 방문을 반환합니다. |
+| DELETE /v1/visits/{id} | version. 연결 이력이 없는 본인 일반 방문 삭제 후 deleted가 true입니다. |
+| GET /v1/me/favorites | 현재 회원의 식당 ID 배열 ids. 추가 SQL 적용 전에는 503 SYNC_PENDING입니다. |
+| PUT /v1/me/favorites | storeId와 saved 불리언으로 최종 상태를 지정합니다. 반복 요청 가능하며 갱신된 ids를 반환합니다. |
+
+다른 회원의 방문과 없는 방문은 404, 버전 충돌은 409, 변경할 수 없는 식당은 410, 연결된 방문 이동·삭제는 423으로 응답합니다.
