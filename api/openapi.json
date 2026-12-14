@@ -7584,7 +7584,7 @@
               "minLength": 16,
               "maxLength": 128
             },
-            "description": "priceKrw가 null이 아닌 경우 필수 (16~128자)"
+            "description": "priceKrw가 null이 아닌 경우 필수 (16–128자)"
           }
         ],
         "responses": {

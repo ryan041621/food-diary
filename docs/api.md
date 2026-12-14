@@ -41,7 +41,7 @@ Authorization: Bearer <사용자 액세스 토큰>
 
 서버 주소의 `/v1`은 OpenAPI의 `servers`에 포함되어 있습니다. `/visit-check`와 `/visit-check/config`는 웹 진입·설정용입니다. 로컬 업로드와 다이어리, 메뉴 스캔 등 기존 비운영 설계는 명세의 `x-non-hosted-paths`에 보존했습니다. 회원 탈퇴는 확인 요청 후 `PUT /v1/me/withdrawal`, 메뉴 투표는 `POST /v1/stores/{storeId}/menus/votes`를 사용합니다.
 
-메뉴 제안에 가격을 포함하면 16~128자의 `Idempotency-Key`가 필요합니다. 가격 없는 메뉴 제안, 메뉴 투표 및 식당 직접 등록에는 필수가 아닙니다. 직접 등록 제한 환경에서는 사진 증빙을 포함한 식당 신청 절차를 따릅니다.
+메뉴 제안에 가격을 포함하면 16–128자의 `Idempotency-Key`가 필요합니다. 가격 없는 메뉴 제안, 메뉴 투표 및 식당 직접 등록에는 필수가 아닙니다. 직접 등록 제한 환경에서는 사진 증빙을 포함한 식당 신청 절차를 따릅니다.
 
 <!-- api-index:start -->
 ## 운영 Worker API 목록
@@ -142,7 +142,7 @@ Authorization: Bearer <사용자 액세스 토큰>
 - 앱은 방문 상세 또는 월별 달력에서 `GET /v1/visits/{visitId}/reviews`로 본인의 삭제되지 않은 리뷰를 조회합니다.
 - `POST /v1/reviews`는 Idempotency-Key, visitId, menuId, foodUploadId 한 개, 정수 stars, visibility, 선택 body를 받습니다. Worker가 현재 회원의 비공개 객체를 조회하고 회원 UUID·사진 UUID·저장한 SHA-256을 콜론으로 이어 HMAC-SHA256 서명을 생성합니다. 앱에는 서명을 반환하지 않습니다. Supabase도 auth.uid() 기준으로 서명을 검증합니다.
 - 방문 잠금 후 사진, 리뷰, XP, 재시도 결과를 하나의 트랜잭션에 저장합니다. 같은 키로 같은 내용을 다시 보내면 최초 응답을 반환합니다. 다른 입력이나 다른 요청에서 이미 사용한 사진은 409입니다.
-- `PATCH /v1/reviews/{id}`는 본인 리뷰의 공개 범위만 바꾸는 `{visibility}` 또는 별점·한줄평을 바꾸는 `{stars,body,oldStars,oldBody}`를 받습니다. 내용 수정에는 photo-pilot.sql이 필요합니다. 별점은 정수 1~5, 한줄평은 1,000자 이내입니다. 이전 값이 다르면 409로 새로고침을 요청합니다. 동일 내용 재시도는 성공하며 사진·메뉴·공개 범위·XP는 유지됩니다. `DELETE /v1/reviews/{id}`는 본인 리뷰를 비공개로 전환하고 삭제 시각을 기록합니다. 시범 DB에서는 삭제 시 사진 행도 제거됩니다. R2 실물 파일 정리는 [사진 정리 절차](photo-recovery.md)를 따릅니다.
+- `PATCH /v1/reviews/{id}`는 본인 리뷰의 공개 범위만 바꾸는 `{visibility}` 또는 별점·한줄평을 바꾸는 `{stars,body,oldStars,oldBody}`를 받습니다. 내용 수정에는 photo-pilot.sql이 필요합니다. 별점은 정수 1–5, 한줄평은 1,000자 이내입니다. 이전 값이 다르면 409로 새로고침을 요청합니다. 동일 내용 재시도는 성공하며 사진·메뉴·공개 범위·XP는 유지됩니다. `DELETE /v1/reviews/{id}`는 본인 리뷰를 비공개로 전환하고 삭제 시각을 기록합니다. 시범 DB에서는 삭제 시 사진 행도 제거됩니다. R2 실물 파일 정리는 [사진 정리 절차](photo-recovery.md)를 따릅니다.
 - DB에 extensions.pgcrypto가 필요합니다. 별도 비밀 관리 경로로 32바이트 난수를 소문자 64자리 16진수 문자열로 만들어 Worker secret PHOTO_SIGNING_KEY와 비공개 food_diary.photo_signing의 단일 행 secret에 같은 문자열을 설정합니다. 값은 소스, 배포 로그, 채팅에 남기지 않습니다. Worker에 FOOD_PHOTOS와 키가 모두 있을 때만 앱에 리뷰 진입점을 표시합니다. DB 키가 없을 때 저장은 차단됩니다.
 
 ### 달력과 평점 조회
@@ -164,7 +164,7 @@ Authorization: Bearer <사용자 액세스 토큰>
 
 `GET /v1/me`는 인증된 본인의 닉네임과 선택 항목만 반환합니다. 최초 설정이 필요하면 404와 PROFILE_REQUIRED를 반환합니다. 앱은 이 오류에만 설정 화면을 열며, 통신 실패 시에는 재시도 화면을 표시합니다.
 
-`PUT /v1/me`로 nickname(필수, 공백 제거 후 1~30자), favoriteFood와 activityRegion(각 선택, 최대 80자), regionId(선택 UUID)를 저장합니다. 관심 음식과 활동 지역은 빈 문자열 또는 null로 지울 수 있습니다. 회원 식별자는 인증 세션에서 가져옵니다. 활동 지역은 순위 집계에 사용하지 않습니다.
+`PUT /v1/me`로 nickname(필수, 공백 제거 후 1–30자), favoriteFood와 activityRegion(각 선택, 최대 80자), regionId(선택 UUID)를 저장합니다. 관심 음식과 활동 지역은 빈 문자열 또는 null로 지울 수 있습니다. 회원 식별자는 인증 세션에서 가져옵니다. 활동 지역은 순위 집계에 사용하지 않습니다.
 
 
 ### 공개 리뷰와 차단
@@ -177,7 +177,7 @@ Authorization: Bearer <사용자 액세스 토큰>
 
 - 로그인한 회원은 `PUT /v1/members/{id}/follow`와 `PUT /v1/reviews/{id}/like`로 팔로우와 좋아요를 등록합니다. 같은 주소의 DELETE로 취소합니다. 두 작업 모두 성공 시 204입니다. 회원 차단 시 두 계정 사이의 팔로우와 좋아요는 해제됩니다. 차단 해제 시 자동 복원되지 않습니다.
 - `GET /v1/reviews/{id}/comments`는 리뷰의 공개 조건과 차단 관계를 확인하고 최신 댓글부터 20개씩 반환합니다. 다음 페이지에는 nextCursor를 cursor로 전달합니다. POST 요청은 body에 공백 제외 내용이 있는 500자 이내의 댓글을 받습니다.
-- `POST /v1/reports`는 entityType, entityId, reason을 받아 접근 가능한 대상의 신고를 접수합니다. 사유는 1~1,000자이며 성공 시 202와 신고 ID 및 상태만 반환합니다. 신고 자체로 대상을 숨기지 않습니다.
+- `POST /v1/reports`는 entityType, entityId, reason을 받아 접근 가능한 대상의 신고를 접수합니다. 사유는 1–1,000자이며 성공 시 202와 신고 ID 및 상태만 반환합니다. 신고 자체로 대상을 숨기지 않습니다.
 - 댓글과 신고 POST에는 Idempotency-Key가 필요합니다. 회원별로 동일 키에 다른 내용이 들어오면 409를 반환합니다. 일반 회원은 신고 테이블에 직접 접근할 수 없습니다.
 
 ### 신고 검토와 처리 이력
@@ -192,7 +192,7 @@ Authorization: Bearer <사용자 액세스 토큰>
 
 ### 회원 조치와 이의 신청
 
-운영자가 신고 처리 시 warn(경고), restrict(커뮤니티 쓰기 제한), revoke_xp(방문 XP 회수)를 선택할 수 있습니다. 담당자가 처리 사유를 입력하며 대상 회원도 이 사유를 볼 수 있습니다. 신고자 정보나 내부 메모를 입력하지 않습니다. 제한 기간은 days로 명시하며 임시 입력 범위는 1~365일입니다. 제한 중에도 비공개 기록, 삭제, 비공개 전환, 기존 팔로우·좋아요 취소, 신고와 이의 신청이 가능합니다. 기간이 끝나면 쓰기가 자동으로 허용됩니다.
+운영자가 신고 처리 시 warn(경고), restrict(커뮤니티 쓰기 제한), revoke_xp(방문 XP 회수)를 선택할 수 있습니다. 담당자가 처리 사유를 입력하며 대상 회원도 이 사유를 볼 수 있습니다. 신고자 정보나 내부 메모를 입력하지 않습니다. 제한 기간은 days로 명시하며 임시 입력 범위는 1–365일입니다. 제한 중에도 비공개 기록, 삭제, 비공개 전환, 기존 팔로우·좋아요 취소, 신고와 이의 신청이 가능합니다. 기간이 끝나면 쓰기가 자동으로 허용됩니다.
 
 - `GET /v1/me/sanctions`는 로그인한 회원의 조치와 이의 심사 결과만 반환합니다. `POST /v1/appeals`에 sanctionId와 reason을 전송합니다. 조치당 한 건을 접수하며 동일한 요청 키의 재시도를 지원합니다.
 - `GET /v1/admin/appeals`는 심사 대기 목록입니다. 감사 담당자는 조회만 가능하며 검토 담당자는 `POST /v1/admin/appeals/{appealId}/actions`에 action(accept 또는 reject), reason, expectedVersion을 전송합니다. 본인에게 내려진 조치는 직접 심사할 수 없습니다.
@@ -319,7 +319,7 @@ Worker는 음식 사진에만 보조 비교값을 계산합니다. 화면을 가
 
 ## 네이버 지역 검색
 
-`GET /v1/search/naver?q=검색어`는 사용자가 직접 별도 화면을 열 때만 호출합니다. 검색어 1~120자, 응답은 최대 5건이며 네이버가 반환한 순서를 유지합니다. 앱은 출처와 HTTPS 원본 링크를 표시하고 네이버 지도 웹 검색을 새 창으로 엽니다. 앱 내 지도 SDK는 연결하지 않았습니다. 등록 양식에 결과를 넘기지 않습니다.
+`GET /v1/search/naver?q=검색어`는 사용자가 직접 별도 화면을 열 때만 호출합니다. 검색어 1–120자, 응답은 최대 5건이며 네이버가 반환한 순서를 유지합니다. 앱은 출처와 HTTPS 원본 링크를 표시하고 네이버 지도 웹 검색을 새 창으로 엽니다. 앱 내 지도 SDK는 연결하지 않았습니다. 등록 양식에 결과를 넘기지 않습니다.
 
 - 기본값은 비활성입니다. 요금·이용 약관·로그 보관 설정을 확인한 뒤에만 Worker의 `NAVER_SEARCH_ENABLED=true`, `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET`, 별도 무작위 64자 소문자 16진수 `NAVER_BUDGET_KEY`를 설정합니다. 키는 비밀 변수로 관리합니다.
 - 운영자가 `food_diary.naver_budget`에 예산 키 문자열의 UTF-8 SHA-256 바이트와 검토한 일일 한도를 한 행으로 설정해야 합니다. 초기 SQL은 이 테이블을 비워 둡니다. 한도를 변경할 때 현재 사용량은 보존합니다. 한도 0이면 정지합니다.

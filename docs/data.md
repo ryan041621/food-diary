@@ -7,10 +7,10 @@ PostgreSQL/Supabase 기준입니다. [핵심 SQL](../db/core.sql)은 실제로 �
 | members | Supabase 사용자 UUID, 닉네임과 설정 완료 여부, 선택 관심 음식·활동 지역. 프로필 갱신 시 동일한 회원 행을 사용. 자동차단·탈퇴 상태는 별도 관리. | 기본 테이블과 [프로필 SQL](../db/profile.sql) |
 | stores / menus | 음식점 고유 UUID와 독립 출처. 메뉴가 참조하는 가게와 리뷰의 가게 일치. 이전·병합은 과거 ID를 유지하고 현재 대표 식당으로 연결합니다. | [변경 이력](../db/store-history.sql)과 [지역 트리](../db/rankings.sql) |
 | visits | 사용자·음식점, 사용자 기록일과 보상 기준일, 검증 상태, 결제 총액 1개. 리뷰 1:N. 영수증은 방문과 연결. | 기본 테이블, 제한된 위치 증거와 병합 기록 추가 |
-| reviews / food_assets | 별점 1~5, 음식 사진 정확히 하나, 공개 범위, 삭제일. 음식 사진은 소유자가 일치하고 검증 완료된 자산만 연결. | 기본 테이블, 사진 교체와 이력 처리 추가 |
+| reviews / food_assets | 별점 1–5, 음식 사진 정확히 하나, 공개 범위, 삭제일. 음식 사진은 소유자가 일치하고 검증 완료된 자산만 연결. | 기본 테이블, 사진 교체와 이력 처리 추가 |
 | receipts / menu_boards | 방문당 영수증 한 장, 제안별 메뉴판 최대 여섯 장. 서명과 읽기 권한 분리. | [영수증](../db/receipts.sql) · [메뉴판](../db/menu-boards.sql) |
 | menu_submissions / menu_price_history / verification_votes | 이름·가격 수정 후보, 비동기 AI 작업, 후보 버전과 독립 검증자 조합당 1표. 승인된 기간별 가격만 이력 추가. | 후속 |
-| visit_xp_days / visit_xp_slots / visit_xp_ledger | 사용자·기준일 락, 1~5 슬롯, 방문마다 base·gps_bonus·revoked 이벤트 유형당 1회. | 기본 테이블 및 지급 함수 |
+| visit_xp_days / visit_xp_slots / visit_xp_ledger | 사용자·기준일 락, 1–5 슬롯, 방문마다 base·gps_bonus·revoked 이벤트 유형당 1회. | 기본 테이블 및 지급 함수 |
 | contribution_xp / mission_progress / badges / titles | 승인된 기여와 시스템 이벤트로 지급. 회원·규칙 버전·근거 키로 재실행 중복 방지. 취소는 역분개. | 후속 |
 | regions / visit_regions / rank_scores | 기간별 공개 인증 방문 XP와 당시 식당의 지역 세 단계. 공개 시각과 보상 원장 시각으로 마감을 판정. | [랭킹 SQL](../db/rankings.sql) |
 | follows / blocks / likes / comments | 관계와 좋아요에 복합 유일키, 차단을 피드·프로필·상세에 동일 적용. | 후속 |
