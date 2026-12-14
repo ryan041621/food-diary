@@ -3,7 +3,7 @@
 | 일차 · 날짜 | MD | PNG | ZIP |
 |---|---|---|---|
 | 1일차 · 2026-12-11 | [벨로그 원문](2026-12-11.md) | [진척률](2026-12-11-progress.png) | [전체 다운로드](food-diary-day1.zip?raw=true) |
-| 2일차 · 2026-12-12 | [벨로그 원문](2026-12-12-velog.md) | [진척률](2026-12-12-progress.png) | [전체 다운로드](food-diary-day2.zip?raw=true) |
+| 2일차 · 2026-12-12 | [벨로그 원문](2026-12-12.md) | [진척률](2026-12-12-progress.png) | [전체 다운로드](food-diary-day2.zip?raw=true) |
 | 3일차 · 2026-12-13 | [벨로그 원문](2026-12-13.md) | [진척률](2026-12-13-progress.png) | [전체 다운로드](food-diary-day3.zip?raw=true) |
 | 4일차 · 2026-12-14 | [벨로그 원문](2026-12-14.md) | [진척률](2026-12-14-progress.png) | [전체 다운로드](food-diary-day4.zip?raw=true) |
 
