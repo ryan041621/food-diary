@@ -106,6 +106,54 @@ void main() {
       },
     );
   }
+  testWidgets('90-day CSV includes only checked visits across months', (
+    t,
+  ) async {
+    final earlier = iso(utcDay(today).subtract(const Duration(days: 40)));
+    await t.pumpWidget(
+      build(
+        MockClient((r) async {
+          final m = r.url.queryParameters['month'];
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode({
+                'items': [
+                  if (m == month) ...visits,
+                  if (m == earlier.substring(0, 7))
+                    {
+                      ...visits.first,
+                      'id': 'v3',
+                      'recordedDate': earlier,
+                      'storeName': 'Shop3',
+                      'paidKrw': 3000,
+                    },
+                ],
+              }),
+            ),
+            200,
+          );
+        }),
+      ),
+    );
+    await t.pumpAndSettle();
+    await tap(t, '90일');
+    await tap(t, '방문 3건 찾기 · CSV');
+    await t.enterText(find.byType(TextField), 'Shop');
+    await t.pumpAndSettle();
+    expect(find.byType(Checkbox), findsNWidgets(3));
+    for (final index in [0, 2]) {
+      final box = find.byType(Checkbox).at(index);
+      await t.ensureVisible(box);
+      await t.pumpAndSettle();
+      await t.tap(box);
+      await t.pumpAndSettle();
+    }
+    expect(find.text('선택 2건 · 4,000원 · 미입력 0건'), findsOneWidget);
+    await tap(t, 'CSV 저장');
+    expect(find.textContaining('· 방문 2건'), findsOneWidget);
+    await tap(t, '취소');
+  });
+
   testWidgets('tool entry makes no calendar calls and resets old answers', (
     t,
   ) async {
