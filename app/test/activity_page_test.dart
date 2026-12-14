@@ -25,18 +25,24 @@ void main() {
         ],
       },
   ];
-  Widget build(MockClient client, {int tab = 0}) => MaterialApp(
-    theme: diaryTheme(),
-    home: ActivityPage(
-      api: DiaryApi(Uri.parse('https://worker.example'), client),
-      profile: {'nickname': '봄', 'favoriteFood': '차', 'activityRegion': '서울'},
-      history: [
-        {'month': month, 'visitCount': 2, 'paidKrw': 1000, 'withAmount': 1},
-      ],
-      saved: {'s1'},
-      initialTab: tab,
-    ),
-  );
+  Widget build(MockClient client, {int tab = 0, bool reviewsEnabled = false}) =>
+      MaterialApp(
+        theme: diaryTheme(),
+        home: ActivityPage(
+          api: DiaryApi(Uri.parse('https://worker.example'), client)
+            ..reviewsEnabled = reviewsEnabled,
+          profile: {
+            'nickname': '봄',
+            'favoriteFood': '차',
+            'activityRegion': '서울',
+          },
+          history: [
+            {'month': month, 'visitCount': 2, 'paidKrw': 1000, 'withAmount': 1},
+          ],
+          saved: {'s1'},
+          initialTab: tab,
+        ),
+      );
   Future<void> tap(WidgetTester t, String text) async {
     final f = find.text(text).last;
     await t.ensureVisible(f);
@@ -106,6 +112,46 @@ void main() {
       },
     );
   }
+  testWidgets(
+    'QA-102 profile separates missing fields and counts zero as paid',
+    (t) async {
+      final rows = [
+        ...visits,
+        {...visits.first, 'id': 'v3', 'storeName': 'Shop3', 'paidKrw': null},
+        {...visits.last, 'id': 'v4', 'storeName': 'Shop4', 'paidKrw': 0},
+        {...visits.first, 'id': 'v5', 'storeName': 'Shop5', 'paidKrw': 0},
+      ];
+      await t.pumpWidget(
+        build(
+          MockClient(
+            (r) async => http.Response.bytes(
+              utf8.encode(jsonEncode({'items': rows})),
+              200,
+            ),
+          ),
+          reviewsEnabled: true,
+        ),
+      );
+      await t.pumpAndSettle();
+      for (final entry in {
+        '금액 미입력': {2, 3},
+        '리뷰 미작성': {2, 4},
+        '기록 완료': {1, 5},
+      }.entries) {
+        await tap(t, '${entry.key} 2건');
+        for (var n = 1; n <= rows.length; n++) {
+          expect(
+            find.text('Shop$n'),
+            entry.value.contains(n) ? findsOneWidget : findsNothing,
+            reason: entry.key,
+          );
+        }
+        await t.pageBack();
+        await t.pumpAndSettle();
+      }
+    },
+  );
+
   testWidgets('90-day CSV includes only checked visits across months', (
     t,
   ) async {
