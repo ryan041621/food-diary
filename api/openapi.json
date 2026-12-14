@@ -2,12 +2,13 @@
   "openapi": "3.1.0",
   "info": {
     "title": "푸드 다이어리 API",
-    "version": "0.1.0",
-    "description": "MVP 계약 초안. 공급사 로그인과 지도 SDK는 별도 연동."
+    "version": "0.2.0",
+    "description": "Cloudflare Workers의 /v1 경로 기준. 인증이 필요한 요청에는 Supabase 사용자 토큰을 사용합니다. 기능별 설정 및 DB 적용 상태에 따라 서비스가 제한될 수 있습니다. 예제는 가상 데이터입니다."
   },
   "servers": [
     {
-      "url": "http://localhost:8787/v1"
+      "url": "https://food-diary-visits.le850828.workers.dev/v1",
+      "description": "운영 서비스 · 쓰기 요청은 실제 데이터를 변경합니다."
     }
   ],
   "security": [
@@ -54,7 +55,13 @@
             "type": "string",
             "format": "uuid"
           },
-          "moderationRole": {"type":"string","enum":["auditor","moderator"]},
+          "moderationRole": {
+            "type": "string",
+            "enum": [
+              "auditor",
+              "moderator"
+            ]
+          },
           "nickname": {
             "type": "string",
             "minLength": 1,
@@ -242,7 +249,14 @@
       "Menu": {
         "type": "object",
         "properties": {
-          "averageRating":{"type":["number","null"],"minimum":1,"maximum":5},
+          "averageRating": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 5
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -274,10 +288,14 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
           },
           "address": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 240
           },
           "lat": {
             "type": "number",
@@ -293,11 +311,26 @@
             "type": "object",
             "description": "같은 식당의 오기를 정정할 때만 원본 정보를 포함",
             "properties": {
-              "id": {"type":"string","format":"uuid"},
-              "name": {"type":"string","minLength":1,"maxLength":120},
-              "address": {"type":"string","minLength":1,"maxLength":240}
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "address": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 240
+              }
             },
-            "required": ["id","name","address"],
+            "required": [
+              "id",
+              "name",
+              "address"
+            ],
             "additionalProperties": false
           },
           "evidenceUploadId": {
@@ -340,17 +373,17 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
           },
           "priceKrw": {
             "type": [
               "integer",
               "null"
             ],
-            "minimum": 0
-          },
-          "priceContext": {
-            "type": "string"
+            "minimum": 0,
+            "maximum": 2147483647
           }
         },
         "required": [
@@ -370,12 +403,13 @@
             "$ref": "#/components/schemas/MenuCandidate"
           },
           "menuBoardUploadIds": {
-            "type": "array", "uniqueItems": true, "maxItems": 6,
-            "items": {"type": "string", "format": "uuid"}
-          },
-          "scanJobId": {
-            "type": "string",
-            "format": "uuid"
+            "type": "array",
+            "uniqueItems": true,
+            "maxItems": 6,
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         },
         "required": [
@@ -452,11 +486,8 @@
               "integer",
               "null"
             ],
-            "minimum": 0
-          },
-          "receiptUploadId": {
-            "type": "string",
-            "format": "uuid"
+            "minimum": 0,
+            "maximum": 2147483647
           }
         },
         "required": [
@@ -468,10 +499,23 @@
       "Visit": {
         "type": "object",
         "properties": {
-          "storeName": {"type":"string"},
-          "storeAddress": {"type":"string"},
-          "expenseVersion": {"type":"integer","minimum":0},
-          "receiptUploadId": {"type":["string","null"],"format":"uuid"},
+          "storeName": {
+            "type": "string"
+          },
+          "storeAddress": {
+            "type": "string"
+          },
+          "expenseVersion": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "receiptUploadId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
           "id": {
             "type": "string",
             "format": "uuid"
@@ -499,6 +543,15 @@
               "null"
             ],
             "minimum": 0
+          },
+          "privateNote": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "canMove": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -519,7 +572,7 @@
           },
           "captureToken": {
             "type": "string",
-            "minLength": 1
+            "format": "uuid"
           },
           "latitude": {
             "type": "number",
@@ -590,23 +643,11 @@
             ]
           },
           "body": {
-            "type": "string",
+            "type": [
+              "string",
+              "null"
+            ],
             "maxLength": 1000
-          },
-          "tags": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            },
-            "uniqueItems": true
-          },
-          "menuBoardUploadIds": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "uniqueItems": true
           }
         },
         "required": [
@@ -677,14 +718,33 @@
             "type": "string",
             "format": "uuid"
           },
-          "liked": {"type": "boolean"},
-          "likeCount": {"type": "integer", "minimum": 0},
-          "following": {"type": "boolean"},
-          "memberId": {"type": "string", "format": "uuid"},
-          "nickname": {"type": "string"},
-          "storeName": {"type": "string"},
-          "menuName": {"type": "string"},
-          "createdAt": {"type": "string", "format": "date-time"},
+          "liked": {
+            "type": "boolean"
+          },
+          "likeCount": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "following": {
+            "type": "boolean"
+          },
+          "memberId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "nickname": {
+            "type": "string"
+          },
+          "storeName": {
+            "type": "string"
+          },
+          "menuName": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
           "storeId": {
             "type": "string",
             "format": "uuid"
@@ -733,32 +793,27 @@
       "ReviewCreated": {
         "type": "object",
         "properties": {
-          "reviewId": {
+          "id": {
             "type": "string",
             "format": "uuid"
           },
-          "grantedXp": {
+          "xpGranted": {
             "type": "integer",
-            "minimum": 0,
-            "maximum": 50
+            "minimum": 0
           },
           "xpStatus": {
-            "type": "string",
-            "enum": [
-              "awarded",
-              "pending",
-              "already_awarded",
-              "daily_limit",
-              "ineligible"
-            ]
+            "type": "string"
+          },
+          "missionXp": {
+            "type": "integer",
+            "minimum": 0
           }
         },
         "required": [
-          "reviewId",
-          "grantedXp",
+          "id",
+          "xpGranted",
           "xpStatus"
-        ],
-        "additionalProperties": false
+        ]
       },
       "Diary": {
         "type": "object",
@@ -843,7 +898,11 @@
             ],
             "additionalProperties": false
           },
-          "heldXp": {"type":"integer","minimum":0,"description":"검토 중 제외된 방문 XP"},
+          "heldXp": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "검토 중 제외된 방문 XP"
+          },
           "todaySlotsUsed": {
             "type": "integer",
             "minimum": 0,
@@ -872,12 +931,28 @@
             "items": {
               "type": "object",
               "properties": {
-                "name": {"type": "string"},
-                "current": {"type": "integer", "minimum": 1},
-                "target": {"type": "integer", "minimum": 1},
-                "version": {"type": "integer", "minimum": 1}
+                "name": {
+                  "type": "string"
+                },
+                "current": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "target": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "version": {
+                  "type": "integer",
+                  "minimum": 1
+                }
               },
-              "required": ["name", "current", "target", "version"],
+              "required": [
+                "name",
+                "current",
+                "target",
+                "version"
+              ],
               "additionalProperties": false
             }
           },
@@ -992,7 +1067,9 @@
             "type": "string",
             "format": "uuid"
           },
-          "nickname": {"type": "string"},
+          "nickname": {
+            "type": "string"
+          },
           "memberId": {
             "type": "string",
             "format": "uuid"
@@ -1045,23 +1122,62 @@
             "type": "string",
             "format": "uuid"
           },
-          "version": {"type":"integer","minimum":1},
-          "entityType": {"type":"string"},
-          "content": {"type":["string","null"]},
-          "reason": {"type":"string"},
-          "createdAt": {"type":"string","format":"date-time"},
-          "photoComparison": {
-            "type":["object","null"],
-            "properties":{
-              "reported":{"type":"string","format":"uuid"},
-              "candidate":{"type":"string","format":"uuid"},
-              "distance":{"type":"integer","minimum":0,"maximum":4}
-            },
-            "required":["reported","candidate","distance"],
-            "additionalProperties":false
+          "version": {
+            "type": "integer",
+            "minimum": 1
           },
-          "canRestore": {"type":"boolean"},
-          "history": {"type":"array","items":{"type":"object"}},
+          "entityType": {
+            "type": "string"
+          },
+          "content": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "photoComparison": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "reported": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "candidate": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "distance": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 4
+              }
+            },
+            "required": [
+              "reported",
+              "candidate",
+              "distance"
+            ],
+            "additionalProperties": false
+          },
+          "canRestore": {
+            "type": "boolean"
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -1096,7 +1212,12 @@
             "type": "string",
             "minLength": 1
           },
-          "days": {"type":"integer","minimum":1,"maximum":365,"description":"restrict 조치에 필요한 기간"},
+          "days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 365,
+            "description": "restrict 조치에 필요한 기간"
+          },
           "expectedVersion": {
             "type": "integer",
             "minimum": 1
@@ -1159,11 +1280,17 @@
             "maxLength": 30
           },
           "favoriteFood": {
-            "type": ["string", "null"],
+            "type": [
+              "string",
+              "null"
+            ],
             "maxLength": 80
           },
           "activityRegion": {
-            "type": ["string", "null"],
+            "type": [
+              "string",
+              "null"
+            ],
             "maxLength": 80
           },
           "regionId": {
@@ -1187,7 +1314,8 @@
               "integer",
               "null"
             ],
-            "minimum": 0
+            "minimum": 0,
+            "maximum": 2147483647
           },
           "receiptUploadId": {
             "type": [
@@ -1198,36 +1326,784 @@
           }
         },
         "required": [],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "minProperties": 1
+      },
+      "Budget": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 999999999
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "amount",
+          "version"
+        ]
+      },
+      "RecentVisits": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "storeName": {
+                  "type": "string"
+                },
+                "recordedDate": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "paidKrw": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 2147483647
+                }
+              },
+              "required": [
+                "id",
+                "storeName",
+                "recordedDate",
+                "paidKrw"
+              ]
+            },
+            "maxItems": 20
+          },
+          "monthSummary": {
+            "type": "object",
+            "properties": {
+              "month": {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{3}-(0[1-9]|1[0-2])$"
+              },
+              "visitCount": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "paidKrw": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "withAmount": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "month",
+              "visitCount",
+              "paidKrw",
+              "withAmount"
+            ]
+          },
+          "previousMonths": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "month": {
+                  "type": "string",
+                  "pattern": "^[1-9][0-9]{3}-(0[1-9]|1[0-2])$"
+                },
+                "visitCount": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "paidKrw": {
+                  "type": "integer",
+                  "minimum": 0
+                },
+                "withAmount": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "month",
+                "visitCount",
+                "paidKrw",
+                "withAmount"
+              ]
+            }
+          }
+        },
+        "required": [
+          "items",
+          "monthSummary",
+          "previousMonths"
+        ]
+      },
+      "MonthVisits": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "storeName": {
+                  "type": "string"
+                },
+                "recordedDate": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "paidKrw": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 2147483647
+                },
+                "storeId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "reviews": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "menuName": {
+                        "type": "string"
+                      },
+                      "stars": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 5
+                      },
+                      "foodUploadId": {
+                        "type": "string",
+                        "format": "uuid"
+                      }
+                    },
+                    "required": [
+                      "menuName",
+                      "stars",
+                      "foodUploadId"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "storeName",
+                "recordedDate",
+                "paidKrw",
+                "storeId",
+                "reviews"
+              ]
+            }
+          },
+          "budget": {
+            "$ref": "#/components/schemas/Budget"
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "Favorites": {
+        "type": "object",
+        "properties": {
+          "ids": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          "details": {
+            "type": "object",
+            "description": "식당 UUID별 개인 기록",
+            "additionalProperties": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "address": {
+                  "type": "string"
+                },
+                "active": {
+                  "type": "boolean"
+                },
+                "plan": {
+                  "enum": [
+                    "saved",
+                    "want",
+                    "again"
+                  ]
+                },
+                "tags": {
+                  "type": "string",
+                  "maxLength": 100
+                },
+                "note": {
+                  "type": "string",
+                  "maxLength": 500
+                },
+                "revision": {
+                  "type": "string",
+                  "format": "uuid"
+                }
+              },
+              "required": [
+                "name",
+                "address",
+                "active",
+                "plan",
+                "tags",
+                "note",
+                "revision"
+              ]
+            }
+          }
+        },
+        "required": [
+          "ids"
+        ]
+      },
+      "StoreMenus": {
+        "type": "object",
+        "properties": {
+          "priceProposalsEnabled": {
+            "type": "boolean"
+          },
+          "address": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "storeAverage": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "menus": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "average": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "prices": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "krw": {
+                        "type": "integer",
+                        "minimum": 0
+                      },
+                      "approvedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                      }
+                    },
+                    "required": [
+                      "krw",
+                      "approvedAt"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "average",
+                "prices"
+              ]
+            }
+          },
+          "submitted": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "priceKrw": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 2147483647
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "priceKrw"
+              ]
+            }
+          },
+          "toVerify": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "priceKrw": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 2147483647
+                }
+              },
+              "required": [
+                "id",
+                "name",
+                "priceKrw"
+              ]
+            }
+          },
+          "reviewed": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "approved": {
+                  "type": "boolean"
+                },
+                "priceKrw": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 2147483647
+                }
+              },
+              "required": [
+                "name",
+                "approved",
+                "priceKrw"
+              ]
+            }
+          }
+        },
+        "required": [
+          "menus"
+        ]
+      },
+      "StoreLocation": {
+        "type": "object",
+        "properties": {
+          "latitude": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "longitude": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "province": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "district": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "town": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "reviewedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude",
+          "province",
+          "district",
+          "town",
+          "version",
+          "reviewedAt",
+          "reason"
+        ]
+      },
+      "StoreRequest": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "submittedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "accepted",
+              "rejected"
+            ]
+          },
+          "decidedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "storeId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "correctionOf": {
+            "type": "object",
+            "description": "같은 식당의 오기를 정정할 때만 원본 정보를 포함",
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "address": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 240
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "address"
+            ],
+            "additionalProperties": false
+          },
+          "reviewer": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "lat": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "lng": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "evidenceUploadId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "address",
+          "submittedAt",
+          "status",
+          "decidedAt",
+          "reason",
+          "storeId"
+        ]
+      },
+      "Sanction": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "xp": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "appealId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "appeal": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decision": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "decisionReason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expired": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "reason",
+          "createdAt",
+          "expiresAt",
+          "xp",
+          "appealId",
+          "appeal",
+          "decision",
+          "decisionReason",
+          "expired",
+          "version"
+        ]
       }
     }
   },
   "paths": {
     "/me/withdrawal-challenge": {
       "post": {
-        "operationId":"beginWithdrawal",
-        "summary":"재인증 전 현재 세션에서 탈퇴 확인 요청",
-        "parameters":[{"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":16,"maxLength":128}}],
-        "requestBody":{"required":true,"content":{"application/json":{"schema":{"type":"object","additionalProperties":false}}}},
-        "responses":{
-          "200":{"description":"5분간 유효한 확인 요청","content":{"application/json":{"schema":{"type":"object","properties":{"challenge":{"type":"string","format":"uuid"}},"required":["challenge"]}}}},
-          "401":{"description":"로그인 필요"}
+        "operationId": "beginWithdrawal",
+        "summary": "재인증 전 현재 세션에서 탈퇴 확인 요청",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "5분간 유효한 확인 요청",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "challenge": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "challenge"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "로그인 필요"
+          }
         }
       }
     },
     "/me/withdrawal": {
       "put": {
-        "operationId":"confirmWithdrawal",
-        "summary":"다시 인증한 동일 회원의 탈퇴 처리",
-        "requestBody":{"required":true,"content":{"application/json":{"schema":{
-          "type":"object","additionalProperties":false,"required":["challenge","confirm"],
-          "properties":{"challenge":{"type":"string","format":"uuid"},"confirm":{"type":"boolean","enum":[true]}}
-        }}}},
-        "responses":{
-          "202":{"description":"앱 접근 차단, 외부 계정과 사진 삭제 처리 중"},
-          "400":{"description":"확인값 누락"},
-          "401":{"description":"로그인 필요"},
-          "403":{"description":"동일 계정 재인증 필요 또는 확인 시간 초과"}
+        "operationId": "confirmWithdrawal",
+        "summary": "다시 인증한 동일 회원의 탈퇴 처리",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "challenge",
+                  "confirm"
+                ],
+                "properties": {
+                  "challenge": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "confirm": {
+                    "type": "boolean",
+                    "enum": [
+                      true
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "앱 접근 차단, 외부 계정과 사진 삭제 처리 중",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "const": "processing"
+                    }
+                  },
+                  "required": [
+                    "status"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "확인값 누락"
+          },
+          "401": {
+            "description": "로그인 필요"
+          },
+          "403": {
+            "description": "동일 계정 재인증 필요 또는 확인 시간 초과"
+          }
         }
       }
     },
@@ -1373,65 +2249,6 @@
             }
           }
         }
-      },
-      "delete": {
-        "operationId": "deleteAccount",
-        "summary": "계정 삭제 접수",
-        "responses": {
-          "202": {
-            "description": "접수"
-          },
-          "400": {
-            "description": "입력 또는 요청 오류",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "인증 필요",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "권한 없음",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "조회 가능한 리소스 없음",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "요청 빈도 초과",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
       }
     },
     "/me/progress": {
@@ -1445,284 +2262,6 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Progress"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "입력 또는 요청 오류",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "인증 필요",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "권한 없음",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "조회 가능한 리소스 없음",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "요청 빈도 초과",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/uploads": {
-      "post": {
-        "operationId": "reserveUpload",
-        "summary": "첨부 업로드 예약",
-        "parameters": [
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 16,
-              "maxLength": 128
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UploadRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "생성",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UploadSlot"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "입력 또는 요청 오류",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "인증 필요",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "권한 없음",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "상태·멱등키 충돌",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "검증 실패",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "요청 빈도 초과",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/uploads/{uploadId}/completion": {
-      "put": {
-        "operationId": "completeUpload",
-        "summary": "R2 객체 검증 요청",
-        "parameters": [
-          {
-            "name": "uploadId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "202": {
-            "description": "접수",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UploadStatus"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "입력 또는 요청 오류",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "인증 필요",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "권한 없음",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "조회 가능한 리소스 없음",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "상태·멱등키 충돌",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "검증 실패",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "요청 빈도 초과",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/uploads/{uploadId}": {
-      "get": {
-        "operationId": "getUploadStatus",
-        "summary": "첨부 검증 상태",
-        "parameters": [
-          {
-            "name": "uploadId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "성공",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UploadStatus"
                 }
               }
             }
@@ -1794,28 +2333,12 @@
           {
             "name": "q",
             "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "regionId",
-            "in": "query",
             "required": false,
             "schema": {
               "type": "string",
-              "format": "uuid"
-            }
-          },
-          {
-            "name": "maxPriceKrw",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 0
-            }
+              "maxLength": 120
+            },
+            "description": "비회원은 공백이 아닌 검색어 필수"
           }
         ],
         "responses": {
@@ -1829,28 +2352,37 @@
                     "stores": {
                       "type": "array",
                       "items": {
-                        "$ref": "#/components/schemas/Store"
-                      }
-                    },
-                    "menus": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/Menu"
-                      }
-                    },
-                    "reviewers": {
-                      "type": "array",
-                      "items": {
-                        "$ref": "#/components/schemas/Profile"
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "address": {
+                            "type": "string"
+                          },
+                          "menu": {
+                            "type": "string"
+                          },
+                          "price": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "address"
+                        ]
                       }
                     }
                   },
                   "required": [
-                    "stores",
-                    "menus",
-                    "reviewers"
-                  ],
-                  "additionalProperties": false
+                    "stores"
+                  ]
                 }
               }
             }
@@ -1995,7 +2527,14 @@
         "summary": "식당 위치 조회",
         "responses": {
           "200": {
-            "description": "검토 결과"
+            "description": "검토 결과",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreLocation"
+                }
+              }
+            }
           },
           "403": {
             "description": "권한 없음"
@@ -2018,7 +2557,14 @@
         "summary": "식당 위치 확정",
         "responses": {
           "200": {
-            "description": "검토 결과"
+            "description": "검토 결과",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreLocation"
+                }
+              }
+            }
           },
           "403": {
             "description": "권한 없음"
@@ -2102,7 +2648,53 @@
         "summary": "재방문 심사 대기 목록",
         "responses": {
           "200": {
-            "description": "검토 결과"
+            "description": "검토 결과",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "visitId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "storeName": {
+                            "type": "string"
+                          },
+                          "address": {
+                            "type": "string"
+                          },
+                          "minutesApart": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "eligible": {
+                            "type": "boolean"
+                          }
+                        },
+                        "required": [
+                          "visitId",
+                          "storeName",
+                          "address",
+                          "minutesApart",
+                          "eligible"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
           },
           "403": {
             "description": "권한 없음"
@@ -2116,7 +2708,28 @@
         "summary": "재방문 심사 결정",
         "responses": {
           "200": {
-            "description": "검토 결과"
+            "description": "검토 결과",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "verification": {
+                      "type": "string",
+                      "enum": [
+                        "general",
+                        "pending",
+                        "verified",
+                        "rejected"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "verification"
+                  ]
+                }
+              }
+            }
           },
           "403": {
             "description": "권한 없음"
@@ -2164,35 +2777,254 @@
     },
     "/admin/stores": {
       "get": {
-        "operationId":"storeHistory",
-        "summary":"식당 변경 이력 최근 50건",
-        "parameters":[{"name":"q","in":"query","schema":{"type":"string","maxLength":120}}],
-        "responses":{"200":{"description":"변경 이력"},"403":{"description":"검토·감사 권한 필요"}}
+        "operationId": "storeHistory",
+        "summary": "식당 변경 이력 최근 50건",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 120
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "변경 이력",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "address": {
+                            "type": "string"
+                          },
+                          "action": {
+                            "type": "string"
+                          },
+                          "reason": {
+                            "type": "string"
+                          },
+                          "decidedAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "reviewer": {
+                            "type": "string"
+                          },
+                          "targetName": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "targetAddress": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "address",
+                          "action",
+                          "reason",
+                          "decidedAt",
+                          "reviewer",
+                          "targetName",
+                          "targetAddress"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "검토·감사 권한 필요"
+          }
+        }
       }
     },
     "/admin/stores/{storeId}": {
       "post": {
-        "operationId":"changeStore",
-        "summary":"식당 중복 병합·주소 이전·폐업 처리",
-        "parameters":[
-          {"name":"storeId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},
-          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":16,"maxLength":128}}
-        ],
-        "requestBody":{"required":true,"content":{"application/json":{"schema":{
-          "type":"object","required":["action","reason"],"additionalProperties":false,
-          "properties":{
-            "action":{"type":"string","enum":["merge","move","close"]},
-            "targetId":{"type":"string","format":"uuid"},
-            "address":{"type":"string","minLength":1,"maxLength":240},
-            "reason":{"type":"string","minLength":1,"maxLength":500}
+        "operationId": "changeStore",
+        "summary": "식당 중복 병합·주소 이전·폐업 처리",
+        "parameters": [
+          {
+            "name": "storeId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           },
-          "oneOf":[
-            {"properties":{"action":{"const":"merge"}},"required":["targetId"],"not":{"required":["address"]}},
-            {"properties":{"action":{"const":"move"}},"required":["address"],"not":{"required":["targetId"]}},
-            {"properties":{"action":{"const":"close"}},"not":{"anyOf":[{"required":["address"]},{"required":["targetId"]}]}}
-          ]
-        }}}},
-        "responses":{"200":{"description":"처리 결과"},"403":{"description":"검토 권한 필요"},"409":{"description":"중복 주소 또는 처리 충돌"}}
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "action",
+                  "reason"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "action": {
+                    "type": "string",
+                    "enum": [
+                      "merge",
+                      "move",
+                      "close"
+                    ]
+                  },
+                  "targetId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "address": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 240
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                },
+                "oneOf": [
+                  {
+                    "properties": {
+                      "action": {
+                        "const": "merge"
+                      }
+                    },
+                    "required": [
+                      "targetId"
+                    ],
+                    "not": {
+                      "required": [
+                        "address"
+                      ]
+                    }
+                  },
+                  {
+                    "properties": {
+                      "action": {
+                        "const": "move"
+                      }
+                    },
+                    "required": [
+                      "address"
+                    ],
+                    "not": {
+                      "required": [
+                        "targetId"
+                      ]
+                    }
+                  },
+                  {
+                    "properties": {
+                      "action": {
+                        "const": "close"
+                      }
+                    },
+                    "not": {
+                      "anyOf": [
+                        {
+                          "required": [
+                            "address"
+                          ]
+                        },
+                        {
+                          "required": [
+                            "targetId"
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "처리 결과",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "targetId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "action": {
+                      "enum": [
+                        "merge",
+                        "move",
+                        "close"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "targetId",
+                    "action"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "검토 권한 필요"
+          },
+          "409": {
+            "description": "중복 주소 또는 처리 충돌"
+          }
+        }
       }
     },
     "/stores/{storeId}": {
@@ -2333,13 +3165,55 @@
         "summary": "간판 사진 저장",
         "responses": {
           "200": {
-            "description": "처리 결과"
+            "description": "같은 사진 재시도",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "status": {
+                      "const": "ready",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "status"
+                  ]
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "최초 저장",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "status": {
+                      "const": "ready",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "status"
+                  ]
+                }
+              }
+            }
           },
           "403": {
             "description": "권한 없음"
-          },
-          "201": {
-            "description": "저장 완료"
           }
         },
         "parameters": [
@@ -2355,6 +3229,7 @@
         ],
         "requestBody": {
           "required": true,
+          "description": "비인터레이스 8비트 RGB/RGBA PNG, 각 변 최대 1024px, 전송 최대 5 MiB. 시범 저장소에는 추가 용량 제한이 있습니다.",
           "content": {
             "image/png": {
               "schema": {
@@ -2372,7 +3247,25 @@
         "summary": "식당 심사 및 이력",
         "responses": {
           "200": {
-            "description": "처리 결과"
+            "description": "처리 결과",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/StoreRequest"
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
           },
           "403": {
             "description": "권한 없음"
@@ -2386,7 +3279,38 @@
         "summary": "승인 또는 반려",
         "responses": {
           "200": {
-            "description": "처리 결과"
+            "description": "처리 결과",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "storeId": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "uuid"
+                    },
+                    "status": {
+                      "enum": [
+                        "accepted",
+                        "rejected"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "storeId",
+                    "status"
+                  ]
+                }
+              }
+            }
           },
           "403": {
             "description": "권한 없음"
@@ -2430,7 +3354,36 @@
       }
     },
     "/store-submissions": {
-      "get": {"operationId": "myStoreRequests", "summary": "내 식당 신청 내역", "responses": {"200": {"description": "처리 결과"}, "403": {"description": "권한 없음"}}},
+      "get": {
+        "operationId": "myStoreRequests",
+        "summary": "내 식당 신청 내역",
+        "responses": {
+          "200": {
+            "description": "처리 결과",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/StoreRequest"
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음"
+          }
+        }
+      },
       "post": {
         "operationId": "submitStore",
         "summary": "독립 수집 음식점 등록 또는 정보 수정 요청",
@@ -2530,11 +3483,220 @@
         }
       }
     },
-    "/menu-scans": {
-      "post": {
-        "operationId": "scanMenu",
-        "summary": "메뉴판 AI 읽기 요청",
+    "/menu-boards/{photoId}": {
+      "put": {
+        "operationId": "uploadMenuBoard",
+        "summary": "검토용 메뉴판 한 장 업로드",
         "parameters": [
+          {
+            "name": "photoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "비인터레이스 8비트 RGB/RGBA PNG, 각 변 최대 1024px, 전송 최대 5 MiB. 시범 저장소에는 추가 용량 제한이 있습니다.",
+          "content": {
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "같은 사진 재시도",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "status": {
+                      "const": "ready",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "status"
+                  ]
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "최초 저장",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "status": {
+                      "const": "ready",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "status"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "교체 불가"
+          }
+        }
+      },
+      "get": {
+        "operationId": "getMenuBoard",
+        "summary": "작성자 또는 검토 중인 담당자의 메뉴판 조회",
+        "parameters": [
+          {
+            "name": "photoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "메뉴판",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "조회 불가"
+          }
+        }
+      }
+    },
+    "/admin/menus": {
+      "get": {
+        "operationId": "getMenuQueue",
+        "summary": "검토 대기 중인 타인의 메뉴 제안 최대 20건",
+        "responses": {
+          "200": {
+            "description": "제안, 메뉴판 ID 및 투표 집계",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "storeName": {
+                            "type": "string"
+                          },
+                          "address": {
+                            "type": "string"
+                          },
+                          "storeState": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "priceKrw": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "boardIds": {
+                            "type": "array",
+                            "items": {
+                              "type": "string",
+                              "format": "uuid"
+                            }
+                          },
+                          "agreements": {
+                            "type": "integer",
+                            "minimum": 0
+                          },
+                          "disagreements": {
+                            "type": "integer",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "createdAt",
+                          "storeName",
+                          "address",
+                          "storeState",
+                          "name",
+                          "priceKrw",
+                          "boardIds",
+                          "agreements",
+                          "disagreements"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "검토 권한 없음"
+          }
+        }
+      }
+    },
+    "/admin/menus/{candidateId}": {
+      "post": {
+        "operationId": "decideMenu",
+        "summary": "메뉴 승인 또는 반려",
+        "parameters": [
+          {
+            "name": "candidateId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
           {
             "name": "Idempotency-Key",
             "in": "header",
@@ -2551,210 +3713,43 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ScanRequest"
+                "type": "object",
+                "required": [
+                  "approve",
+                  "reason"
+                ],
+                "properties": {
+                  "approve": {
+                    "type": "boolean"
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 500
+                  }
+                }
               }
             }
           }
         },
         "responses": {
-          "202": {
-            "description": "접수",
+          "200": {
+            "description": "결정 완료",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ScanJob"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "입력 또는 요청 오류",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "인증 필요",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
+                  "$ref": "#/components/schemas/Submission"
                 }
               }
             }
           },
           "403": {
-            "description": "권한 없음",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "description": "검토 권한 없음"
           },
           "409": {
-            "description": "상태·멱등키 충돌",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "검증 실패",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "요청 빈도 초과",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "503": {
-            "description": "연동 일시 중단",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
+            "description": "기존 결정과 충돌"
           }
         }
-      }
-    },
-    "/menu-scans/{jobId}": {
-      "get": {
-        "operationId": "getMenuScan",
-        "summary": "메뉴판 읽기 상태",
-        "parameters": [
-          {
-            "name": "jobId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "성공",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ScanJob"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "입력 또는 요청 오류",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "인증 필요",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "권한 없음",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "조회 가능한 리소스 없음",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "요청 빈도 초과",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/menu-boards/{photoId}": {
-      "put": {
-        "operationId": "uploadMenuBoard",
-        "summary": "검토용 메뉴판 한 장 업로드",
-        "parameters": [{"name":"photoId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],
-        "requestBody": {"required":true,"content":{"image/png":{"schema":{"type":"string","format":"binary"}}}},
-        "responses": {"201":{"description":"저장됨"},"200":{"description":"동일 사진 재시도"},"409":{"description":"교체 불가"}}
-      },
-      "get": {
-        "operationId": "getMenuBoard",
-        "summary": "작성자 또는 검토 중인 담당자의 메뉴판 조회",
-        "parameters": [{"name":"photoId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],
-        "responses": {"200":{"description":"메뉴판","content":{"image/png":{"schema":{"type":"string","format":"binary"}}}},"404":{"description":"조회 불가"}}
-      }
-    },
-    "/admin/menus": {
-      "get": {
-        "operationId": "getMenuQueue",
-        "summary": "검토 대기 중인 타인의 메뉴 제안 최대 20건",
-        "responses": {"200":{"description":"제안, 메뉴판 ID 및 투표 집계"},"403":{"description":"검토 권한 없음"}}
-      }
-    },
-    "/admin/menus/{candidateId}": {
-      "post": {
-        "operationId": "decideMenu",
-        "summary": "메뉴 승인 또는 반려",
-        "parameters": [
-          {"name":"candidateId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},
-          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":16,"maxLength":128}}
-        ],
-        "requestBody": {"required":true,"content":{"application/json":{"schema":{
-          "type":"object","required":["approve","reason"],"properties":{
-            "approve":{"type":"boolean"},"reason":{"type":"string","minLength":1,"maxLength":500}
-          }
-        }}}},
-        "responses": {"200":{"description":"결정 완료","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Submission"}}}},"403":{"description":"검토 권한 없음"},"409":{"description":"기존 결정과 충돌"}}
       }
     },
     "/menu-submissions": {
@@ -2816,115 +3811,6 @@
           },
           "403": {
             "description": "권한 없음",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "상태·멱등키 충돌",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "검증 실패",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "요청 빈도 초과",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/menu-submissions/{submissionId}/vote": {
-      "put": {
-        "operationId": "voteOnMenu",
-        "summary": "메뉴 후보 교차 검증",
-        "parameters": [
-          {
-            "name": "submissionId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/VoteRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "성공",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Submission"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "입력 또는 요청 오류",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "인증 필요",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "권한 없음",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "조회 가능한 리소스 없음",
             "content": {
               "application/json": {
                 "schema": {
@@ -3064,35 +3950,280 @@
             }
           }
         }
+      },
+      "get": {
+        "operationId": "listVisits",
+        "summary": "내 최근 방문 20건 또는 월별 달력 조회",
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[1-9][0-9]{3}-(0[1-9]|1[0-2])$"
+            },
+            "example": "2026-12",
+            "description": "생략하면 최근 방문과 월별 요약, 지정하면 해당 월 전체 방문과 리뷰 및 예산"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/RecentVisits"
+                    },
+                    {
+                      "$ref": "#/components/schemas/MonthVisits"
+                    }
+                  ]
+                },
+                "examples": {
+                  "recent": {
+                    "value": {
+                      "items": [
+                        {
+                          "id": "00000000-0000-4000-8000-000000000001",
+                          "storeName": "김치집",
+                          "recordedDate": "2026-12-13",
+                          "paidKrw": 8000
+                        }
+                      ],
+                      "monthSummary": {
+                        "month": "2026-12",
+                        "visitCount": 1,
+                        "paidKrw": 8000,
+                        "withAmount": 1
+                      },
+                      "previousMonths": []
+                    }
+                  },
+                  "calendar": {
+                    "value": {
+                      "items": [
+                        {
+                          "id": "00000000-0000-4000-8000-000000000001",
+                          "storeName": "김치집",
+                          "recordedDate": "2026-12-13",
+                          "paidKrw": 8000,
+                          "storeId": "00000000-0000-4000-8000-000000000002",
+                          "reviews": []
+                        }
+                      ],
+                      "budget": {
+                        "amount": null,
+                        "version": 0
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "잘못된 요청",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "로그인 필요",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "접근 권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "서비스 또는 저장소 이용 불가",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/receipts/{photoId}": {
       "put": {
-        "operationId":"uploadPrivateReceipt",
-        "summary":"비공개 영수증 업로드",
-        "parameters":[{"name":"photoId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],
-        "requestBody":{"required":true,"content":{"image/png":{"schema":{"type":"string","format":"binary"}}}},
-        "responses":{"201":{"description":"저장됨"},"200":{"description":"같은 사진 재시도"},"409":{"description":"이미 사용한 ID"}}
+        "operationId": "uploadPrivateReceipt",
+        "summary": "비공개 영수증 업로드",
+        "parameters": [
+          {
+            "name": "photoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "description": "비인터레이스 8비트 RGB/RGBA PNG, 각 변 최대 1024px, 전송 최대 5 MiB. 시범 저장소에는 추가 용량 제한이 있습니다.",
+          "content": {
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "같은 사진 재시도",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "status": {
+                      "const": "ready",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "status"
+                  ]
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "최초 저장",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "status": {
+                      "const": "ready",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "status"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "이미 사용한 ID"
+          }
+        }
       },
       "get": {
-        "operationId":"readPrivateReceipt",
-        "summary":"내 방문에 연결된 영수증 조회",
-        "parameters":[{"name":"photoId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],
-        "responses":{"200":{"description":"영수증","content":{"image/png":{"schema":{"type":"string","format":"binary"}}}},"404":{"description":"조회 불가"}}
+        "operationId": "readPrivateReceipt",
+        "summary": "내 방문에 연결된 영수증 조회",
+        "parameters": [
+          {
+            "name": "photoId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "영수증",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "조회 불가"
+          }
+        }
       }
     },
     "/visits/{visitId}": {
       "get": {
-        "operationId":"getOwnVisit",
-        "summary":"영수증 ID와 지출 버전을 포함한 내 방문 조회",
-        "parameters":[{"name":"visitId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}}],
-        "responses":{"200":{"description":"방문 상세","content":{"application/json":{"schema":{"$ref":"#/components/schemas/Visit"}}}},"404":{"description":"조회 불가"}}
+        "operationId": "getOwnVisit",
+        "summary": "영수증 ID와 지출 버전을 포함한 내 방문 조회",
+        "parameters": [
+          {
+            "name": "visitId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "방문 상세",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Visit"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "조회 불가"
+          }
+        }
       },
       "patch": {
         "operationId": "updateVisit",
         "summary": "개인 지출·영수증 수정",
         "parameters": [
-          {"name":"If-Match","in":"header","required":true,"description":"큰따옴표로 감싼 expenseVersion","schema":{"type":"string"}},
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "description": "큰따옴표로 감싼 expenseVersion",
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "name": "visitId",
             "in": "path",
@@ -3195,6 +4326,276 @@
             }
           }
         }
+      },
+      "put": {
+        "operationId": "replaceVisitDetails",
+        "summary": "내 방문 식당·날짜·메모 변경",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "visitId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Visit"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "잘못된 요청",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "로그인 필요",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "접근 권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "기록 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "이미 처리됐거나 버전 충돌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "식당 상태 변경",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "연결된 기록으로 변경 제한",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "서비스 또는 저장소 이용 불가",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483646
+                  },
+                  "storeId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "recordedDate": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "privateNote": {
+                    "type": "string",
+                    "maxLength": 500
+                  }
+                },
+                "required": [
+                  "version",
+                  "storeId",
+                  "recordedDate",
+                  "privateNote"
+                ]
+              }
+            }
+          }
+        },
+        "description": "version에 현재 expenseVersion을 사용합니다. 식당 변경은 canMove가 true일 때 가능합니다."
+      },
+      "delete": {
+        "operationId": "removeVisit",
+        "summary": "연결 이력이 없는 내 일반 방문 삭제",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "visitId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "deleted": {
+                      "type": "boolean",
+                      "const": true
+                    }
+                  },
+                  "required": [
+                    "deleted"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "잘못된 요청",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "로그인 필요",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "접근 권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "기록 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "이미 처리됐거나 버전 충돌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "423": {
+            "description": "연결된 기록으로 변경 제한",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "서비스 또는 저장소 이용 불가",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483646
+                  }
+                },
+                "required": [
+                  "version"
+                ]
+              }
+            }
+          }
+        },
+        "description": "JSON 본문의 version에 현재 expenseVersion을 보냅니다."
       }
     },
     "/visits/{visitId}/capture-token": {
@@ -3332,8 +4733,8 @@
           }
         },
         "responses": {
-          "202": {
-            "description": "접수",
+          "200": {
+            "description": "성공",
             "content": {
               "application/json": {
                 "schema": {
@@ -3750,84 +5151,21 @@
           }
         ],
         "responses": {
-          "204": {
-            "description": "완료"
-          },
-          "400": {
-            "description": "입력 또는 요청 오류",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "인증 필요",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "권한 없음",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "조회 가능한 리소스 없음",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "요청 빈도 초과",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/me/diary": {
-      "get": {
-        "operationId": "getDiary",
-        "summary": "나의 월간 기록과 지출",
-        "parameters": [
-          {
-            "name": "month",
-            "in": "query",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
-            }
-          }
-        ],
-        "responses": {
           "200": {
             "description": "성공",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Diary"
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    }
+                  },
+                  "required": [
+                    "id"
+                  ]
                 }
               }
             }
@@ -4107,13 +5445,38 @@
       "get": {
         "operationId": "getPublicReviewPhoto",
         "summary": "공개 리뷰 접근 권한 확인 후 음식 사진 조회",
-        "security": [{}, {"SupabaseBearer": []}],
+        "security": [
+          {},
+          {
+            "SupabaseBearer": []
+          }
+        ],
         "parameters": [
-          {"name": "reviewId", "in": "path", "required": true, "schema": {"type": "string", "format": "uuid"}}
+          {
+            "name": "reviewId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
         ],
         "responses": {
-          "200": {"description": "음식 사진", "content": {"image/png": {"schema": {"type": "string", "format": "binary"}}}},
-          "404": {"description": "조회 가능한 사진 없음"}
+          "200": {
+            "description": "음식 사진",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "조회 가능한 사진 없음"
+          }
         }
       }
     },
@@ -4129,14 +5492,23 @@
                 "schema": {
                   "type": "object",
                   "properties": {
-                    "items": {"type": "array", "items": {"$ref": "#/components/schemas/Profile"}}
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Profile"
+                      }
+                    }
                   },
-                  "required": ["items"]
+                  "required": [
+                    "items"
+                  ]
                 }
               }
             }
           },
-          "401": {"description": "인증 필요"}
+          "401": {
+            "description": "인증 필요"
+          }
         }
       }
     },
@@ -4151,7 +5523,14 @@
           }
         ],
         "parameters": [
-          {"name": "q", "in": "query", "schema": {"type": "string", "maxLength": 120}},
+          {
+            "name": "q",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "maxLength": 120
+            }
+          },
           {
             "name": "regionId",
             "in": "query",
@@ -5019,24 +6398,152 @@
       }
     },
     "/me/sanctions": {
-      "get": {"operationId":"getMySanctions","summary":"본인 조치와 이의 신청 결과 조회","responses":{"200":{"description":"본인 내역"}}}
+      "get": {
+        "operationId": "getMySanctions",
+        "summary": "본인 조치와 이의 신청 결과 조회",
+        "responses": {
+          "200": {
+            "description": "본인 내역",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Sanction"
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "/admin/appeals": {
-      "get": {"operationId":"getPendingAppeals","summary":"검토 대기 이의 신청","responses":{"200":{"description":"이의 신청 목록"}}}
+      "get": {
+        "operationId": "getPendingAppeals",
+        "summary": "검토 대기 이의 신청",
+        "responses": {
+          "200": {
+            "description": "이의 신청 목록",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Sanction"
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
     },
     "/admin/appeals/{appealId}/actions": {
       "post": {
-        "operationId":"decideAppeal",
-        "summary":"이의 신청 승인 또는 기각",
-        "parameters":[
-          {"name":"appealId","in":"path","required":true,"schema":{"type":"string","format":"uuid"}},
-          {"name":"Idempotency-Key","in":"header","required":true,"schema":{"type":"string","minLength":16,"maxLength":128}}
+        "operationId": "decideAppeal",
+        "summary": "이의 신청 승인 또는 기각",
+        "parameters": [
+          {
+            "name": "appealId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128
+            }
+          }
         ],
-        "requestBody":{"required":true,"content":{"application/json":{"schema":{
-          "type":"object","required":["action","reason","expectedVersion"],"additionalProperties":false,
-          "properties":{"action":{"enum":["accept","reject"]},"reason":{"type":"string","minLength":1,"maxLength":1000},"expectedVersion":{"type":"integer","minimum":1}}
-        }}}},
-        "responses":{"200":{"description":"처리 완료"},"409":{"description":"중복 또는 버전 충돌"}}
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "action",
+                  "reason",
+                  "expectedVersion"
+                ],
+                "additionalProperties": false,
+                "properties": {
+                  "action": {
+                    "enum": [
+                      "accept",
+                      "reject"
+                    ]
+                  },
+                  "reason": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  "expectedVersion": {
+                    "type": "integer",
+                    "minimum": 1
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "처리 완료",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "status": {
+                      "enum": [
+                        "accept",
+                        "reject"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "status"
+                  ]
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "중복 또는 버전 충돌"
+          }
+        }
       }
     },
     "/appeals": {
@@ -5154,7 +6661,17 @@
         "operationId": "listReports",
         "summary": "관리자 신고 대기열",
         "parameters": [
-          {"name":"status","in":"query","schema":{"type":"string","enum":["pending","closed"]}},
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "closed"
+              ]
+            }
+          },
           {
             "name": "cursor",
             "in": "query",
@@ -5345,6 +6862,1859 @@
           },
           "422": {
             "description": "검증 실패",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "요청 빈도 초과",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/visits/{visitId}/reviews": {
+      "get": {
+        "operationId": "listVisitReviews",
+        "summary": "내 방문의 삭제되지 않은 리뷰 조회",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "visitId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "menuName": {
+                            "type": "string"
+                          },
+                          "stars": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 5
+                          },
+                          "foodUploadId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "body": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "visibility": {
+                            "enum": [
+                              "private",
+                              "public"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "menuName",
+                          "stars",
+                          "foodUploadId",
+                          "id",
+                          "body",
+                          "visibility"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "items"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "잘못된 요청",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "로그인 필요",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "접근 권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "기록 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "서비스 또는 저장소 이용 불가",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/budget": {
+      "put": {
+        "operationId": "setMonthlyBudget",
+        "summary": "월별 식비 목표 설정 또는 해제",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Budget"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "잘못된 요청",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "로그인 필요",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "접근 권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "이미 처리됐거나 버전 충돌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "서비스 또는 저장소 이용 불가",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "month": {
+                    "type": "string",
+                    "pattern": "^[1-9][0-9]{3}-(0[1-9]|1[0-2])$"
+                  },
+                  "amount": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "maximum": 999999999
+                  },
+                  "version": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2147483646
+                  }
+                },
+                "required": [
+                  "month",
+                  "amount",
+                  "version"
+                ]
+              }
+            }
+          }
+        },
+        "description": "한국 시간 기준 1900년 1월부터 이번 달까지 허용합니다. amount가 null이면 해제합니다. 월별 달력의 budget.version을 사용합니다."
+      }
+    },
+    "/me/favorites": {
+      "get": {
+        "operationId": "getFavorites",
+        "summary": "내 즐겨찾기와 개인 메모 조회",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Favorites"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "잘못된 요청",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "로그인 필요",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "접근 권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "서비스 또는 저장소 이용 불가",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "setFavorite",
+        "summary": "즐겨찾기 추가 또는 해제",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Favorites"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "잘못된 요청",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "로그인 필요",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "접근 권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "이미 처리됐거나 버전 충돌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "서비스 또는 저장소 이용 불가",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "storeId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "saved": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "storeId",
+                  "saved"
+                ]
+              }
+            }
+          }
+        },
+        "description": "개인 기록이 있으면 해제 시 409 HAS_DETAILS를 반환합니다."
+      }
+    },
+    "/me/favorite-details": {
+      "put": {
+        "operationId": "setFavoriteDetails",
+        "summary": "방문 계획·태그·메모 수정 또는 해제",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Favorites"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "잘못된 요청",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "로그인 필요",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "접근 권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "이미 처리됐거나 버전 충돌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "서비스 또는 저장소 이용 불가",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "storeId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "plan": {
+                    "enum": [
+                      "saved",
+                      "want",
+                      "again"
+                    ]
+                  },
+                  "tags": {
+                    "type": "string",
+                    "maxLength": 100
+                  },
+                  "note": {
+                    "type": "string",
+                    "maxLength": 500
+                  },
+                  "revision": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "remove": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "storeId",
+                  "plan",
+                  "tags",
+                  "note",
+                  "revision",
+                  "remove"
+                ]
+              }
+            }
+          }
+        },
+        "description": "최신 revision을 사용합니다. remove가 true이면 개인 기록과 함께 즐겨찾기를 해제합니다."
+      }
+    },
+    "/stores": {
+      "post": {
+        "operationId": "registerStore",
+        "summary": "식당 직접 등록",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "address": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "address"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "잘못된 요청",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "로그인 필요",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "접근 권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "서비스 또는 저장소 이용 불가",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "address": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 240
+                  }
+                },
+                "required": [
+                  "name",
+                  "address"
+                ]
+              }
+            }
+          }
+        },
+        "description": "직접 등록이 허용된 환경에서만 사용합니다. 사진 심사가 필수이면 403을 반환합니다."
+      }
+    },
+    "/stores/{storeId}/menus": {
+      "get": {
+        "operationId": "getStoreMenus",
+        "summary": "식당 메뉴·가격 이력·제안 조회",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "storeId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreMenus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "잘못된 요청",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "로그인 필요",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "접근 권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "기록 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "서비스 또는 저장소 이용 불가",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "proposeStoreMenu",
+        "summary": "식당 메뉴 또는 가격 제안",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "storeId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128
+            },
+            "description": "priceKrw가 null이 아닌 경우 필수 (16~128자)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreMenus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "잘못된 요청",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "로그인 필요",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "접근 권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "기록 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "이미 처리됐거나 버전 충돌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "서비스 또는 저장소 이용 불가",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "priceKrw": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 0,
+                    "maximum": 2147483647
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/stores/{storeId}/menus/votes": {
+      "post": {
+        "operationId": "voteStoreMenu",
+        "summary": "다른 회원의 메뉴 제안에 의견 제출",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "storeId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreMenus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "잘못된 요청",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "로그인 필요",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "접근 권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "기록 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "이미 처리됐거나 버전 충돌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "서비스 또는 저장소 이용 불가",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "candidateId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "agrees": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "candidateId",
+                  "agrees"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "/food-photos/{photoId}": {
+      "get": {
+        "operationId": "getFoodPhoto",
+        "summary": "본인 음식 사진 조회",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "photoId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "비공개 PNG",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "잘못된 요청",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "로그인 필요",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "접근 권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "기록 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "서비스 또는 저장소 이용 불가",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "operationId": "uploadFoodPhoto",
+        "summary": "음식 사진 저장",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "photoId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "같은 사진 재시도",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "status": {
+                      "const": "ready",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "status"
+                  ]
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "최초 저장",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "status": {
+                      "const": "ready",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "status"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "잘못된 요청",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "로그인 필요",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "접근 권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "이미 처리됐거나 버전 충돌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "저장 한도 초과",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "서비스 또는 저장소 이용 불가",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "description": "비인터레이스 8비트 RGB/RGBA PNG, 각 변 최대 1024px, 전송 최대 5 MiB. 시범 저장소에는 추가 용량 제한이 있습니다.",
+          "content": {
+            "image/png": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "x-non-hosted-paths": {
+    "/uploads": {
+      "post": {
+        "operationId": "reserveUpload",
+        "summary": "첨부 업로드 예약",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "생성",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadSlot"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "입력 또는 요청 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "인증 필요",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "상태·멱등키 충돌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "검증 실패",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "요청 빈도 초과",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/uploads/{uploadId}/completion": {
+      "put": {
+        "operationId": "completeUpload",
+        "summary": "R2 객체 검증 요청",
+        "parameters": [
+          {
+            "name": "uploadId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "접수",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "입력 또는 요청 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "인증 필요",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "조회 가능한 리소스 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "상태·멱등키 충돌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "검증 실패",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "요청 빈도 초과",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/uploads/{uploadId}": {
+      "get": {
+        "operationId": "getUploadStatus",
+        "summary": "첨부 검증 상태",
+        "parameters": [
+          {
+            "name": "uploadId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadStatus"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "입력 또는 요청 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "인증 필요",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "조회 가능한 리소스 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "요청 빈도 초과",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me/diary": {
+      "get": {
+        "operationId": "getDiary",
+        "summary": "나의 월간 기록과 지출",
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Diary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "입력 또는 요청 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "인증 필요",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "조회 가능한 리소스 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "요청 빈도 초과",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/menu-scans": {
+      "post": {
+        "operationId": "scanMenu",
+        "summary": "메뉴판 AI 읽기 요청",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 16,
+              "maxLength": 128
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ScanRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "접수",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanJob"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "입력 또는 요청 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "인증 필요",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "상태·멱등키 충돌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "검증 실패",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "요청 빈도 초과",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "연동 일시 중단",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/menu-scans/{jobId}": {
+      "get": {
+        "operationId": "getMenuScan",
+        "summary": "메뉴판 읽기 상태",
+        "parameters": [
+          {
+            "name": "jobId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScanJob"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "입력 또는 요청 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "인증 필요",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "조회 가능한 리소스 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "요청 빈도 초과",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/menu-submissions/{submissionId}/vote": {
+      "put": {
+        "operationId": "voteOnMenu",
+        "summary": "메뉴 후보 교차 검증",
+        "parameters": [
+          {
+            "name": "submissionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Submission"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "입력 또는 요청 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "인증 필요",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "조회 가능한 리소스 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "상태·멱등키 충돌",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "검증 실패",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "요청 빈도 초과",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/me": {
+      "delete": {
+        "operationId": "deleteAccount",
+        "summary": "계정 삭제 접수",
+        "responses": {
+          "202": {
+            "description": "접수"
+          },
+          "400": {
+            "description": "입력 또는 요청 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "인증 필요",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "조회 가능한 리소스 없음",
             "content": {
               "application/json": {
                 "schema": {

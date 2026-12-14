@@ -1,21 +1,141 @@
 # API 및 서버 설계
 
-[OpenAPI 계약](../api/openapi.json)은 Flutter 앱·관리자 웹과 Workers API가 공유하는 초안입니다. 운영 URL은 환경별로 지정합니다.
+[OpenAPI 3.1 명세](../api/openapi.json)와 [운영 Worker 코드](../worker/supabase.mjs)를 함께 관리합니다. 아래 [요청 목록](#운영-worker-api-목록)은 운영용 코드가 처리하는 경로입니다. 외부 서비스 설정, 사진 저장소, SQL 적용 여부에 따라 요청이 제한될 수 있습니다.
+
+## 처음 읽는 예시 · 최근 방문 조회
+
+앱에서 **최근 방문 20건 → 목록 새로고침**을 누르면 로그인한 회원의 방문 목록을 요청합니다. 아래는 가상 데이터입니다. 토큰은 문서와 로그에 남기지 않습니다.
+
+```http
+GET /v1/visits HTTP/1.1
+Host: food-diary-visits.le850828.workers.dev
+Authorization: Bearer <사용자 액세스 토큰>
+```
+
+```json
+{
+  "items": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "storeName": "김치집",
+      "recordedDate": "2026-12-13",
+      "paidKrw": 8000
+    }
+  ],
+  "monthSummary": {"month": "2026-12", "visitCount": 1, "paidKrw": 8000, "withAmount": 1},
+  "previousMonths": []
+}
+```
+
+- **200** 최근 방문은 최대 20건이며 이번 달 요약은 전체 월 기록을 집계합니다. 금액 미입력은 `null`, 0원은 숫자 `0`입니다.
+- **월별 달력** `GET /v1/visits?month=2026-12`는 해당 월 전체를 반환합니다. 각 방문에는 식당 ID와 본인 리뷰 배열이 있고 예산 기능을 적용하면 응답에 `budget`이 포함됩니다.
+- **400** 잘못된 월 형식은 `VALIDATION_ERROR`입니다. **401** 로그인 토큰 없이 주소창에서 조회하면 `UNAUTHORIZED`입니다.
+- **상세와 리뷰** 목록의 id를 사용해 `GET /v1/visits/{visitId}`와 `GET /v1/visits/{visitId}/reviews`를 호출합니다. 사용자가 번호를 입력할 필요는 없습니다.
+
+## 문서 관리와 범위
+
+1. API를 추가·수정·삭제할 때 같은 변경에서 Worker, SQL 반환값, 앱 호출부와 OpenAPI의 메서드·경로·권한·헤더·본문·응답·오류를 대조합니다. 예제와 아래 설명도 함께 갱신합니다.
+2. `node scripts/api-index.mjs`로 목록을 다시 만듭니다. 자동 생성 구간 밖의 설명과 예제는 직접 관리합니다.
+3. `npm test`로 문서와 코드의 차이를 검사합니다. [경로 테스트](../verify/api-contract.test.mjs)는 로컬 모의 환경에서 GET·POST·PUT·PATCH·DELETE와 비회원 접근 여부를 확인합니다. 경로 선언 방식이 바뀌면 테스트도 갱신합니다. 본문과 응답 필드는 해당 기능별 테스트로 확인합니다.
+4. 실제 운영 데이터에 쓰기 요청을 보내지 않고 예제를 검증합니다. API 문서 변경과 운영 배포 여부는 [진행 현황](../PROGRESS.md)에 구분해 남깁니다.
+
+서버 주소의 `/v1`은 OpenAPI의 `servers`에 포함되어 있습니다. `/visit-check`와 `/visit-check/config`는 웹 진입·설정용입니다. 로컬 업로드와 다이어리, 메뉴 스캔 등 기존 비운영 설계는 명세의 `x-non-hosted-paths`에 보존했습니다. 회원 탈퇴는 확인 요청 후 `PUT /v1/me/withdrawal`, 메뉴 투표는 `POST /v1/stores/{storeId}/menus/votes`를 사용합니다.
+
+메뉴 제안에 가격을 포함하면 16~128자의 `Idempotency-Key`가 필요합니다. 가격 없는 메뉴 제안, 메뉴 투표 및 식당 직접 등록에는 필수가 아닙니다. 직접 등록 제한 환경에서는 사진 증빙을 포함한 식당 신청 절차를 따릅니다.
+
+<!-- api-index:start -->
+## 운영 Worker API 목록
+
+경로 51개 · HTTP 메서드별 요청 70개
+
+| 요청 | 기능 | 접근 | 성공 코드 |
+|---|---|---|---|
+| `GET /v1/admin/appeals` | 검토 대기 이의 신청 | 관리자 | 200 |
+| `POST /v1/admin/appeals/{appealId}/actions` | 이의 신청 승인 또는 기각 | 관리자 | 200 |
+| `GET /v1/admin/menus` | 검토 대기 중인 타인의 메뉴 제안 최대 20건 | 관리자 | 200 |
+| `POST /v1/admin/menus/{candidateId}` | 메뉴 승인 또는 반려 | 관리자 | 200 |
+| `GET /v1/admin/reports` | 관리자 신고 대기열 | 관리자 | 200 |
+| `POST /v1/admin/reports/{reportId}/actions` | 권한 있는 관리자 처리와 감사 기록 | 관리자 | 200 |
+| `GET /v1/admin/revisits` | 재방문 심사 대기 목록 | 관리자 | 200 |
+| `PUT /v1/admin/revisits/{visitId}` | 재방문 심사 결정 | 관리자 | 200 |
+| `GET /v1/admin/store-locations/{storeId}` | 식당 위치 조회 | 관리자 | 200 |
+| `PUT /v1/admin/store-locations/{storeId}` | 식당 위치 확정 | 관리자 | 200 |
+| `GET /v1/admin/store-submissions` | 식당 심사 및 이력 | 관리자 | 200 |
+| `PUT /v1/admin/store-submissions/{submissionId}` | 승인 또는 반려 | 관리자 | 200 |
+| `GET /v1/admin/stores` | 식당 변경 이력 최근 50건 | 관리자 | 200 |
+| `POST /v1/admin/stores/{storeId}` | 식당 중복 병합·주소 이전·폐업 처리 | 관리자 | 200 |
+| `POST /v1/appeals` | 제재 이의 제기 | 회원 | 202 |
+| `GET /v1/feed` | 공개 지역 피드 | 공개 | 200 |
+| `GET /v1/food-photos/{photoId}` | 본인 음식 사진 조회 | 회원 | 200 |
+| `PUT /v1/food-photos/{photoId}` | 음식 사진 저장 | 회원 | 200, 201 |
+| `GET /v1/me` | 내 프로필 조회 | 회원 | 200 |
+| `PUT /v1/me` | 프로필 저장 | 회원 | 200 |
+| `GET /v1/me/blocks` | 내가 차단한 회원 목록 | 회원 | 200 |
+| `PUT /v1/me/budget` | 월별 식비 목표 설정 또는 해제 | 회원 | 200 |
+| `PUT /v1/me/favorite-details` | 방문 계획·태그·메모 수정 또는 해제 | 회원 | 200 |
+| `GET /v1/me/favorites` | 내 즐겨찾기와 개인 메모 조회 | 회원 | 200 |
+| `PUT /v1/me/favorites` | 즐겨찾기 추가 또는 해제 | 회원 | 200 |
+| `GET /v1/me/progress` | XP·레벨·칭호·배지·미션 | 회원 | 200 |
+| `GET /v1/me/sanctions` | 본인 조치와 이의 신청 결과 조회 | 회원 | 200 |
+| `PUT /v1/me/withdrawal` | 다시 인증한 동일 회원의 탈퇴 처리 | 회원 | 202 |
+| `POST /v1/me/withdrawal-challenge` | 재인증 전 현재 세션에서 탈퇴 확인 요청 | 회원 | 200 |
+| `PUT /v1/members/{memberId}/block` | 차단 적용 | 회원 | 204 |
+| `DELETE /v1/members/{memberId}/block` | 차단 해제 | 회원 | 204 |
+| `PUT /v1/members/{memberId}/follow` | 팔로우 적용 | 회원 | 204 |
+| `DELETE /v1/members/{memberId}/follow` | 팔로우 해제 | 회원 | 204 |
+| `PUT /v1/menu-boards/{photoId}` | 검토용 메뉴판 한 장 업로드 | 회원 | 200, 201 |
+| `GET /v1/menu-boards/{photoId}` | 작성자 또는 검토 중인 담당자의 메뉴판 조회 | 회원 | 200 |
+| `POST /v1/menu-submissions` | 편집된 메뉴·가격 후보 등록 | 회원 | 202 |
+| `GET /v1/ranking-regions` | 하위 행정구역 조회 | 공개 | 200 |
+| `GET /v1/rankings` | 종합·지역 랭킹 | 공개 | 200 |
+| `PUT /v1/receipts/{photoId}` | 비공개 영수증 업로드 | 회원 | 200, 201 |
+| `GET /v1/receipts/{photoId}` | 내 방문에 연결된 영수증 조회 | 회원 | 200 |
+| `POST /v1/reports` | 신고 접수 | 회원 | 202 |
+| `POST /v1/reviews` | 음식 리뷰와 방문 보상 기록 | 회원 | 201 |
+| `GET /v1/reviews/{reviewId}` | 리뷰 상세 | 공개 | 200 |
+| `PATCH /v1/reviews/{reviewId}` | 리뷰 별점·한줄평 또는 공개 범위 수정 | 회원 | 200 |
+| `DELETE /v1/reviews/{reviewId}` | 리뷰 삭제 표시 | 회원 | 200 |
+| `GET /v1/reviews/{reviewId}/comments` | 공개 댓글 | 공개 | 200 |
+| `POST /v1/reviews/{reviewId}/comments` | 댓글 작성 | 회원 | 201 |
+| `PUT /v1/reviews/{reviewId}/like` | 좋아요 적용 | 회원 | 204 |
+| `DELETE /v1/reviews/{reviewId}/like` | 좋아요 해제 | 회원 | 204 |
+| `GET /v1/reviews/{reviewId}/photo` | 공개 리뷰 접근 권한 확인 후 음식 사진 조회 | 공개 | 200 |
+| `GET /v1/search` | 자체 DB 통합 검색 | 공개 | 200 |
+| `GET /v1/search/naver` | 네이버 지역 검색 일시 조회 | 공개 | 200 |
+| `GET /v1/store-evidence/{photoId}` | 간판 사진 조회 | 회원 | 200 |
+| `PUT /v1/store-evidence/{photoId}` | 간판 사진 저장 | 회원 | 200, 201 |
+| `GET /v1/store-submissions` | 내 식당 신청 내역 | 회원 | 200 |
+| `POST /v1/store-submissions` | 독립 수집 음식점 등록 또는 정보 수정 요청 | 회원 | 202 |
+| `POST /v1/stores` | 식당 직접 등록 | 회원 | 200 |
+| `GET /v1/stores/{storeId}` | 음식점 상세와 메뉴 | 공개 | 200 |
+| `GET /v1/stores/{storeId}/menus` | 식당 메뉴·가격 이력·제안 조회 | 회원 | 200 |
+| `POST /v1/stores/{storeId}/menus` | 식당 메뉴 또는 가격 제안 | 회원 | 200 |
+| `POST /v1/stores/{storeId}/menus/votes` | 다른 회원의 메뉴 제안에 의견 제출 | 회원 | 200 |
+| `POST /v1/visits` | 방문과 개인 지출 기록 생성 | 회원 | 201 |
+| `GET /v1/visits` | 내 최근 방문 20건 또는 월별 달력 조회 | 회원 | 200 |
+| `GET /v1/visits/{visitId}` | 영수증 ID와 지출 버전을 포함한 내 방문 조회 | 회원 | 200 |
+| `PATCH /v1/visits/{visitId}` | 개인 지출·영수증 수정 | 회원 | 200 |
+| `PUT /v1/visits/{visitId}` | 내 방문 식당·날짜·메모 변경 | 회원 | 200 |
+| `DELETE /v1/visits/{visitId}` | 연결 이력이 없는 내 일반 방문 삭제 | 회원 | 200 |
+| `POST /v1/visits/{visitId}/capture-token` | GPS 방문 증거용 촬영 시작 | 회원 | 201 |
+| `GET /v1/visits/{visitId}/reviews` | 내 방문의 삭제되지 않은 리뷰 조회 | 회원 | 200 |
+| `PUT /v1/visits/{visitId}/verification` | GPS 방문 인증 요청 | 회원 | 200 |
+<!-- api-index:end -->
+
+## 공통 규칙과 설계 배경
 
 - 인증은 Supabase 사용자 토큰의 서명·발급자·대상·만료를 검증한 뒤 subject로 식별합니다. 요청 본문의 사용자 ID에 권한을 부여하지 않습니다. 관리자 권한은 별도 역할로 확인합니다. 공개 조회에서도 차단·비공개·삭제 상태를 검사합니다.
 - POST 기록·방문·기여·신고의 멱등 키는 회원·경로·키를 기준으로 저장합니다. 같은 키와 같은 정규화된 요청의 재전송은 이전 결과를 반환하며, 다른 요청이면 409를 반환합니다. XP와 지출은 방문 단위로 처리합니다.
-- 업로드 예약의 최대 크기 10 MiB와 JPEG/PNG/WebP 허용은 PM 기본값입니다. 모바일은 HEIC 등 다른 유형을 허용 형식으로 변환합니다. 비공개 임시 경로에만 쓰고, 서버에서 크기·파일 형식·소유자·종류·지문을 확인합니다. 완료 후 서버 전용 고정 키로 옮겨 서명 URL 재사용으로 파일이 바뀌는 것을 방지합니다. 만료된 임시 파일은 주기적으로 정리합니다. 공개 사진 URL도 현재 리뷰 접근 권한을 충족해야 합니다.
+- 운영용 사진 전송은 종류별 PNG PUT 경로를 사용합니다. 업로드 예약과 서명 URL 방식은 별도 설계이며 아래 운영용 사진 전송과 구분합니다.
 - 음식 사진은 단일 `foodUploadId`를 받으며 `stars`의 소수·범위 초과를 요청 검증에서 거절합니다. 메뉴판 사진과 영수증은 별도 유형입니다. 방문 GPS 인증은 서버 발행의 짧은 수명 촬영 토큰을 사용합니다. 제시된 위치가 검증되지 않아도 일반 기록 전환이 가능합니다.
 - 자체 검색과 네이버 지역 검색은 별도 경로입니다. 네이버 검색 응답은 출처·원본 링크와 반환 순서·내용을 유지하여 표기합니다. 외부 결과를 DB, 검색 인덱스, 관리 대기열, 캐시 또는 로그에 저장하지 않는 것을 기본값으로 구현합니다. 직접 등록 양식은 네이버 결과에서 값이나 좌표를 복사하지 않습니다. [네이버 검색 API 약관](https://developers.naver.com/products/terms/) · [저장·재가공 FAQ](https://developers.naver.com/products/intro/faq/faq.md)
 - API 오류는 `code`, 사용자용 `message`, 추적용 `requestId` 및 해당 시 `field`를 반환합니다. 대표 오류 코드는 `VALIDATION_ERROR`, `UPLOAD_NOT_READY`, `PHOTO_DUPLICATE`, `VISIT_MISMATCH`, `IDEMPOTENCY_CONFLICT`, `RATE_LIMITED`, `PROVIDER_UNAVAILABLE`입니다. XP 일일 한도는 성공 응답의 `daily_limit`으로 표시합니다. 조회 권한이 없는 비공개 리소스는 404입니다.
 
-첫 구현은 업로드·방문·리뷰·XP·다이어리를 한 경로로 연결합니다. 이의 제기 결과, 음식점 병합, 관리자 대시보드의 상세 관리 API는 독립적인 운영 티켓에서 계약을 확장합니다.
+### 비공개 음식 사진
 
-### 비공개 음식 사진 개발 경로
+운영용 Worker에서는 동일 출처의 Worker를 통해 로그인한 사람만 `PUT /v1/food-photos/{uuid}`와 `GET /v1/food-photos/{uuid}`를 사용합니다. Worker가 Supabase Auth에서 소유자를 확인하고 R2 경로를 결정합니다. 클라이언트가 선택한 UUID는 재시도 시 유지합니다. PNG 전송 크기는 최대 5 MiB이며 서버는 RGB 또는 RGBA 8비트, 비인터레이스, 각 변 1,024픽셀 이내만 받습니다. 압축 해제 크기와 필터, 청크 CRC를 검사하고 부가 정보를 제거한 PNG를 다시 생성합니다. 처음 저장하면 201, 동일 결과 재시도는 200, 같은 경로의 다른 사진은 409입니다. 조회는 소유자 전용이며 응답을 캐시하지 않습니다.
 
-로컬 R2 검증에서는 동일 출처의 Worker를 통해 로그인한 사람만 `PUT /v1/food-photos/{uuid}`와 `GET /v1/food-photos/{uuid}`를 사용합니다. Worker가 Supabase Auth에서 소유자를 확인하고 R2 경로를 결정합니다. 클라이언트가 선택한 UUID는 재시도 시 유지합니다. PNG 전송 크기는 최대 5 MiB이며 서버는 RGB 또는 RGBA 8비트, 비인터레이스, 각 변 1,024픽셀 이내만 받습니다. 압축 해제 크기와 필터, 청크 CRC를 검사하고 부가 정보를 제거한 PNG를 다시 생성합니다. 처음 저장하면 201, 동일 결과 재시도는 200, 같은 경로의 다른 사진은 409입니다. 조회는 소유자 전용이며 응답을 캐시하지 않습니다.
-
-이 경로는 서명 URL 발급 전 개발용입니다. `FOOD_PHOTOS` 바인딩이 없으면 503을 반환합니다. 저장 결과의 SHA-256은 재생성한 PNG 바이트 기준이며 유사도는 [별도 검토](#신고된-공개-사진-비교)에만 사용합니다. 리뷰 등록 시 클라이언트가 보낸 해시 또는 경로를 신뢰하지 않습니다.
+시범 저장소와 `FOOD_PHOTOS` 바인딩을 모두 사용할 수 없으면 503을 반환합니다. 저장 결과의 SHA-256은 재생성한 PNG 바이트 기준이며 유사도는 [별도 검토](#신고된-공개-사진-비교)에만 사용합니다. 리뷰 등록 시 클라이언트가 보낸 해시 또는 경로를 신뢰하지 않습니다.
 
 ### 방문 리뷰와 XP
 
