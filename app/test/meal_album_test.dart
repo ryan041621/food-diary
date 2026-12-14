@@ -124,7 +124,11 @@ void main() {
                     'reviews': [
                       if (!edited)
                         {'menuName': 'Tea', 'foodUploadId': 'a', 'stars': 5},
-                      {'menuName': 'Cake', 'foodUploadId': 'b', 'stars': 4},
+                      {
+                        'menuName': 'Cake',
+                        'foodUploadId': 'b',
+                        'stars': edited ? 5 : 4,
+                      },
                       {'menuName': 'Milk', 'foodUploadId': 'c', 'stars': 3},
                     ],
                   },
@@ -184,6 +188,13 @@ void main() {
       await t.pageBack();
       await t.pumpAndSettle();
       expect(find.text('Tea'), findsNothing);
+      expect(find.text('사진 2장 · 방문 1건'), findsOneWidget);
+      await tap('5점');
+      expect(find.text('사진 1장 · 방문 1건'), findsOneWidget);
+      expect(find.text('Cake'), findsOneWidget);
+      expect(find.text('Milk'), findsNothing);
+      expect(find.text('Tea'), findsNothing);
+      await tap('전체');
       expect(find.text('사진 2장 · 방문 1건'), findsOneWidget);
       await tap('이전 달');
       expect(find.text('이 달에 저장한 음식 사진이 없어요.'), findsOneWidget);
