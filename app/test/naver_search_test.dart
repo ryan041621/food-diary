@@ -40,6 +40,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('출처 네이버'), findsOneWidget);
       expect(calls, 1);
+      expect(find.text('새 식당 등록'), findsNothing);
       if (status == 200) {
         expect(
           tester.getTopLeft(find.text('첫째')).dy,
@@ -57,6 +58,46 @@ void main() {
         );
         expect(find.text('첫째'), findsNothing);
       }
+    });
+  }
+
+  for (final status in [200, 429, 503]) {
+    testWidgets('member can start registration without results ($status)', (
+      t,
+    ) async {
+      final api = DiaryApi(
+        Uri.parse('https://worker.example'),
+        MockClient((r) async => http.Response('{"items":[]}', status)),
+      );
+      bool? result;
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () async {
+                  result = await Navigator.push<bool>(
+                    context,
+                    MaterialPageRoute<bool>(
+                      builder: (_) => NaverSearch(
+                        api: api,
+                        query: 'Cafe',
+                        canRegister: true,
+                      ),
+                    ),
+                  );
+                },
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.tap(find.text('open'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('새 식당 등록'));
+      await t.pumpAndSettle();
+      expect(result, isTrue);
     });
   }
 }

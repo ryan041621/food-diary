@@ -402,6 +402,33 @@ class _HostedVisitsState extends State<HostedVisits> {
     previousMonths = result['previousMonths'] == null ? null : objects(result['previousMonths']);
   }
 
+  final registrationName = GlobalKey();
+
+  void openRegistration(String initialName) {
+    if (!mounted || busy) return;
+    if (!registering) {
+      setState(() {
+        registering = true;
+        name.text = initialName;
+        address.clear();
+        message = '';
+      });
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final field = registrationName.currentContext;
+      if (mounted && field != null) Scrollable.ensureVisible(field, alignment: .15);
+    });
+  }
+
+  Future<void> openNaverSearch() async {
+    final term = query.text.trim();
+    final requested = await Navigator.push<bool>(context, MaterialPageRoute<bool>(
+      builder: (_) => NaverSearch(api: widget.api, query: term,
+        canRegister: true, useQueryAsName: true),
+    ));
+    if (requested == true) openRegistration(term);
+  }
+
   Future<void> register() async {
     if (name.text.trim().isEmpty || address.text.trim().isEmpty) {
       message = '식당 이름과 주소를 입력해 주세요.';
@@ -805,14 +832,13 @@ class _HostedVisitsState extends State<HostedVisits> {
           if(selected!=null&&savedId==null)const Text('방문 날짜를 확인해 주세요. 결제액은 나중에 입력해도 돼요.'),
           if(selected==null)...[
           storeSearch(),
-          NearbyButton(api:widget.api,onPick:busy?null:pickStore),
+          NearbyButton(api:widget.api,onPick:busy?null:pickStore,onRegister:()=>openRegistration('')),
           if(stores!=null || selected!=null)const SizedBox(height:10),
           if (stores?.isEmpty == true) const Text('검색된 식당이 없어요. 이름을 줄여 검색하거나 새 식당을 등록해 보세요.'),
           if (!busy && stores != null && query.text.trim().isNotEmpty)
             NaverMapButton(query.text),
           if (widget.api.naverEnabled && stores != null && query.text.trim().isNotEmpty)
-            TextButton(onPressed: busy ? null : () => Navigator.push(context, MaterialPageRoute<void>(
-              builder: (_) => NaverSearch(api: widget.api, query: query.text.trim()))),
+            TextButton(onPressed: busy ? null : openNaverSearch,
               child: const Text('네이버 지역 검색에서 따로 보기')),
           if (widget.api.reviewsEnabled && !widget.api.photoPilot) ...[
             TextButton(onPressed: busy ? null : () => Navigator.push(context, MaterialPageRoute<void>(
@@ -824,17 +850,16 @@ class _HostedVisitsState extends State<HostedVisits> {
               TextButton(onPressed: busy ? null : () => Navigator.push(context, MaterialPageRoute<void>(
                 builder: (_) => StoreRequests(api: widget.api, initialName: query.text.trim()))), child: const Text('새 식당 등록')),
           ] else if (stores != null && !registering)
-            TextButton(onPressed: busy ? null : () => setState(() {
-              registering = true;
-              name.text = query.text.trim();
-              address.clear();
-            }), child: const Text('새 식당 등록')),
+            TextButton(onPressed: busy ? null : () => openRegistration(query.text.trim()),
+              child: const Text('새 식당 등록')),
           if (registering) ...[
-            TextField(controller: name, enabled: !busy, maxLength: 120,
+            const Text('직접 확인한 식당 이름과 주소를 입력해 주세요.'),
+            TextField(key: registrationName, controller: name, enabled: !busy, maxLength: 120,
               decoration: const InputDecoration(labelText: '식당 이름')),
             TextField(controller: address, enabled: !busy, maxLength: 240,
               decoration: const InputDecoration(labelText: '식당 주소')),
             FilledButton(onPressed: busy ? null : () => run(register), child: const Text('등록하고 선택')),
+            TextButton(onPressed: busy ? null : () => setState(() {registering=false; message='';}), child: const Text('등록 취소')),
           ],
           if (stores?.isNotEmpty == true) Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Text('검색 결과 ${stores!.length}곳 · 방문한 식당을 눌러 선택하세요.')),
           for (final store in stores ?? <Json>[])

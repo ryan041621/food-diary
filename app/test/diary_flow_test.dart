@@ -204,4 +204,95 @@ void main() {
       expect(keys.whereType<String>(), hasLength(2));
     },
   );
+  for (final mode in ['direct', 'nearby', 'review']) {
+    testWidgets('Naver registration shortcut: $mode, no provider data copied', (
+      t,
+    ) async {
+      final writes = <Object>[];
+      var searches = 0;
+      await launch(
+        t,
+        MockClient((r) async {
+          switch (r.url.path) {
+            case '/visit-check/config':
+              return http.Response(
+                jsonEncode({
+                  ...jsonDecode(config) as Json,
+                  'naverEnabled': true,
+                  'photoPilot': mode != 'review',
+                }),
+                200,
+              );
+            case '/auth/v1/token':
+              return http.Response('{"access_token":"test"}', 200);
+            case '/v1/me':
+              return http.Response('{"id":"m","nickname":"Tester"}', 200);
+            case '/v1/me/favorites':
+              return http.Response('{"code":"SYNC_PENDING"}', 503);
+            case '/v1/me/progress':
+              return http.Response(
+                '{"xp":0,"level":1,"todaySlotsUsed":0,"nextLevelXp":51,"missions":[]}',
+                200,
+              );
+            case '/v1/visits':
+              return http.Response('{"items":[]}', 200);
+            case '/v1/search':
+              return http.Response('{"stores":[]}', 200);
+            case '/v1/search/naver':
+              searches++;
+              return http.Response(
+                '{"items":[{"title":"External","roadAddress":"Road","mapx":"1270000000","mapy":"375000000"}]}',
+                200,
+              );
+            case '/v1/stores':
+            case '/v1/store-submissions':
+              writes.add(jsonDecode(r.body));
+              return http.Response(
+                '{"id":"s","name":"My Cafe","address":"City"}',
+                201,
+              );
+            default:
+              throw StateError(r.url.path);
+          }
+        }),
+      );
+      await tap(t, '로그인');
+      Finder field(String name) => find.widgetWithText(TextField, name);
+      String value(String name) =>
+          t.widget<TextField>(field(name)).controller!.text;
+      if (mode == 'nearby') {
+        await tap(t, '내 주변 식당 찾기');
+        await t.enterText(field('동네와 음식 이름'), 'City food');
+        await tap(t, '네이버 지역 검색');
+      } else {
+        await t.enterText(field('식당 이름, 주소, 메뉴 또는 가격'), 'Cafe');
+        await tap(t, '방문한 식당 선택');
+        await tap(t, '네이버 지역 검색에서 따로 보기');
+      }
+      expect(find.text('External'), findsOneWidget);
+      await tap(t, '새 식당 등록');
+      expect(value('식당 이름'), mode == 'nearby' ? '' : 'Cafe');
+      expect(value('식당 주소'), isEmpty);
+      expect(writes, isEmpty);
+      if (mode == 'review') {
+        expect(value('식당 위도'), isEmpty);
+        expect(value('식당 경도'), isEmpty);
+        await t.pageBack();
+        await t.pumpAndSettle();
+        expect(find.text('External'), findsOneWidget);
+      } else {
+        expect(field('식당 이름').hitTestable(), findsOneWidget);
+        await tap(t, '등록하고 선택');
+        expect(writes, isEmpty);
+        await t.enterText(field('식당 이름'), 'My Cafe');
+        await t.enterText(field('식당 주소'), 'City');
+        await tap(t, '등록하고 선택');
+        expect(writes, [
+          {'name': 'My Cafe', 'address': 'City'},
+        ]);
+        expect(find.textContaining('선택한 식당 · My Cafe'), findsOneWidget);
+      }
+      expect(searches, 1);
+    });
+  }
 }

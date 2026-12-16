@@ -1,4 +1,5 @@
 import 'diary_navigation.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
@@ -16,8 +17,10 @@ class NearbyButton extends StatelessWidget {
     required this.api,
     required this.onPick,
     this.guest = false,
+    this.onRegister,
   });
   final DiaryApi api;
+  final VoidCallback? onRegister;
   final bool guest;
   final ValueChanged<Json>? onPick;
   @override
@@ -30,7 +33,8 @@ class NearbyButton extends StatelessWidget {
             final store = await Navigator.push<Json>(
               context,
               MaterialPageRoute(
-                builder: (_) => Nearby(api: api, guest: guest),
+                builder: (_) =>
+                    Nearby(api: api, guest: guest, onRegister: onRegister),
               ),
             );
             if (context.mounted && store != null) onPick?.call(store);
@@ -39,8 +43,15 @@ class NearbyButton extends StatelessWidget {
 }
 
 class Nearby extends StatefulWidget {
-  const Nearby({super.key, required this.api, this.guest = false, this.locate});
+  const Nearby({
+    super.key,
+    required this.api,
+    this.guest = false,
+    this.onRegister,
+    this.locate,
+  });
   final DiaryApi api;
+  final VoidCallback? onRegister;
   final bool guest;
   final Future<StorePosition?> Function()? locate;
   @override
@@ -115,15 +126,24 @@ class _NearbyState extends State<Nearby> {
     }
   }
 
-  void keyword() {
+  Future<void> keyword() async {
     final term = query.text.trim();
-    if (term.isNotEmpty)
-      Navigator.push(
-        context,
-        MaterialPageRoute<void>(
-          builder: (_) => NaverSearch(api: widget.api, query: term),
+    if (term.isEmpty) return;
+    final register = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute<bool>(
+        builder: (_) => NaverSearch(
+          api: widget.api,
+          query: term,
+          canRegister: !widget.guest && widget.onRegister != null,
         ),
-      );
+      ),
+    );
+    if (mounted && register == true) {
+      final openForm = widget.onRegister;
+      Navigator.pop(context);
+      openForm?.call();
+    }
   }
 
   @override

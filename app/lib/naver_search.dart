@@ -1,4 +1,5 @@
 import 'diary_navigation.dart';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
@@ -7,6 +8,7 @@ import 'naver_map.dart';
 import 'naver_frame_stub.dart'
     if (dart.library.js_interop) 'naver_frame_web.dart';
 import 'store_position.dart';
+import 'store_requests.dart';
 import 'store_position_stub.dart'
     if (dart.library.js_interop) 'store_position_web.dart';
 import 'external_stub.dart' if (dart.library.js_interop) 'external_web.dart';
@@ -17,10 +19,14 @@ class NaverSearch extends StatefulWidget {
     required this.api,
     required this.query,
     this.locate,
+    this.canRegister = false,
+    this.useQueryAsName = false,
   });
   final Future<StorePosition?> Function()? locate;
   final DiaryApi api;
   final String query;
+  final bool canRegister;
+  final bool useQueryAsName;
 
   @override
   State<NaverSearch> createState() => _NaverSearchState();
@@ -75,6 +81,27 @@ class _NaverSearchState extends State<NaverSearch> {
         : SelectableText('$label · $uri');
   }
 
+  // Only the user's own search term can seed a form, never a provider item.
+  Widget registerButton() => OutlinedButton.icon(
+    icon: const Icon(Icons.add),
+    label: const Text('새 식당 등록'),
+    onPressed: () {
+      if (widget.api.reviewsEnabled && !widget.api.photoPilot) {
+        Navigator.push(
+          context,
+          MaterialPageRoute<void>(
+            builder: (_) => StoreRequests(
+              api: widget.api,
+              initialName: widget.useQueryAsName ? widget.query : '',
+            ),
+          ),
+        );
+      } else {
+        Navigator.pop(context, true);
+      }
+    },
+  );
+
   Widget row(Json item, int index, MapPoint? point) {
     String plain(String key) => (item[key] as String? ?? '')
         .replaceAll(RegExp(r'</?b>', caseSensitive: false), '')
@@ -106,6 +133,7 @@ class _NaverSearchState extends State<NaverSearch> {
               Text('직선거리 ${distanceLabel(current!, point)}'),
             link('원본 링크', plain('link')),
             NaverMapButton(plain('title')),
+            if (widget.canRegister) registerButton(),
           ],
         ),
       ),
@@ -169,6 +197,10 @@ class _NaverSearchState extends State<NaverSearch> {
               else
                 for (final (index, item) in items.indexed)
                   row(item, index, points[index]),
+              if (widget.canRegister &&
+                  items.isEmpty &&
+                  (snapshot.hasError || snapshot.hasData))
+                registerButton(),
               OutlinedButton(
                 onPressed: () => Navigator.pop(context),
                 child: const Text('등록된 식당 목록으로 돌아가기'),
