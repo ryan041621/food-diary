@@ -63,10 +63,17 @@ let failed = false, picking = false;
 function notifyPicker(value) {
   window.parent.postMessage('food-location:' + value, new URL(location.href).origin);
 }
-function startPicker(maps, center) {
+function startPicker(maps, center, reference) {
   const map = new maps.Map('map', {
-    center: center || new maps.LatLng(36.3, 127.8), zoom: center ? 11 : 7, zoomControl: true
+    center: center || new maps.LatLng(36.3, 127.8), zoom: reference ? 18 : center ? 11 : 7, zoomControl: true
   });
+  // A search hint can never be applied without a separate tap on the map.
+  let hint = reference ? new maps.Marker({
+    map, position:center, clickable:false, icon:{
+      content:'<span style="display:block;pointer-events:none;width:16px;height:16px;border-radius:50%;border:3px solid white;background:#1565c0;box-shadow:0 0 0 2px #1565c0"></span>',
+      anchor:new maps.Point(11,11)
+    }
+  }) : null;
   let marker;
   maps.Event.addListener(map, 'click', event => {
     if (failed || !event.coord) return;
@@ -81,6 +88,7 @@ function startPicker(maps, center) {
       map.setZoom(Math.min(16, map.getZoom() + 3));
       return;
     }
+    if (hint) { hint.setMap(null); hint=null; }
     if (marker) marker.setPosition(event.coord);
     else marker = new maps.Marker({map, position: event.coord});
     notifyPicker(lat.toFixed(6) + ',' + lon.toFixed(6));
@@ -96,7 +104,7 @@ window.navermap_authFailure = fail;
 const timer = setTimeout(fail, 10000);
 try {
   if (window.top === window) throw Error();
-  const {key, points, selectable, picker} = JSON.parse(decodeURIComponent(location.hash.slice(1)));
+  const {key, points, selectable, picker, reference} = JSON.parse(decodeURIComponent(location.hash.slice(1)));
   if (!/^[A-Za-z0-9_-]{1,80}$/.test(key) || !Array.isArray(points) ||
       (picker === true ? (selectable === true || points.length > 1 || points.includes(null))
                        : (points.length > 5 || !points.some(Boolean))) ||
@@ -105,6 +113,7 @@ try {
     throw Error();
   }
   picking = picker === true;
+  if (reference === true && (!picking || points.length !== 1)) throw Error();
   if (selectable === true) {
     document.getElementById('map').addEventListener('click', event => {
       const pin = event.target.closest('button.food-pin');
@@ -124,7 +133,7 @@ try {
       const maps = window.naver.maps;
       const positions = points.map(p => p && new maps.LatLng(...p));
       if (picking) {
-        startPicker(maps, positions[0]);
+        startPicker(maps, positions[0], reference === true);
         clearTimeout(timer);
         if (!failed) statusBox.hidden = true;
         return;

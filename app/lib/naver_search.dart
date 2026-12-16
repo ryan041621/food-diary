@@ -11,7 +11,7 @@ import 'store_position.dart';
 import 'store_requests.dart';
 import 'store_position_stub.dart'
     if (dart.library.js_interop) 'store_position_web.dart';
-import 'external_stub.dart' if (dart.library.js_interop) 'external_web.dart';
+import 'naver_result.dart';
 
 class NaverSearch extends StatefulWidget {
   const NaverSearch({
@@ -64,23 +64,6 @@ class _NaverSearchState extends State<NaverSearch> {
     });
   }
 
-  Widget link(String label, String raw) {
-    final uri = Uri.tryParse(raw);
-    if (uri == null ||
-        uri.scheme != 'https' ||
-        uri.host.isEmpty ||
-        uri.userInfo.isNotEmpty ||
-        raw.contains('\\')) {
-      return const SizedBox.shrink();
-    }
-    return kIsWeb
-        ? TextButton(
-            onPressed: () => openExternal(uri),
-            child: Text('$label · ${uri.host} ↗'),
-          )
-        : SelectableText('$label · $uri');
-  }
-
   // Only the user's own search term can seed a form, never a provider item.
   Widget registerButton() => OutlinedButton.icon(
     icon: const Icon(Icons.add),
@@ -103,13 +86,7 @@ class _NaverSearchState extends State<NaverSearch> {
   );
 
   Widget row(Json item, int index, MapPoint? point) {
-    String plain(String key) => (item[key] as String? ?? '')
-        .replaceAll(RegExp(r'</?b>', caseSensitive: false), '')
-        .replaceAll('&amp;', '&')
-        .replaceAll('&lt;', '<')
-        .replaceAll('&gt;', '>')
-        .replaceAll('&quot;', '"')
-        .replaceAll('&#39;', "'");
+    String plain(String key) => naverText(item, key);
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -131,7 +108,7 @@ class _NaverSearchState extends State<NaverSearch> {
               if (plain(field).isNotEmpty) Text(plain(field)),
             if (point != null && current != null)
               Text('직선거리 ${distanceLabel(current!, point)}'),
-            link('원본 링크', plain('link')),
+            naverSourceLink('원본 링크', plain('link')),
             NaverMapButton(plain('title')),
             if (widget.canRegister) registerButton(),
           ],

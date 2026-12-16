@@ -15,6 +15,7 @@ Widget naverFrame(
   List<MapPoint?> points, {
   ValueChanged<int>? onSelect,
   ValueChanged<MapPoint?>? onPick,
+  bool reference = false,
 }) {
   final source = Uri(
     path: '/naver-map.html',
@@ -22,6 +23,7 @@ Widget naverFrame(
       'key': _key,
       if (onSelect != null) 'selectable': true,
       if (onPick != null) 'picker': true,
+      if (onPick != null && reference) 'reference': true,
       'points': [
         for (final p in points)
           if (p == null) null else [p.lat, p.lon],

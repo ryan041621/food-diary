@@ -182,7 +182,12 @@ class _StoreLocationState extends State<StoreLocation> {
             ),
             if (busy) const LinearProgressIndicator(),
             if (current != null) ...[
+              if (widget.api.naverEnabled)
+                const Text('지도를 열면 등록된 상호로 네이버 지역 검색을 한 번 실행해요.'),
               StoreMapButton(
+                api: widget.api,
+                storeName: () => widget.store['name'] as String? ?? '',
+                autoSearch: true,
                 address: () => widget.store['address'] as String? ?? '',
                 mapBuilder: widget.mapBuilder,
                 onApply: busy

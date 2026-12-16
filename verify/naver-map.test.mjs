@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const html = await readFile(new URL('../app/web/naver-map.html', import.meta.url), 'utf8');
 const script = new vm.Script(html.match(/<script>([^]*?)<\/script>/)[1]);
 
-function render(points, selectable = false, picker = false) {
+function render(points, selectable = false, picker = false, reference = false) {
   const status = {}, markers = [];
   let loader, timeout;
   const events = {};
@@ -26,7 +26,7 @@ function render(points, selectable = false, picker = false) {
     Marker: class {constructor(options){this.options=options;markers.push(options);} setPosition(p){this.options.position=p;} setMap(map){this.options.map=map;}},
   }}};
   script.runInNewContext({
-    URL, location:{href:'https://app.example/naver-map.html',hash:'#'+encodeURIComponent(JSON.stringify({key:'demo',points,selectable,picker}))},
+    URL, location:{href:'https://app.example/naver-map.html',hash:'#'+encodeURIComponent(JSON.stringify({key:'demo',points,selectable,picker,reference}))},
     document:{getElementById:()=>status, createElement:()=>({}), head:{appendChild(s){loader=s;}}},
     requestAnimationFrame(fn){events.frame=fn;return 1;}, window, setTimeout(fn){timeout=fn;}, clearTimeout(){},
   });
@@ -132,4 +132,20 @@ test('picker requires a close view and uses one movable pin, independent of sear
   tap(37,127);
   assert.equal(messages.at(-1)[0],'food-location:clear');
   assert.match(status.textContent,/직접 입력/);
+});
+
+test('search reference zooms in but only a fresh map tap can pick a location',()=>{
+  assert.equal(render([],false,true,true).loader,undefined);
+  assert.equal(render([[37,127]],false,false,true).loader,undefined);
+  const {status,loader,markers,events,messages}=render([[37,127]],false,true,true);
+  loader.onload();
+  assert.equal(status.zoom,18);
+  assert.equal(markers.length,1);
+  assert.equal(markers[0].clickable,false);
+  assert.equal(markers[0].position.lat,37);
+  assert.deepEqual(messages,[]);
+  events.click({coord:{lat:()=>37.001,lng:()=>127.002}});
+  assert.equal(markers[0].map,null);
+  assert.equal(markers.length,2);
+  assert.deepEqual(messages,[['food-location:37.001000,127.002000','https://app.example']]);
 });

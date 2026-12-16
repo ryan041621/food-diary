@@ -212,6 +212,8 @@ class _StoreRequestsState extends State<StoreRequests> {
               for (int i = 0; i < 4; i++) ...[
                 if (i == 2)
                   StoreMapButton(
+                    api: widget.api,
+                    storeName: () => fields.first.text,
                     address: () => fields[1].text,
                     onApply: busy
                         ? null

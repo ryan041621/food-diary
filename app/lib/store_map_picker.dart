@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'diary_api.dart';
+import 'naver_result.dart';
 import 'naver_frame_stub.dart'
     if (dart.library.js_interop) 'naver_frame_web.dart';
 import 'naver_map.dart';
@@ -21,6 +23,24 @@ MapPoint? regionCenter(String address) {
   return prefix.length >= 2 ? centers[prefix.substring(0, 2)] : null;
 }
 
+// A unique building match can position the view, never the editable pin.
+bool matchesStoreAddress(String address, Json row) {
+  String normalize(String value) => value
+      .trim()
+      .replaceFirstMapped(
+        RegExp(r'^(서울|인천|부산|대구|광주|울산|대전)(특별시|광역시|시)?\s+'),
+        (m) => '${m[1]} ',
+      )
+      .replaceFirst(RegExp(r'[,\s]+(?:지하\s*)?\d+층(?:\s.*)?$'), '')
+      .replaceAll(RegExp(r'\s+'), ' ');
+  final target = normalize(address);
+  if (!RegExp(r'\S+\s+\d+(?:-\d+)?$').hasMatch(target)) return false;
+  return [
+    'roadAddress',
+    'address',
+  ].any((key) => normalize(naverText(row, key)) == target);
+}
+
 typedef PickerMap = Widget Function(
   MapPoint? center,
   ValueChanged<MapPoint?> change,
@@ -29,10 +49,16 @@ typedef PickerMap = Widget Function(
 class StoreMapButton extends StatelessWidget {
   const StoreMapButton({
     super.key,
+    required this.api,
+    required this.storeName,
+    this.autoSearch = false,
     required this.address,
     required this.onApply,
     this.mapBuilder,
   });
+  final DiaryApi api;
+  final bool autoSearch;
+  final String Function() storeName;
   final String Function() address;
   final ValueChanged<MapPoint>? onApply;
   final PickerMap? mapBuilder;
@@ -49,12 +75,18 @@ class StoreMapButton extends StatelessWidget {
               FocusManager.instance.primaryFocus?.unfocus();
               // A web dialog barrier can intercept iframe taps with semantics on.
               final label = address().trim();
+              final name = storeName().trim();
               final point = await Navigator.push<MapPoint>(
                 context,
                 MaterialPageRoute<MapPoint>(
                   fullscreenDialog: true,
-                  builder: (_) =>
-                      _Picker(address: label, mapBuilder: mapBuilder),
+                  builder: (_) => _Picker(
+                    api: api,
+                    storeName: name,
+                    autoSearch: autoSearch,
+                    address: label,
+                    mapBuilder: mapBuilder,
+                  ),
                 ),
               );
               if (context.mounted && point != null) onApply?.call(point);
@@ -64,7 +96,16 @@ class StoreMapButton extends StatelessWidget {
 }
 
 class _Picker extends StatefulWidget {
-  const _Picker({required this.address, required this.mapBuilder});
+  const _Picker({
+    required this.api,
+    required this.storeName,
+    required this.autoSearch,
+    required this.address,
+    required this.mapBuilder,
+  });
+  final DiaryApi api;
+  final String storeName;
+  final bool autoSearch;
   final String address;
   final PickerMap? mapBuilder;
   @override
@@ -72,52 +113,251 @@ class _Picker extends StatefulWidget {
 }
 
 class _PickerState extends State<_Picker> {
+  late final query = TextEditingController(text: widget.storeName);
+  List<Json> results = const [];
+  Json? reference;
+  String? feedback;
+  bool searching = false, expanded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.autoSearch &&
+        widget.api.naverEnabled &&
+        query.text.isNotEmpty &&
+        query.text.length <= 120) {
+      search();
+    }
+  }
+
+  @override
+  void dispose() {
+    query.dispose();
+    super.dispose();
+  }
+
+  Future<void> search() async {
+    final term = query.text.trim();
+    if (searching) return;
+    if (term.isEmpty || term.length > 120) {
+      setState(() => feedback = '상호 또는 주소를 1–120자로 입력해 주세요.');
+      return;
+    }
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {
+      searching = true;
+      point = null;
+      reference = null;
+      feedback = null;
+      results = const [];
+      expanded = false;
+    });
+    try {
+      final data = await widget.api
+          .get('/search/naver?q=${Uri.encodeQueryComponent(term)}')
+          .timeout(const Duration(seconds: 9));
+      if (!mounted) return;
+      results = objects(data['items']);
+      final matches = results
+          .where(
+            (r) =>
+                naverPoint(r) != null && matchesStoreAddress(widget.address, r),
+          )
+          .toList();
+      if (matches.length == 1) {
+        reference = matches.single;
+      } else if (results.isEmpty) {
+        feedback = '검색 결과가 없어요. 동네와 상호로 다시 검색하거나 지도를 직접 선택하세요.';
+      } else {
+        expanded = true;
+      }
+    } catch (error) {
+      feedback = error is ApiFailure && error.status == 429
+          ? '네이버 검색 한도에 도달했어요. 지도를 직접 선택하세요.'
+          : '검색에 실패했어요. 다시 검색하거나 지도를 직접 선택하세요.';
+    } finally {
+      if (mounted) setState(() => searching = false);
+    }
+  }
+
+  Widget candidate(Json row) {
+    final enabled = naverPoint(row) != null;
+    return Card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          ListTile(
+            title: Text(naverText(row, 'title')),
+            subtitle: Text(
+              [
+                for (final key in ['roadAddress', 'address'])
+                  if (naverText(row, key).isNotEmpty) naverText(row, key),
+                if (!enabled) '위치 정보 없음',
+              ].join('\n'),
+            ),
+            trailing: enabled ? const Icon(Icons.map_outlined) : null,
+            onTap: !enabled
+                ? null
+                : () {
+                    FocusManager.instance.primaryFocus?.unfocus();
+                    setState(() {
+                      point = null;
+                      reference = row;
+                      expanded = false;
+                    });
+                  },
+          ),
+          naverSourceLink('원본 링크', naverText(row, 'link')),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> searchControls() => [
+    const SizedBox(height: 10),
+    TextField(
+      controller: query,
+      enabled: !searching,
+      textInputAction: TextInputAction.search,
+      maxLength: 120,
+      onSubmitted: (_) => search(),
+      decoration: InputDecoration(
+        labelText: '네이버 지역 검색 · 상호 또는 주소',
+        counterText: '',
+        suffixIcon: IconButton(
+          tooltip: '위치 검색',
+          icon: const Icon(Icons.search),
+          onPressed: searching ? null : search,
+        ),
+      ),
+    ),
+    if (searching) ...[
+      const LinearProgressIndicator(),
+      const Text('식당 위치를 찾고 있어요.'),
+    ],
+    if (feedback != null) ...[
+      Text(feedback!),
+      if (widget.storeName.isNotEmpty && query.text.trim() != widget.storeName)
+        TextButton(
+          onPressed: () {
+            query.text = widget.storeName;
+            search();
+          },
+          child: const Text('식당 이름으로 다시 검색'),
+        ),
+    ],
+    if (results.isNotEmpty) ...[
+      TextButton(
+        onPressed: () => setState(() {
+          expanded = !expanded;
+          point = null;
+        }),
+        child: Text(
+          '네이버 지역 검색 ${results.length}건 · ${expanded ? "목록 접기" : "목록 보기"}',
+        ),
+      ),
+      if (expanded) ...[
+        const Text('주소를 확인하고 지도를 이동할 장소를 선택하세요.'),
+        for (final row in results) candidate(row),
+      ] else if (reference case final row?) ...[
+        Text(
+          naverText(row, 'title'),
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        Text(
+          naverText(row, 'roadAddress').isNotEmpty
+              ? naverText(row, 'roadAddress')
+              : naverText(row, 'address'),
+        ),
+        naverSourceLink('원본 링크', naverText(row, 'link')),
+      ],
+    ],
+  ];
+
   MapPoint? point;
   void change(MapPoint? next) {
-    if (mounted) setState(() => point = next);
+    if (mounted && !searching) setState(() => point = next);
   }
 
   @override
   Widget build(BuildContext context) {
-    final center = regionCenter(widget.address);
+    final center = reference == null
+        ? regionCenter(widget.address)
+        : naverPoint(reference!);
     final selected = point;
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
-            child: ListView(
-              shrinkWrap: true,
-              padding: const EdgeInsets.all(16),
-              children: [
-                Text('식당 위치 선택', style: Theme.of(context).textTheme.titleLarge),
-                if (widget.address.isNotEmpty) Text(widget.address),
-                const SizedBox(height: 8),
-                const Text('동네를 눌러 확대하고 식당 입구를 눌러 핀을 놓으세요. 다른 곳을 누르면 핀이 이동해요.'),
-                const SizedBox(height: 12),
-                widget.mapBuilder?.call(center, change) ??
-                    naverFrame([if (center != null) center], onPick: change),
-                const SizedBox(height: 12),
-                Semantics(
-                  container: true,
-                  liveRegion: true,
-                  child: Text(
-                    selected == null
-                        ? '직접 확인한 식당 위치에 핀을 놓아 주세요.'
-                        : '위도 ${selected.lat.toStringAsFixed(6)} · 경도 ${selected.lon.toStringAsFixed(6)}',
-                  ),
-                ),
-                FilledButton(
+      bottomNavigationBar: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('취소'),
+              ),
+              const SizedBox(width: 12),
+              Flexible(
+                child: FilledButton(
                   onPressed: selected == null
                       ? null
                       : () => Navigator.pop(context, selected),
                   child: const Text('이 위치 사용'),
                 ),
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('취소'),
-                ),
-              ],
+              ),
+            ],
+          ),
+        ),
+      ),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 600),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    '식당 위치 선택',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
+                  if (widget.address.isNotEmpty)
+                    Text('식당 주소 · ${widget.address}'),
+                  if (widget.api.naverEnabled) ...searchControls(),
+                  if (!searching && !expanded) ...[
+                    const SizedBox(height: 8),
+                    if (reference == null)
+                      const Text(
+                        '동네를 눌러 확대하고 식당 입구를 눌러 핀을 놓으세요. 다른 곳을 누르면 핀이 이동해요.',
+                      )
+                    else
+                      Text(
+                        selected == null
+                            ? '파란 점은 검색 위치예요. 식당 입구를 직접 눌러 핀을 놓으세요.'
+                            : '식당 입구를 다시 누르면 핀이 이동해요.',
+                      ),
+                    const SizedBox(height: 12),
+                    widget.mapBuilder?.call(center, change) ??
+                        naverFrame(
+                          [if (center != null) center],
+                          onPick: change,
+                          reference: reference != null,
+                        ),
+                    const SizedBox(height: 12),
+                    Semantics(
+                      container: true,
+                      liveRegion: true,
+                      child: Text(
+                        selected == null
+                            ? '직접 확인한 식당 위치에 핀을 놓아 주세요.'
+                            : '위도 ${selected.lat.toStringAsFixed(6)} · 경도 ${selected.lon.toStringAsFixed(6)}',
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ),
           ),
         ),

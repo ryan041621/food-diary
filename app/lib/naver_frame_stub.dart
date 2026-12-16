@@ -7,4 +7,5 @@ Widget naverFrame(
   List<MapPoint?> points, {
   ValueChanged<int>? onSelect,
   ValueChanged<MapPoint?>? onPick,
+  bool reference = false,
 }) => const SizedBox.shrink();
