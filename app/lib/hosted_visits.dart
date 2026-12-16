@@ -43,6 +43,23 @@ class HostedVisits extends StatefulWidget {
 }
 
 class _HostedVisitsState extends State<HostedVisits> {
+  late final destinations = DiaryDestinations(
+    available: () => mounted && signedIn && profile != null && !editing,
+    open: (section) {
+      if (section == null) {
+        jumpToRecord();
+      } else {
+        openSection(section);
+      }
+    },
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    destinations.attach(Navigator.of(context));
+  }
+
   SavedStores? _favorites;
   SavedStores get favorites => _favorites??=SavedStores(profile!['id'] as String);
 
@@ -200,6 +217,7 @@ class _HostedVisitsState extends State<HostedVisits> {
     for (final controller in [recentSearch, email, password, nickname, food, region, amount, query, name, address]) {
       controller.dispose();
     }
+    destinations.detach();
     pageScroll.dispose();
     super.dispose();
   }

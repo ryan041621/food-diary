@@ -1,3 +1,4 @@
+import 'diary_navigation.dart';
 import 'region_picker.dart';
 import 'public_store.dart';
 
@@ -270,6 +271,7 @@ class _PublicFeedState extends State<PublicFeed> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    bottomNavigationBar: DetailNavigation(busy: busy),
     appBar: AppBar(
       title: Text(blocked ? '차단 관리' : '공개 리뷰'),
       actions: [

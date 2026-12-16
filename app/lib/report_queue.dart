@@ -1,3 +1,4 @@
+import 'diary_navigation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
@@ -250,6 +251,7 @@ class _ReportQueueState extends State<ReportQueue> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    bottomNavigationBar: DetailNavigation(busy: busy),
     appBar: AppBar(
       title: Text(widget.canAct ? '신고 검토' : '신고 감사'),
       actions: [
@@ -522,6 +524,7 @@ class _SanctionsPageState extends State<SanctionsPage> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    bottomNavigationBar: const DetailNavigation(),
     appBar: AppBar(
       title: Text(widget.admin ? '이의 심사' : '내 이용 내역'),
       actions: [

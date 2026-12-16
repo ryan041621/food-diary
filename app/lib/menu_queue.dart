@@ -1,3 +1,4 @@
+import 'diary_navigation.dart';
 import 'won.dart';
 
 import 'dart:typed_data';
@@ -85,6 +86,7 @@ class _MenuQueueState extends State<MenuQueue> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    bottomNavigationBar: DetailNavigation(busy: busy),
     appBar: AppBar(
       title: const Text('메뉴 제안 검토'),
       actions: [

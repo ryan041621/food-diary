@@ -20,7 +20,7 @@ class DiaryNavigation extends StatelessWidget {
     required this.onSelect,
     this.record,
   });
-  final DiarySection current;
+  final DiarySection? current;
   final ValueChanged<DiarySection>? onSelect;
   final VoidCallback? record;
 
@@ -106,6 +106,110 @@ class DiaryNavigation extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+// Pushed routes are siblings of the home page. Scope the callbacks to their
+// Navigator so a guest or a separate app instance cannot inherit a session.
+class DiaryDestinations {
+  static final _owners = Expando<DiaryDestinations>();
+  final bool Function() available;
+  final void Function(DiarySection?) open;
+  final _pages = <_DetailNavigationState>{};
+  NavigatorState? _navigator;
+
+  DiaryDestinations({required this.available, required this.open});
+
+  void attach(NavigatorState navigator) {
+    if (_navigator == navigator) return;
+    detach();
+    _navigator = navigator;
+    _owners[navigator] = this;
+  }
+
+  void detach() {
+    final nav = _navigator;
+    if (nav != null && _owners[nav] == this) _owners[nav] = null;
+    _navigator = null;
+  }
+
+  static DiaryDestinations? of(BuildContext context) =>
+      _owners[Navigator.of(context)];
+}
+
+class DetailNavigation extends StatefulWidget {
+  const DetailNavigation({super.key, this.busy = false, this.hasDraft});
+  final bool busy;
+  final bool Function()? hasDraft;
+
+  @override
+  State<DetailNavigation> createState() => _DetailNavigationState();
+}
+
+class _DetailNavigationState extends State<DetailNavigation> {
+  DiaryDestinations? owner;
+  ModalRoute<dynamic>? route;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    route = ModalRoute.of(context);
+    owner?._pages.remove(this);
+    owner = DiaryDestinations.of(context);
+    owner?._pages.add(this);
+  }
+
+  @override
+  void dispose() {
+    owner?._pages.remove(this);
+    super.dispose();
+  }
+
+  Future<void> select(DiarySection? section) async {
+    final destinations = owner;
+    if (destinations == null || route?.isCurrent != true) return;
+    // A child screen can cover another editor. Check every route we will pop.
+    final pages = destinations._pages.where((p) => p.route?.isActive == true);
+    if (pages.any((p) => p.widget.busy)) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('처리가 끝나면 다시 눌러 주세요.')));
+      return;
+    }
+    if (pages.any((p) => p.widget.hasDraft?.call() == true)) {
+      final leave = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          scrollable: true,
+          title: Text('${section?.label ?? "기록하기"} 화면으로 이동할까요?'),
+          content: const Text('저장하지 않은 내용과 첨부 사진이 사라져요.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('계속 작성'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('작성 취소 후 이동'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || leave != true || route?.isCurrent != true) return;
+    }
+    if (!destinations.available() || pages.any((p) => p.widget.busy)) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    destinations.open(section);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (owner?.available() != true) return const SizedBox.shrink();
+    return DiaryNavigation(
+      current: null,
+      record: () => select(null),
+      onSelect: widget.busy ? null : select,
     );
   }
 }

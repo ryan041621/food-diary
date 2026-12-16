@@ -1,3 +1,4 @@
+import 'diary_navigation.dart';
 import 'comparison_page.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -409,8 +410,35 @@ class _ActivityPageState extends State<ActivityPage> {
   Widget build(BuildContext context) {
     final a = data;
     return Scaffold(
+      bottomNavigationBar: const DetailNavigation(),
       appBar: AppBar(
         title: const Text('내 활동'),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(64),
+          child: NavigationBar(
+            height: 64,
+            selectedIndex: tab,
+            onDestinationSelected: (i) {
+              setState(() => tab = i);
+              if (i != 3 && data == null && pending == null) load();
+            },
+            destinations: const [
+              NavigationDestination(
+                icon: Icon(Icons.person_outline),
+                label: '프로필',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.local_fire_department),
+                label: '연속 기록',
+              ),
+              NavigationDestination(icon: Icon(Icons.insights), label: '분석'),
+              NavigationDestination(
+                icon: Icon(Icons.calculate_outlined),
+                label: '계산기',
+              ),
+            ],
+          ),
+        ),
         actions: [
           if (tab != 3)
             IconButton(
@@ -418,25 +446,6 @@ class _ActivityPageState extends State<ActivityPage> {
               onPressed: () => load(refresh: true),
               icon: const Icon(Icons.refresh),
             ),
-        ],
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: tab,
-        onDestinationSelected: (i) {
-          setState(() => tab = i);
-          if (i != 3 && data == null && pending == null) load();
-        },
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.person_outline), label: '프로필'),
-          NavigationDestination(
-            icon: Icon(Icons.local_fire_department),
-            label: '연속 기록',
-          ),
-          NavigationDestination(icon: Icon(Icons.insights), label: '분석'),
-          NavigationDestination(
-            icon: Icon(Icons.calculate_outlined),
-            label: '계산기',
-          ),
         ],
       ),
       body: SafeArea(

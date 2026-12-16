@@ -1,3 +1,4 @@
+import 'diary_navigation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
@@ -172,6 +173,7 @@ class _RestaurantHistoryState extends State<RestaurantHistory> {
               );
       });
     return Scaffold(
+      bottomNavigationBar: const DetailNavigation(),
       appBar: AppBar(title: const Text('식당별 방문 기록')),
       body: SafeArea(
         child: Center(

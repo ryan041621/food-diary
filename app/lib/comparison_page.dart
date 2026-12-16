@@ -1,3 +1,4 @@
+import 'diary_navigation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'activity_data.dart';
@@ -194,6 +195,7 @@ class _ComparisonPageState extends State<ComparisonPage> {
     final peak = rows.fold<num>(0, (p, r) => (r.value ?? 0) > p ? r.value! : p);
     final metric = c.metric;
     return Scaffold(
+      bottomNavigationBar: const DetailNavigation(),
       appBar: AppBar(
         title: const Text('맞춤 비교'),
         actions: [

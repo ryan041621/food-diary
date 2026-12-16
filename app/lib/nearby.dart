@@ -1,3 +1,4 @@
+import 'diary_navigation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
@@ -131,6 +132,7 @@ class _NearbyState extends State<Nearby> {
         results?.where((m) => m.meters <= radius).toList() ?? <_Match>[];
     final visible = within.skip(page * 5).take(5).toList();
     return Scaffold(
+      bottomNavigationBar: const DetailNavigation(),
       appBar: AppBar(title: const Text('내 주변 식당 찾기')),
       body: SafeArea(
         child: SingleChildScrollView(

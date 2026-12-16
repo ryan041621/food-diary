@@ -1,3 +1,5 @@
+import 'diary_navigation.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
@@ -118,6 +120,10 @@ class _StoreManagementState extends State<StoreManagement> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    bottomNavigationBar: DetailNavigation(
+      busy: busy,
+      hasDraft: () => address.text.isNotEmpty || reason.text.isNotEmpty,
+    ),
     appBar: AppBar(title: Text(widget.canAct ? '식당 정보 관리' : '식당 변경 이력')),
     body: Center(
       child: ConstrainedBox(

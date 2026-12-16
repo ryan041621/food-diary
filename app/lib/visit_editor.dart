@@ -1,3 +1,5 @@
+import 'diary_navigation.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
@@ -107,6 +109,13 @@ class _VisitEditorState extends State<VisitEditor> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    bottomNavigationBar: DetailNavigation(
+      busy: busy,
+      hasDraft: () =>
+          date != visit['recordedDate'] ||
+          store != visit['storeId'] ||
+          note.text != (visit['privateNote'] ?? ''),
+    ),
     appBar: AppBar(title: const Text('방문 정보 수정')),
     body: Center(
       child: ConstrainedBox(

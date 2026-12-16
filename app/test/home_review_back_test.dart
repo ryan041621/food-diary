@@ -33,6 +33,7 @@ void main() {
             'project': 'https://example.supabase.co',
             'key': 'sb_publishable_test',
             'reviewsEnabled': true,
+            'naverEnabled': true,
           },
           '/auth/v1/token' => {'access_token': 'fixture'},
           '/v1/me' => {'id': 'm', 'nickname': '봄'},
@@ -49,6 +50,7 @@ void main() {
           '/v1/visits/$id' => visit,
           '/v1/visits/$id/reviews' => {'items': []},
           '/v1/stores/s/menus' => {
+            'submitted': [],
             'menus': [
               {'id': 'a', 'name': '된장찌개'},
             ],
@@ -65,6 +67,7 @@ void main() {
       ),
     );
     await t.pumpAndSettle();
+    expect(find.byType(DiaryNavigation), findsNothing);
     await t.ensureVisible(find.text('로그인'));
     await t.pumpAndSettle();
     await t.tap(find.text('로그인'));
@@ -104,7 +107,9 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('된장찌개'));
     await t.pumpAndSettle();
-    await t.tap(find.byTooltip('홈으로'));
+    await t.tap(find.text('즐겨찾기'));
+    await t.pumpAndSettle();
+    expect(find.text('작성 취소 후 이동'), findsOneWidget);
     await t.pumpAndSettle();
     await t.tap(find.text('계속 작성'));
     await t.pumpAndSettle();
@@ -112,6 +117,18 @@ void main() {
       t.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, '된장찌개')).selected,
       isTrue,
     );
+    await t.ensureVisible(find.text('식당 메뉴 제안하기'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('식당 메뉴 제안하기'));
+    await t.pumpAndSettle();
+    expect(find.text('김치집 메뉴'), findsOneWidget);
+    await t.tap(find.text('홈'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('계속 작성'));
+    await t.pumpAndSettle();
+    expect(find.text('김치집 메뉴'), findsOneWidget);
+    await t.pageBack();
+    await t.pumpAndSettle();
     await t.tap(find.byTooltip('홈으로'));
     await t.pumpAndSettle();
     await t.tap(find.text('작성 취소 후 홈으로'));
@@ -128,16 +145,52 @@ void main() {
       );
       await t.pumpAndSettle();
       expect(
-        t.widget<DiaryNavigation>(find.byType(DiaryNavigation)).current.label,
+        t.widget<DiaryNavigation>(find.byType(DiaryNavigation)).current?.label,
         label,
       );
     }
 
+    Future<void> openSearch() async {
+      await t.tap(find.text('기록하기'));
+      await t.pumpAndSettle();
+      await t.ensureVisible(find.text('내 주변 식당 찾기'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('내 주변 식당 찾기'));
+      await t.pumpAndSettle();
+      expect(find.byType(DiaryNavigation), findsOneWidget);
+      await t.enterText(find.byType(TextField), '독산동 맛집');
+      await t.ensureVisible(find.text('네이버 지역 검색'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('네이버 지역 검색'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('독산동 맛집'), findsOneWidget);
+      for (final label in ['홈', '방문 달력', '기록하기', '즐겨찾기', '나의 식생활']) {
+        expect(find.text(label).hitTestable(), findsOneWidget);
+      }
+    }
+
+    await openSearch();
+    await tab('즐겨찾기');
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.text('푸드 다이어리'), findsOneWidget);
+    await openSearch();
+    await t.tap(find.text('기록하기'));
+    await t.pumpAndSettle();
+    expect(find.text('방문 기록하기').hitTestable(), findsOneWidget);
     await tab('방문 달력');
     await tab('즐겨찾기');
     await tab('나의 식생활');
     await tab('홈');
     expect(find.text('내 활동').hitTestable(), findsOneWidget);
+    await t.tap(find.text('내 활동'));
+    await t.pumpAndSettle();
+    expect(find.text('계산기').hitTestable(), findsOneWidget);
+    expect(
+      t.getCenter(find.text('계산기')).dy,
+      lessThan(t.getCenter(find.text('기록하기')).dy),
+    );
+    await tab('홈');
     await tab('방문 달력');
     await tab('홈');
     await tab('즐겨찾기');

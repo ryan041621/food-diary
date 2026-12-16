@@ -1,3 +1,4 @@
+import 'diary_navigation.dart';
 import 'diary_panels.dart';
 import 'diary_style.dart';
 import 'review_editor.dart';
@@ -285,12 +286,15 @@ class _VisitReviewsState extends State<VisitReviews> {
     );
   }
 
+  bool hasDraft() =>
+      menuId != null ||
+      stars != 0 ||
+      photo != null ||
+      body.text.trim().isNotEmpty;
+
   Future<void> goHome() async {
     if (busy) return;
-    if (menuId != null ||
-        stars != 0 ||
-        photo != null ||
-        body.text.trim().isNotEmpty) {
+    if (hasDraft()) {
       final leave = await showDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
@@ -316,6 +320,7 @@ class _VisitReviewsState extends State<VisitReviews> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    bottomNavigationBar: DetailNavigation(busy: busy, hasDraft: hasDraft),
     appBar: AppBar(
       actions: [
         if (widget.showHome)

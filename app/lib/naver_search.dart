@@ -1,3 +1,4 @@
+import 'diary_navigation.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
@@ -113,6 +114,7 @@ class _NaverSearchState extends State<NaverSearch> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    bottomNavigationBar: const DetailNavigation(),
     appBar: AppBar(title: const Text('네이버 지역 검색')),
     body: SafeArea(
       child: FutureBuilder<Json>(

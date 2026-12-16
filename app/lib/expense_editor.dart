@@ -1,3 +1,5 @@
+import 'diary_navigation.dart';
+
 import 'dart:typed_data';
 
 import 'package:material_ui/material_ui.dart';
@@ -169,6 +171,13 @@ class _ExpenseEditorState extends State<ExpenseEditor> {
     return PopScope(
       canPop: !busy,
       child: Scaffold(
+        bottomNavigationBar: DetailNavigation(
+          busy: busy,
+          hasDraft: () =>
+              remove ||
+              selected != null ||
+              amount.text.trim() != (visit?['paidKrw']?.toString() ?? ''),
+        ),
         appBar: AppBar(title: const Text('방문 · 지출 수정')),
         body: Center(
           child: ConstrainedBox(

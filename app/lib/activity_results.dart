@@ -1,3 +1,4 @@
+import 'diary_navigation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'activity_data.dart';
@@ -69,6 +70,7 @@ class _EvidenceListState extends State<EvidenceList> {
         ? rows
         : rows.where((r) => selected.contains(r['id'])).toList();
     return Scaffold(
+      bottomNavigationBar: const DetailNavigation(),
       appBar: AppBar(title: Text(widget.title)),
       body: Center(
         child: ConstrainedBox(
@@ -192,6 +194,7 @@ class _ReportViewState extends State<ReportView> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      bottomNavigationBar: const DetailNavigation(),
       appBar: AppBar(title: Text(widget.report.title)),
       body: Center(
         child: ConstrainedBox(

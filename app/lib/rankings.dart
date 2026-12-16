@@ -1,3 +1,4 @@
+import 'diary_navigation.dart';
 import 'region_picker.dart';
 
 import 'dart:async';
@@ -90,6 +91,7 @@ class _RankingsState extends State<Rankings> {
   Widget build(BuildContext context) {
     final end = move(1).subtract(const Duration(days: 1));
     return Scaffold(
+      bottomNavigationBar: const DetailNavigation(),
       appBar: AppBar(
         title: const Text('방문 랭킹'),
         actions: [

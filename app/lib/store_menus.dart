@@ -1,3 +1,4 @@
+import 'diary_navigation.dart';
 import 'photo_preview.dart';
 import 'won.dart';
 
@@ -137,6 +138,11 @@ class _StoreMenusState extends State<StoreMenus> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    bottomNavigationBar: DetailNavigation(
+      busy: busy,
+      hasDraft: () =>
+          name.text.isNotEmpty || price.text.isNotEmpty || boards.isNotEmpty,
+    ),
     appBar: AppBar(title: Text("${widget.store['name']} 메뉴")),
     body: ListView(
       padding: const EdgeInsets.all(24),

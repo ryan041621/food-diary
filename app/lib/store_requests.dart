@@ -1,3 +1,5 @@
+import 'diary_navigation.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
@@ -162,6 +164,16 @@ class _StoreRequestsState extends State<StoreRequests> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    bottomNavigationBar: DetailNavigation(
+      busy: busy,
+      hasDraft: () =>
+          form &&
+          (photo != null ||
+              fields.first.text !=
+                  (widget.correctionOf?['name'] ?? widget.initialName ?? '') ||
+              fields[1].text != (widget.correctionOf?['address'] ?? '') ||
+              fields.skip(2).any((c) => c.text.isNotEmpty)),
+    ),
     appBar: AppBar(
       title: Text(
         form

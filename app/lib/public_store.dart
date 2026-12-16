@@ -1,3 +1,4 @@
+import 'diary_navigation.dart';
 import 'diary_style.dart';
 import 'won.dart';
 
@@ -74,6 +75,7 @@ class _PublicStoreState extends State<PublicStore> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    bottomNavigationBar: const DetailNavigation(),
     appBar: AppBar(title: const Text('식당 정보')),
     body: Center(
       child: ConstrainedBox(

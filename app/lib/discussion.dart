@@ -1,3 +1,5 @@
+import 'diary_navigation.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
@@ -198,6 +200,10 @@ class _DiscussionState extends State<Discussion> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    bottomNavigationBar: DetailNavigation(
+      busy: busy,
+      hasDraft: () => draft.text.trim().isNotEmpty,
+    ),
     appBar: AppBar(title: const Text('댓글')),
     body: SafeArea(
       child: Center(
