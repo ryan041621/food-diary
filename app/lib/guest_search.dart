@@ -7,6 +7,7 @@ import 'diary_api.dart';
 import 'naver_map.dart';
 import 'public_store.dart';
 import 'naver_search.dart';
+import 'nearby.dart';
 
 class GuestSearch extends StatefulWidget {
   const GuestSearch({super.key, required this.api});
@@ -126,6 +127,17 @@ class _GuestSearchState extends State<GuestSearch> {
             FilledButton(
               onPressed: busy || query.text.trim().isEmpty ? null : search,
               child: const Text('검색'),
+            ),
+            NearbyButton(
+              api: widget.api,
+              guest: true,
+              onPick: busy
+                  ? null
+                  : (store) => openPublicStore(
+                      context,
+                      widget.api,
+                      store['id'] as String,
+                    ),
             ),
             const SizedBox(height: 16),
             if (busy) const LinearProgressIndicator(),

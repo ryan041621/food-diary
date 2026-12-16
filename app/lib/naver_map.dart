@@ -66,14 +66,20 @@ MapPoint? naverPoint(Map<String, dynamic> item) {
   return (lat: lat, lon: lon);
 }
 
-String distanceLabel(StorePosition from, MapPoint to) {
+double distanceMeters(StorePosition from, MapPoint to) {
   const rad = math.pi / 180;
   final a =
       math.pow(math.sin((to.lat - from.latitude) * rad / 2), 2) +
       math.cos(from.latitude * rad) *
           math.cos(to.lat * rad) *
           math.pow(math.sin((to.lon - from.longitude) * rad / 2), 2);
-  final meters = 12742000 * math.asin(math.sqrt(a.clamp(0, 1)));
+  return 12742000 * math.asin(math.sqrt(a.clamp(0, 1)));
+}
+
+String distanceLabel(StorePosition from, MapPoint to) =>
+    formatDistance(distanceMeters(from, to));
+
+String formatDistance(double meters) {
   return meters < 1000
       ? '약 ${meters.round()}m'
       : '약 ${(meters / 1000).toStringAsFixed(1)}km';

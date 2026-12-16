@@ -46,7 +46,7 @@ Authorization: Bearer <사용자 액세스 토큰>
 <!-- api-index:start -->
 ## 운영 Worker API 목록
 
-경로 51개 · HTTP 메서드별 요청 70개
+경로 52개 · HTTP 메서드별 요청 71개
 
 | 요청 | 기능 | 접근 | 성공 코드 |
 |---|---|---|---|
@@ -101,6 +101,7 @@ Authorization: Bearer <사용자 액세스 토큰>
 | `DELETE /v1/reviews/{reviewId}/like` | 좋아요 해제 | 회원 | 204 |
 | `GET /v1/reviews/{reviewId}/photo` | 공개 리뷰 접근 권한 확인 후 음식 사진 조회 | 공개 | 200 |
 | `GET /v1/search` | 자체 DB 통합 검색 | 공개 | 200 |
+| `GET /v1/search/map-stores` | 위치 검토가 완료된 영업 중 식당 조회 | 공개 | 200 |
 | `GET /v1/search/naver` | 네이버 지역 검색 일시 조회 | 공개 | 200 |
 | `GET /v1/store-evidence/{photoId}` | 간판 사진 조회 | 회원 | 200 |
 | `PUT /v1/store-evidence/{photoId}` | 간판 사진 저장 | 회원 | 200, 201 |
@@ -374,3 +375,13 @@ set secret_hash=excluded.secret_hash, daily_limit=excluded.daily_limit;
 `PUT /v1/me/favorite-details`는 storeId, revision, plan(saved·want·again), tags(쉼표 구분 100자), note(500자), remove(불리언)를 받습니다. 삭제 후 재등록하면 새 revision이 부여됩니다. 동일 값 재전송은 성공하고 충돌은 409입니다. 탈퇴 시 기존 saved_stores 삭제 절차가 개인 메모도 제거합니다. 응답을 캐시하거나 메모를 로그에 기록하지 않습니다.
 
 CSV는 브라우저에서 현재 검색된 본인 방문 데이터로 생성합니다. 새 다운로드 API나 외부 전송은 없습니다. UTF-8 BOM, CRLF와 따옴표 이스케이프를 적용하고 수식으로 해석될 수 있는 텍스트 앞에는 작은따옴표를 붙입니다.
+
+## 주변 식당 공개 목록
+
+DEV-073 · 운영 Worker 전용 `GET /v1/search/map-stores`. 비회원은 헤더 없이, 회원은 기존 Bearer 헤더로 요청합니다. 본문·쿼리·사용자 좌표는 받지 않습니다. 예를 들어 `curl https://food-diary-visits.le850828.workers.dev/v1/search/map-stores`로 확인합니다.
+
+```json
+{"stores":[{"id":"00000000-0000-4000-8000-000000000001","name":"예시 식당","address":"예시로 1","lat":37.1234,"lon":127.1234}],"truncated":false}
+```
+
+200 응답은 [공개 RPC](../db/nearby.sql)가 반환하는 식당 ID 오름차순 최대 1,000곳입니다. 초과 시 `truncated`가 참이며 앱에서 부분 결과임을 표시합니다. 쿼리는 400, 잘못된 인증 헤더는 401, RPC 미설치는 503 `MAP_STORES_PENDING`입니다. 키워드 검색과 별개이며 반경과 거리순은 기기에서 계산합니다.

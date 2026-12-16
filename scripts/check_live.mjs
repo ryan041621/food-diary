@@ -70,6 +70,17 @@ export async function checkLive(request = fetch, compareBuild = false) {
       data.stores.every(s=>typeof s.id==='string' && typeof s.name==='string' &&
         typeof s.address==='string' && Object.keys(s).every(k=>publicFields.has(k)));
   });
+  await check('주변 식당 공개 목록','/v1/search/map-stores',async response=>{
+    const data=await response.json();
+    if(response.status===503 && data.code==='MAP_STORES_PENDING') return 'pending';
+    const allowed=new Set(['id','name','address','lat','lon']);
+    return response.status===200 && typeof data.truncated==='boolean' &&
+      Array.isArray(data.stores) && data.stores.length<=1000 &&
+      data.stores.every(s=>Object.keys(s).every(k=>allowed.has(k)) &&
+        ['id','name','address'].every(k=>typeof s[k]==='string') &&
+        Number.isFinite(s.lat) && s.lat>=32 && s.lat<=39 &&
+        Number.isFinite(s.lon) && s.lon>=124 && s.lon<=132);
+  });
   await check('지역 등록','/v1/ranking-regions',async response=>{
     const {items}=await response.json();
     if(response.status!==200 || !Array.isArray(items)) return false;

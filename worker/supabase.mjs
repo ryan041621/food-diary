@@ -31,6 +31,7 @@ export default {
     const menuRoute = /^\/v1\/stores\/([^/]+)\/menus(\/votes)?$/.exec(path);
     const menus = menuRoute && uuid.test(menuRoute[1]) && (request.method === 'POST' || (!menuRoute[2] && request.method === 'GET'));
     const register = request.method === 'POST' && path === '/v1/stores';
+    const mapStores = request.method === 'GET' && path === '/v1/search/map-stores';
     const search = request.method === 'GET' && path === '/v1/search';
     const beginWithdrawal=request.method==='POST' && path==='/v1/me/withdrawal-challenge';
     const withdraw=request.method==='PUT' && path==='/v1/me/withdrawal';
@@ -91,9 +92,9 @@ export default {
     const favoriteDetails=request.method==='PUT' && path==='/v1/me/favorite-details';
     const favorites=['GET','PUT'].includes(request.method) && path==='/v1/me/favorites';
     const changeVisit=['PUT','DELETE'].includes(request.method) && path==='/v1/visits/'+id && uuid.test(id);
-    if (!favoriteDetails && !budget && !favorites && !changeVisit && !withdraw && !beginWithdrawal && !evidence && !submitStore && !requests && !decideStore && !location && !revisits && !decideRevisit && !storeDetail && !storeAction && !history && !receipt && !expense && !board && !submitMenu && !menuQueue && !decideMenu && !ranking && !regions && !uuid.test(capture || verify) && !notices && !appeal && !resolveAppeal && !adminList && !moderate && !social && !publicRead && !blocks && !block && !profile && !progress && !reviews && !saveReview && !changeReview && !photo && !menus && !register && !create && !search && !list && !read) return error(404, 'NOT_FOUND', '경로를 확인해 주세요.');
+    if (!favoriteDetails && !budget && !favorites && !changeVisit && !withdraw && !beginWithdrawal && !evidence && !submitStore && !requests && !decideStore && !location && !revisits && !decideRevisit && !storeDetail && !storeAction && !history && !receipt && !expense && !board && !submitMenu && !menuQueue && !decideMenu && !ranking && !regions && !uuid.test(capture || verify) && !notices && !appeal && !resolveAppeal && !adminList && !moderate && !social && !publicRead && !blocks && !block && !profile && !progress && !reviews && !saveReview && !changeReview && !photo && !menus && !register && !create && !mapStores && !search && !list && !read) return error(404, 'NOT_FOUND', '경로를 확인해 주세요.');
     const authorization = request.headers.get('authorization');
-    if (((!search && !storeDetail && !ranking && !regions && !publicRead && !listComments) || authorization !== null) && !/^Bearer \S+$/i.test(authorization ?? '')) return error(401, 'UNAUTHORIZED', '로그인이 필요합니다.');
+    if (((!mapStores && !search && !storeDetail && !ranking && !regions && !publicRead && !listComments) || authorization !== null) && !/^Bearer \S+$/i.test(authorization ?? '')) return error(401, 'UNAUTHORIZED', '로그인이 필요합니다.');
     if(pilot && (evidence || submitStore)) return error(503,'PHOTO_DISABLED','식당 사진 심사는 준비 중입니다.');
     if (photo || board || receipt || evidence) {
       try { return await privatePhoto(request,env,id.toLowerCase(),error,evidence?"store":receipt?"receipt":board?"menu":"food"); }
@@ -363,6 +364,11 @@ export default {
       }
       payload = {name_input:name, address_input:address};
     }
+    if (mapStores) {
+      if (new URL(request.url).search) return error(400,'INVALID_QUERY','검색 조건은 기기에서만 적용해요.');
+      rpc = 'food_diary_map_stores';
+      payload = {};
+    }
     if (search) {
       rpc = authorization ? 'food_diary_search_stores' : 'food_diary_guest_search';
       const query = new URL(request.url).searchParams.get('q') ?? '';
@@ -541,6 +547,8 @@ export default {
       if (changeVisit && response.status===409) return error(409,'STALE','다른 곳에서 수정했어요. 다시 불러와 주세요.');
       if (changeVisit && response.status===423) return error(423,'LINKED','연결된 기록이 있어 삭제하거나 식당을 변경할 수 없어요.');
       if (changeVisit && response.status===404) return error(404,'NOT_FOUND','방문 기록을 찾을 수 없어요. 목록을 새로고침해 주세요.');
+      if (mapStores && response.status === 404)
+        return error(503,'MAP_STORES_PENDING','주변 식당 검색을 준비하고 있어요.');
       if (search && !authorization && response.status === 404)
         return error(503,'GUEST_SEARCH_PENDING','지금은 공개 리뷰에서만 식당을 검색할 수 있어요.');
       if(withdraw && response.status===403) return error(403,'REAUTH_REQUIRED','같은 계정으로 5분 안에 다시 인증해 주세요.');

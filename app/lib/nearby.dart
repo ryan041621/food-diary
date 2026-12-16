@@ -1,0 +1,245 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'diary_api.dart';
+import 'naver_frame_stub.dart'
+    if (dart.library.js_interop) 'naver_frame_web.dart';
+import 'naver_map.dart';
+import 'naver_search.dart';
+import 'store_position.dart';
+import 'store_position_stub.dart'
+    if (dart.library.js_interop) 'store_position_web.dart';
+
+class NearbyButton extends StatelessWidget {
+  const NearbyButton({
+    super.key,
+    required this.api,
+    required this.onPick,
+    this.guest = false,
+  });
+  final DiaryApi api;
+  final bool guest;
+  final ValueChanged<Json>? onPick;
+  @override
+  Widget build(BuildContext context) => TextButton.icon(
+    icon: const Icon(Icons.my_location),
+    label: const Text('내 주변 식당 찾기'),
+    onPressed: onPick == null
+        ? null
+        : () async {
+            final store = await Navigator.push<Json>(
+              context,
+              MaterialPageRoute(
+                builder: (_) => Nearby(api: api, guest: guest),
+              ),
+            );
+            if (context.mounted && store != null) onPick?.call(store);
+          },
+  );
+}
+
+class Nearby extends StatefulWidget {
+  const Nearby({super.key, required this.api, this.guest = false, this.locate});
+  final DiaryApi api;
+  final bool guest;
+  final Future<StorePosition?> Function()? locate;
+  @override
+  State<Nearby> createState() => _NearbyState();
+}
+
+typedef _Match = ({Json store, MapPoint point, double meters});
+
+class _NearbyState extends State<Nearby> {
+  int radius = 1000, page = 0;
+  bool busy = false, showMap = false, truncated = false;
+  String? error;
+  List<_Match>? results;
+  final query = TextEditingController();
+
+  @override
+  void dispose() {
+    query.dispose();
+    super.dispose();
+  }
+
+  Future<void> search() async {
+    setState(() {
+      busy = true;
+      error = null;
+      results = null;
+      page = 0;
+      showMap = false;
+    });
+    StorePosition? here;
+    try {
+      here = await (widget.locate ?? locateStore)();
+    } catch (_) {
+      here = null;
+    }
+    if (!mounted) return;
+    if (here == null ||
+        !(here.latitude.abs() <= 90 && here.longitude.abs() <= 180)) {
+      setState(() {
+        busy = false;
+        error = '위치를 확인할 수 없어요. 브라우저 위치 권한을 확인하거나 동네 이름으로 검색해 주세요.';
+      });
+      return;
+    }
+    try {
+      final data = await widget.api.get('/search/map-stores');
+      if (!mounted) return;
+      final matches = <_Match>[];
+      for (final store in objects(data['stores'])) {
+        final point = (
+          lat: (store['lat'] as num).toDouble(),
+          lon: (store['lon'] as num).toDouble(),
+        );
+        matches.add((
+          store: store,
+          point: point,
+          meters: distanceMeters(here, point),
+        ));
+      }
+      matches.sort((a, b) => a.meters.compareTo(b.meters));
+      setState(() {
+        results = matches;
+        truncated = data['truncated'] == true;
+        busy = false;
+      });
+    } catch (_) {
+      if (mounted)
+        setState(() {
+          busy = false;
+          error = '주변 식당 목록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.';
+        });
+    }
+  }
+
+  void keyword() {
+    final term = query.text.trim();
+    if (term.isNotEmpty)
+      Navigator.push(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => NaverSearch(api: widget.api, query: term),
+        ),
+      );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final within =
+        results?.where((m) => m.meters <= radius).toList() ?? <_Match>[];
+    final visible = within.skip(page * 5).take(5).toList();
+    return Scaffold(
+      appBar: AppBar(title: const Text('내 주변 식당 찾기')),
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text('푸드다이어리에서 위치를 확인한 식당만 찾아요. 현재 위치는 기기에서만 사용해요.'),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final r in [500, 1000, 3000, 5000])
+                    ChoiceChip(
+                      label: Text(r == 500 ? '500m' : '${r ~/ 1000}km'),
+                      selected: radius == r,
+                      onSelected: (_) => setState(() {
+                        radius = r;
+                        page = 0;
+                      }),
+                    ),
+                ],
+              ),
+              FilledButton(
+                onPressed: busy ? null : search,
+                child: Text(
+                  busy
+                      ? '찾는 중…'
+                      : results == null
+                      ? '현재 위치로 찾기'
+                      : '현재 위치 갱신',
+                ),
+              ),
+              if (error != null) Text(error!),
+              if (results != null) ...[
+                if (truncated)
+                  const Text('등록 식당 중 1,000곳만 비교했어요. 더 가까운 식당이 빠질 수 있어요.'),
+                if (visible.isEmpty)
+                  const Text('반경 안에 확인된 식당이 없어요. 반경을 넓히거나 동네 이름으로 검색해 보세요.')
+                else ...[
+                  Text('반경 안 ${within.length}곳 · 직선거리순'),
+                  if (hasNaverMap)
+                    OutlinedButton(
+                      onPressed: () => setState(() => showMap = !showMap),
+                      child: Text(showMap ? '목록만 보기' : '네이버 지도로 보기'),
+                    ),
+                  if (showMap) naverFrame([for (final m in visible) m.point]),
+                  for (final (i, m) in visible.indexed)
+                    Card(
+                      child: ListTile(
+                        leading: CircleAvatar(child: Text('${i + 1}')),
+                        title: Text(m.store['name'] as String),
+                        subtitle: Text(
+                          '${m.store['address']}\n${formatDistance(m.meters)} · ${widget.guest ? '식당 정보 보기' : '방문할 식당 선택'}',
+                        ),
+                        onTap: () => Navigator.pop(context, {
+                          for (final k in ['id', 'name', 'address'])
+                            k: m.store[k],
+                        }),
+                      ),
+                    ),
+                  if (within.length > 5)
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        IconButton(
+                          tooltip: '이전 식당',
+                          onPressed: page == 0
+                              ? null
+                              : () => setState(() => page--),
+                          icon: const Icon(Icons.chevron_left),
+                        ),
+                        Text('${page + 1} / ${(within.length + 4) ~/ 5}'),
+                        IconButton(
+                          tooltip: '다음 식당',
+                          onPressed: (page + 1) * 5 >= within.length
+                              ? null
+                              : () => setState(() => page++),
+                          icon: const Icon(Icons.chevron_right),
+                        ),
+                      ],
+                    ),
+                ],
+              ],
+              const Divider(height: 32),
+              if (widget.api.naverEnabled) ...[
+                TextField(
+                  controller: query,
+                  maxLength: 120,
+                  textInputAction: TextInputAction.search,
+                  onSubmitted: (_) => keyword(),
+                  decoration: const InputDecoration(
+                    labelText: '동네와 음식 이름',
+                    hintText: '예) 독산동 맛집',
+                  ),
+                ),
+                OutlinedButton(
+                  onPressed: keyword,
+                  child: const Text('네이버 지역 검색'),
+                ),
+              ],
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('등록 식당 검색으로 돌아가기'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

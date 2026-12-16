@@ -11,6 +11,7 @@ import 'guest_search.dart';
 import 'public_store.dart';
 import 'diary_hub.dart';
 import 'naver_search.dart';
+import 'nearby.dart';
 import 'naver_map.dart';
 import 'withdrawal.dart';
 import 'store_requests.dart';
@@ -398,6 +399,12 @@ class _HostedVisitsState extends State<HostedVisits> {
     registering = false;
   }
 
+  void pickStore(Json store) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() {selected=store;stores=null;registering=false;savedId=null;message='';});
+    WidgetsBinding.instance.addPostFrameCallback((_){if(mounted)jumpToRecord();});
+  }
+
   Future<void> search() async {
     FocusManager.instance.primaryFocus?.unfocus();
     final result = await widget.api.get('/search?q=${Uri.encodeQueryComponent(query.text.trim())}');
@@ -734,6 +741,7 @@ class _HostedVisitsState extends State<HostedVisits> {
               suffixIcon:IconButton(tooltip:'등록된 식당 검색',icon:const Icon(Icons.search),onPressed:busy?null:()=>run(search))),
             onChanged: (_) => setState(() { stores = null; selected = null; registering = false; }),
             onSubmitted: (_) => run(search)),
+          NearbyButton(api:widget.api,onPick:busy?null:pickStore),
           if(stores!=null || selected!=null)const SizedBox(height:10),
           if (stores?.isEmpty == true) const Text('검색된 식당이 없어요. 이름을 줄여 검색하거나 새 식당을 등록해 보세요.'),
           if (!busy && stores != null && query.text.trim().isNotEmpty)
@@ -766,11 +774,7 @@ class _HostedVisitsState extends State<HostedVisits> {
           ],
           if (stores?.isNotEmpty == true) Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Text('검색 결과 ${stores!.length}곳 · 방문한 식당을 눌러 선택하세요.')),
           for (final store in stores ?? <Json>[])
-            StoreResult(store,trailing:star(store),onTap:busy?null:(){
-              FocusManager.instance.primaryFocus?.unfocus();
-              setState(() {selected=store;stores=null;registering=false;savedId=null;message='';});
-              WidgetsBinding.instance.addPostFrameCallback((_){if(mounted)jumpToRecord();});
-            }),
+            StoreResult(store,trailing:star(store),onTap:busy?null:()=>pickStore(store)),
           ],
           if (selected != null&&savedId==null)Align(alignment:Alignment.centerRight,child:TextButton.icon(
             icon:const Icon(Icons.search),label:const Text('다른 식당 선택'),onPressed:busy?null:()=>setState((){

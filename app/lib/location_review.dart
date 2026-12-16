@@ -164,7 +164,7 @@ class _StoreLocationState extends State<StoreLocation> {
           padding: const EdgeInsets.all(16),
           children: [
             Text("${widget.store['name']} · ${widget.store['address']}"),
-            const Text('직접 확인했거나 사용 권한이 있는 식당 위치만 입력해 주세요. 지역명은 랭킹에 공개됩니다.'),
+            const Text('직접 확인했거나 사용 권한이 있는 식당 위치만 입력해 주세요. 지역명은 랭킹에, 식당 좌표는 소수점 넷째 자리까지 주변 검색에 공개됩니다.'),
             if (busy) const LinearProgressIndicator(),
             if (current != null) ...[
               const Text(

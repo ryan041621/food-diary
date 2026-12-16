@@ -50,7 +50,9 @@ try{
   for(let pass=1;pass<=2;pass++){
     await db.exec('reset role');
     await db.exec(sql);
+    await db.exec(await readFile(new URL('db/nearby.sql',root),'utf8'));
     await db.exec('set role anon');
+    assert.deepEqual(await one('select public.food_diary_map_stores()'),{stores:[],truncated:false});
     assert.equal(await one('select public.food_diary_bundle_id()'),digest);
     await assert.rejects(detail(),{code:'42501'});
     await db.exec('reset role; set role authenticated');

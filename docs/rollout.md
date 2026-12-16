@@ -89,3 +89,9 @@ Node 24에서 저장소 루트의 `node --use-env-proxy scripts/check_live.mjs`�
 ## 지역 피드 운영 확인
 
 운영자가 식당 정보 관리에서 직접 확인한 실제 주소와 사용 권한이 있는 좌표로 위치 검토를 완료하면 시도·시군구·읍면동이 랭킹과 공개 리뷰의 동네 선택에 표시됩니다. 지역을 임의로 생성하지 않습니다. 공개 리뷰가 있는 식당에서 해당 읍면동 선택, 메뉴 검색, 전국 보기 순으로 결과를 비교합니다. 등록된 지역이 없을 때는 공개 리뷰 검색창에 주소를 입력할 수 있습니다.
+
+## DEV-073 주변 식당 검색 배포 순서
+
+1. 기존 통합 SQL 적용 후 [주변 식당 SQL](../db/nearby.sql)만 1회 실행합니다. 읽기 전용 RPC를 추가하며 기존 데이터 수정은 없습니다. 기존 검토 완료 식당의 반올림한 좌표가 공개됩니다.
+2. 비회원 RPC 응답에서 stores 배열과 truncated 값을 확인한 후 Worker를 전환합니다. `node --use-env-proxy scripts/check_live.mjs --compare-build`로 공개 목록과 웹 빌드를 검사합니다. [QA-114](acceptance.md#주변-식당-검색)에서 확인합니다.
+3. 복구 시 기존 Worker로 전환한 후 필요하면 `drop function public.food_diary_map_stores();`와 `notify pgrst, 'reload schema';`를 실행합니다.

@@ -28,6 +28,14 @@ test("directory history preserves old visits, ratings, menus and private spendin
   await db.query('insert into store_locations values($1,37,127)',[old.id]);
   const key=crypto.randomUUID();
   const visit=(store,k=crypto.randomUUID())=>one("select public.food_diary_create_visit($1,(now() at time zone 'Asia/Seoul')::date,4500,$2)",[store,k]);
+  const nearby=await readFile(new URL('../db/nearby.sql',import.meta.url),'utf8');
+  await db.exec(nearby);
+  await db.exec(nearby);
+  const directory=()=>one('select public.food_diary_map_stores()');
+  assert.deepEqual(await directory(),{stores:[],truncated:false});
+  await subject(mod);
+  await one("select public.food_diary_set_location($1,0,37.123456,127,'A','B','C','private reason')",[old.id]);
+  await subject(author);
   const first=await visit(old.id,key);
   const candidate=await one("insert into menu_candidates(store_id,name,price_krw,contributor_id) values($1,'Rice',4500,$2) returning id",[old.id,author]);
   const menu=await one('select food_diary.review_menu_candidate($1,true)',[candidate]);
@@ -37,6 +45,7 @@ test("directory history preserves old visits, ratings, menus and private spendin
   await db.exec('set role anon');
   await assert.rejects(one("select public.food_diary_search_stores('Cafe')"),{code:'42501'});
   for(const query of [null,'  ','a'.repeat(121)]) await assert.rejects(guest(query),{code:'PT400'});
+  assert.deepEqual(await directory(),{stores:[{...old,lat:37.1235,lon:127}],truncated:false});
   assert.deepEqual(await guest('Cafe'),[dest]);
   assert.deepEqual(await guest('4500'),[{...old,menu:'Rice',price:4500}]);
   await db.exec('reset role');
@@ -55,6 +64,7 @@ test("directory history preserves old visits, ratings, menus and private spendin
   await assert.rejects(action(dest.id,'move',null,'Second'),{code:'PT409'});
   const merge=()=>action(old.id,'merge',dest.id,null,key);
   assert.deepEqual(await merge(),await merge());
+  assert.deepEqual((await directory()).stores,[]);
   await assert.rejects(action(dest.id,'merge',old.id),{code:'PT409'});
   await assert.rejects(action(dest.id,'close',null,null,key),{code:'PT409'});
   assert.deepEqual(await search('Old name'),[dest]);
