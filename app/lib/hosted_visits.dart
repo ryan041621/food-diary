@@ -602,7 +602,7 @@ class _HostedVisitsState extends State<HostedVisits> {
           if (visit['storeAddress'] case final String address) Text(address),
           Text("방문 날짜 · ${visit['recordedDate']}"),
           if (visit['storeName'] case final String name)
-            NaverMapButton(name, address: visit['storeAddress'] as String?),
+            NaverMapButton(name),
           if(visit['privateNote'] case final String note)Text('개인 메모 · $note'),
           Text(paid == null ? '결제액 미입력' : '결제액 · ${won(paid)}'),
         ]),

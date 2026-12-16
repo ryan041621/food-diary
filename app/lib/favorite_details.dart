@@ -144,10 +144,7 @@ class _FavoriteDetailsState extends State<FavoriteDetails> {
                   ].join('\n'),
                 ),
                 if (d['active'] == true)
-                  NaverMapButton(
-                    d['name'] as String,
-                    address: d['address'] as String?,
-                  ),
+                  NaverMapButton(d['name'] as String),
               ],
             ),
             trailing: IconButton(

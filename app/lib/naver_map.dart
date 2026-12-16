@@ -6,11 +6,8 @@ import 'package:material_ui/material_ui.dart';
 import 'external_stub.dart' if (dart.library.js_interop) 'external_web.dart';
 import 'store_position.dart';
 
-Uri? naverMapUri(String name, [String? address]) {
-  final term = [
-    name.trim(),
-    (address ?? '').trim(),
-  ].where((s) => s.isNotEmpty).join(' ');
+Uri? naverMapUri(String name) {
+  final term = name.trim();
   if (term.isEmpty || term == '.' || term == '..') return null;
   return Uri(
     scheme: 'https',
@@ -20,12 +17,11 @@ Uri? naverMapUri(String name, [String? address]) {
 }
 
 class NaverMapButton extends StatelessWidget {
-  const NaverMapButton(this.name, {super.key, this.address});
+  const NaverMapButton(this.name, {super.key});
   final String name;
-  final String? address;
   @override
   Widget build(BuildContext context) {
-    final uri = naverMapUri(name, address);
+    final uri = naverMapUri(name);
     if (uri == null) return const SizedBox.shrink();
     return TextButton.icon(
       icon: const Icon(Icons.map_outlined),

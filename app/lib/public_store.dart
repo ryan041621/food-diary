@@ -156,10 +156,7 @@ class _PublicStoreState extends State<PublicStore> {
                   ),
                 ),
                 const SizedBox(height: 10),
-                NaverMapButton(
-                  store['name'] as String,
-                  address: store['address'] as String,
-                ),
+                NaverMapButton(store['name'] as String),
                 OutlinedButton.icon(
                   onPressed: () => share(store['id'] as String),
                   icon: const Icon(Icons.link),

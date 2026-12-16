@@ -11,7 +11,60 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  testWidgets('small favorite card passes only store name and address to map', (
+  testWidgets('restaurant card shows both addresses but sends just the name', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(360, 740));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    const name = '한옥집 숯불갈비 서울본점';
+    const road = '서울 금천구 시흥대로141길 71 1층';
+    const lot = '서울 금천구 독산동 144-10 1층';
+    const query = '독산동 맛집';
+    final api = DiaryApi(
+      Uri.parse('https://example.org'),
+      MockClient(
+        (_) async => http.Response(
+          jsonEncode({
+            'items': [
+              {
+                'title': '<b>한옥집</b> 숯불갈비 서울본점',
+                'roadAddress': road,
+                'address': lot,
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        ),
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: NaverSearch(api: api, query: query),
+      ),
+    );
+    await tester.pumpAndSettle();
+    for (final label in [name, road, lot]) {
+      expect(find.text(label), findsOneWidget);
+    }
+    expect(
+      tester.widget<NaverMapButton>(find.byType(NaverMapButton).first).name,
+      query,
+    );
+    final button = find.descendant(
+      of: find.byType(Card),
+      matching: find.byType(NaverMapButton),
+    );
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<SelectableText>(find.byType(SelectableText)).data,
+      'https://map.naver.com/p/search/${Uri.encodeComponent(name)}',
+    );
+  });
+
+  testWidgets('small favorite card passes only store name to map', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(320, 568);
@@ -47,19 +100,16 @@ void main() {
     expect(find.byType(NaverMapButton), findsOneWidget);
     await tester.tap(find.byType(NaverMapButton));
     await tester.pumpAndSettle();
-    expect(
-      find.text('https://map.naver.com/p/search/Cafe%20City%203'),
-      findsOneWidget,
-    );
+    expect(find.text('https://map.naver.com/p/search/Cafe'), findsOneWidget);
     await tester.tap(find.text('닫기'));
     await tester.pumpAndSettle();
     expect(find.byType(FavoriteDetails), findsOneWidget);
   });
 
   test('map search is one encoded segment on Naver', () {
-    final uri = naverMapUri('서울 / #1?x=2 & 커피', '  가로길 2  ')!;
+    final uri = naverMapUri('  서울 / #1?x=2 & 커피  ')!;
     expect(uri.origin, 'https://map.naver.com');
-    expect(uri.pathSegments, ['p', 'search', '서울 / #1?x=2 & 커피 가로길 2']);
+    expect(uri.pathSegments, ['p', 'search', '서울 / #1?x=2 & 커피']);
     expect(uri.hasQuery || uri.hasFragment, false);
     expect(naverMapUri('..'), isNull);
   });

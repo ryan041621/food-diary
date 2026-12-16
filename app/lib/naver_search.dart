@@ -104,12 +104,7 @@ class _NaverSearchState extends State<NaverSearch> {
             if (point != null && current != null)
               Text('직선거리 ${distanceLabel(current!, point)}'),
             link('원본 링크', plain('link')),
-            NaverMapButton(
-              plain('title'),
-              address: plain('roadAddress').isEmpty
-                  ? plain('address')
-                  : plain('roadAddress'),
-            ),
+            NaverMapButton(plain('title')),
           ],
         ),
       ),
