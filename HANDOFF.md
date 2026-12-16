@@ -5,8 +5,8 @@
 ## 현재 지점 · 2026-12-17
 
 - 저장소는 [ryan041621/food-diary](https://github.com/ryan041621/food-diary/tree/codex/local-worker), 작업 브랜치는 `codex/local-worker`입니다.
-- ⑤ 실제 개발 단계입니다. [운영 사이트](https://food-diary-visits.le850828.workers.dev/)에 DEV-092·UI-047 코드 `0220536`을 배포했습니다. 태그 입력은 운영 SQL 적용 대기입니다. 코드와 배포 식별자는 [진행 현황](PROGRESS.md) 상단에 기록합니다.
-- **다음 작업** — [백로그](BACKLOG.md) 첫 항목인 QA-105 권한·개인정보 점검을 모의 계정부터 진행합니다. [MVP 대조표](docs/mvp-audit.md)에서 기존 검사와 남은 운영 인수를 구분합니다.
+- ⑤ 실제 개발과 ⑥ 검증을 병행합니다. [운영 웹](https://food-diary-visits.le850828.workers.dev/)에 QA-105·UI-048 코드 `90836c7`을 배포했습니다. 관리 요청 거절 시 해당 화면의 기존 자료를 지웁니다. [진행 현황](PROGRESS.md)에서 운영 버전과 검증 범위를 확인합니다.
+- **다음 작업** — [백로그](BACKLOG.md) 첫 항목인 QA-107 모바일 웹 권한 거절·통신 중단 후 복구 검증부터 진행합니다. [모의 브라우저 검사](scripts/check_admin_web.py)를 참고합니다. 실기기와 SQL은 일괄 대기하고, 운영 데이터 이동·유료 서비스·스토어 제출은 진행하지 않습니다.
 - **확인 대기** — [평가 태그 SQL](db/review-tags.sql) 한 건과 휴대폰 QA-125·117·123·124를 [한 번에 확인](BACKLOG.md#2-sql-및-휴대폰-확인-대기)합니다. 소셜 로그인 3종은 설정 대기입니다.
 
 - **기획 참고** — [서비스 기획 방향](docs/PRODUCT_VISION.md)과 [아이디어 관리대장](docs/IDEAS.md)을 확인합니다. 검토·보류 아이디어는 개발 승인으로 보지 않습니다. 확정 요구사항과 기존 백로그가 개발 기준입니다.
