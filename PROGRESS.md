@@ -1,5 +1,7 @@
 # 푸드 다이어리 진행 현황
 
+[작업 재개](HANDOFF.md) · [남은 작업](BACKLOG.md) · [주요 결정](DECISIONS.md) · [작업 규칙](AGENTS.md)
+
 ## 진행 보고
 
 일일보고서는 [개발일지 작성 기준](docs/reports/README.md)에 맞춰 작성합니다.
@@ -9,6 +11,10 @@
 ## 재개 지점 · 2026-12-17
 
 [작업 번호 안내](docs/numbering.md) · [작업 번호 요약표](docs/numbering.csv) · 실제 개발은 ⑤, 기능은 DEV, 화면은 UI, 분석은 RPT, 검증은 QA, 기획은 STEP, 개발일지는 LOG로 기록합니다. 과거 기록의 숫자는 원래 의미를 유지합니다.
+
+### STEP-024 · GitHub에서 작업 맥락 관리
+
+[주요 결정](DECISIONS.md), [남은 작업](BACKLOG.md), [작업 재개](HANDOFF.md)를 추가하고 [작업 규칙 16번](AGENTS.md#16-다른-pc로-인수인계)에 각 문서의 갱신 시점을 정했습니다. 문서 변경은 별도 운영 배포나 SQL이 필요하지 않습니다.
 
 ### UI-020, UI-023–035 · 방문 입력과 지도 개선 · 운영 배포 완료
 

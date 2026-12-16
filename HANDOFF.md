@@ -1,0 +1,22 @@
+# 푸드다이어리 작업 재개
+
+다른 PC에서 **“푸드다이어리 이어서 작업해 줘”**라고 요청하면 [작업 규칙](AGENTS.md)에 따라 이 문서부터 확인합니다.
+
+## 현재 지점 · 2026-12-17
+
+- 저장소는 [ryan041621/food-diary](https://github.com/ryan041621/food-diary/tree/codex/local-worker), 작업 브랜치는 `codex/local-worker`입니다.
+- ⑤ 실제 개발 단계입니다. 마지막 [운영 사이트](https://food-diary-visits.le850828.workers.dev/) 반영은 UI-035까지입니다. 코드와 배포 식별자는 [진행 현황](PROGRESS.md) 상단에 기록합니다.
+- **다음 작업** — UI-036–045의 구현 상태를 확인하고 [백로그](BACKLOG.md) 첫 항목부터 이어갑니다. 기존에 적용한 SQL은 다시 실행하지 않습니다.
+
+## 시작 순서
+
+1. 저장소에서 아래 명령으로 브랜치와 로컬 수정, 원격 변경을 대조합니다. 아래 비교는 현재 브랜치가 `codex/local-worker`일 때 사용합니다.
+   ```sh
+   git status -sb
+   git log -1 --oneline
+   git fetch origin codex/local-worker
+   git log --oneline --left-right HEAD...FETCH_HEAD
+   ```
+2. 로컬 수정이나 분기된 이력이 있으면 먼저 보존합니다. 원격만 앞서고 작업 트리가 깨끗하면 `git merge --ff-only FETCH_HEAD`로 맞춥니다.
+3. [진행 현황](PROGRESS.md)에서 마지막 코드 커밋과 운영 버전을 구분하고 [주요 결정](DECISIONS.md)과 [남은 일](BACKLOG.md)을 확인합니다. 사용자가 새로 지정한 작업이 우선입니다.
+4. [설치 안내](README.md)와 [검증·배포 규칙](AGENTS.md#11-테스트)을 따릅니다. 다른 컴퓨터의 임시 파일이나 로그인 세션에 의존하지 않습니다.
