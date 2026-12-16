@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const html = await readFile(new URL('../app/web/naver-map.html', import.meta.url), 'utf8');
 const script = new vm.Script(html.match(/<script>([^]*?)<\/script>/)[1]);
 
-function render(points, selectable = false, picker = false, reference = false) {
+function render(points, selectable = false, picker = false, reference = false, names) {
   const status = {}, markers = [];
   let loader, timeout;
   const events = {};
@@ -26,7 +26,7 @@ function render(points, selectable = false, picker = false, reference = false) {
     Marker: class {constructor(options){this.options=options;markers.push(options);} setPosition(p){this.options.position=p;} setMap(map){this.options.map=map;}},
   }}};
   script.runInNewContext({
-    URL, location:{href:'https://app.example/naver-map.html',hash:'#'+encodeURIComponent(JSON.stringify({key:'demo',points,selectable,picker,reference}))},
+    URL, location:{href:'https://app.example/naver-map.html',hash:'#'+encodeURIComponent(JSON.stringify({key:'demo',points,selectable,picker,reference,names}))},
     document:{getElementById:()=>status, createElement:()=>({}), head:{appendChild(s){loader=s;}}},
     requestAnimationFrame(fn){events.frame=fn;return 1;}, window, setTimeout(fn){timeout=fn;}, clearTimeout(){},
   });
@@ -59,6 +59,7 @@ test('map rejects invalid coordinates before loading and keeps failure message o
 
 function layout(points,width=320,height=300) {
   const elements=points.map(([x,y])=>({
+    querySelector:()=>null,
     getBoundingClientRect:()=>({left:x-15,top:y-15}),
     classList:{toggle(name,value){this.linked=value;}},
     style:{setProperty(key,value){this[key]=parseFloat(value);}},
@@ -148,4 +149,16 @@ test('search reference zooms in but only a fresh map tap can pick a location',()
   assert.equal(markers[0].map,null);
   assert.equal(markers.length,2);
   assert.deepEqual(messages,[['food-location:37.001000,127.002000','https://app.example']]);
+});
+
+test('pin names use escaped text, keep indices and never label reference markers',()=>{
+  const result=render([null,[37,127]],true,false,false,['skip','한옥집 & <img src=x>']);
+  result.loader.onload();
+  const content=result.markers[0].icon.content;
+  assert.match(content,/data-index="1"/);
+  assert.match(content,/한옥집 &amp; &lt;img src=x&gt;/);
+  assert.doesNotMatch(content,/<img|skip/);
+  const picker=render([[37,127]],false,true,true,['ignored']);
+  picker.loader.onload();
+  assert.doesNotMatch(picker.markers[0].icon.content,/ignored/);
 });

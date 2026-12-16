@@ -6,9 +6,15 @@ import 'diary_api.dart';
 import 'location_review.dart';
 
 class StoreManagement extends StatefulWidget {
-  const StoreManagement({super.key, required this.api, required this.canAct});
+  const StoreManagement({
+    super.key,
+    required this.api,
+    required this.canAct,
+    this.onStoreChanged,
+  });
   final DiaryApi api;
   final bool canAct;
+  final ValueChanged<String>? onStoreChanged;
   @override
   State<StoreManagement> createState() => _StoreManagementState();
 }
@@ -114,7 +120,10 @@ class _StoreManagementState extends State<StoreManagement> {
         if (action == 'move') 'address': address.text.trim(),
         if (action == 'merge') 'targetId': target!['id'],
       }, key);
-      if (mounted) Navigator.pop(context, true);
+      if (mounted) {
+        widget.onStoreChanged?.call(source!['id'] as String);
+        Navigator.pop(context, true);
+      }
     });
   }
 

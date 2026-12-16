@@ -1,3 +1,4 @@
+import 'address_region.dart';
 import 'diary_navigation.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -36,6 +37,14 @@ class _StoreLocationState extends State<StoreLocation> {
   final fields = {for (final key in labels.keys) key: TextEditingController()};
   String get path => "/admin/store-locations/${widget.store['id']}";
   String message = '';
+  String? validation;
+  final initial = <String, String>{};
+  bool suggested = false;
+
+  void edited() {
+    if (validation != null) setState(() => validation = null);
+  }
+
   Json? current;
   bool busy = false;
   @override
@@ -60,8 +69,20 @@ class _StoreLocationState extends State<StoreLocation> {
       if (!mounted) return;
       current = data;
       locationHint = null;
+      validation = null;
+      suggested = false;
+      final region = addressRegion(widget.store['address'] as String? ?? '');
+      final conflicts = region.entries.any((e) {
+        final saved = data[e.key]?.toString().trim() ?? '';
+        return saved.isNotEmpty && saved != e.value;
+      });
       for (final e in fields.entries) {
-        e.value.text = e.key == 'reason' ? '' : data[e.key]?.toString() ?? '';
+        var value = e.key == 'reason' ? '' : data[e.key]?.toString() ?? '';
+        if (!conflicts && value.trim().isEmpty && region.containsKey(e.key)) {
+          value = region[e.key]!;
+          suggested = true;
+        }
+        initial[e.key] = e.value.text = value;
       }
     } catch (e) {
       message = e is ApiFailure ? e.message : '식당 위치를 불러오지 못했어요.';
@@ -96,6 +117,7 @@ class _StoreLocationState extends State<StoreLocation> {
     } else if (point.accuracy > 50) {
       locationHint = '오차가 50m를 넘어 좌표를 유지했어요. 식당 입구에서 다시 시도해 주세요.';
     } else {
+      validation = null;
       fields['latitude']!.text = point.latitude.toStringAsFixed(6);
       fields['longitude']!.text = point.longitude.toStringAsFixed(6);
       locationHint =
@@ -117,15 +139,17 @@ class _StoreLocationState extends State<StoreLocation> {
         lon == null ||
         !lon.isFinite ||
         lon.abs() > 180) {
-      setState(() => message = '지역과 좌표, 확인 근거를 모두 확인해 주세요.');
+      setState(() => validation = '지역과 좌표, 확인 근거를 모두 확인해 주세요.');
       return;
     }
+    edited();
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
+        scrollable: true,
         title: const Text('식당 위치를 확정할까요?'),
         content: Text(
-          "${widget.store['name']} · ${widget.store['address']}\n${data['province']} ${data['district']} ${data['town']}\n위도 $lat · 경도 $lon\n이후 방문의 지역 랭킹과 위치 인증에 사용됩니다.",
+          "${widget.store['name']} · ${widget.store['address']}\n${data['province']} ${data['district']} ${data['town']}\n위도 $lat · 경도 $lon\n확인 근거 · ${data['reason']}\n이후 방문의 지역 랭킹과 위치 인증에 사용됩니다.",
         ),
         actions: [
           TextButton(
@@ -151,7 +175,12 @@ class _StoreLocationState extends State<StoreLocation> {
         'longitude': lon,
         'version': current!['version'],
       });
-      if (mounted) Navigator.pop(context, true);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text("${widget.store['name']} 위치를 저장했어요.")),
+        );
+        Navigator.pop(context, true);
+      }
     } catch (e) {
       message = e is ApiFailure ? e.message : '저장 결과를 다시 확인해 주세요.';
     } finally {
@@ -163,11 +192,8 @@ class _StoreLocationState extends State<StoreLocation> {
   Widget build(BuildContext context) => Scaffold(
     bottomNavigationBar: DetailNavigation(
       busy: busy,
-      hasDraft: () => fields.entries.any(
-        (e) =>
-            e.value.text !=
-            (e.key == 'reason' ? '' : current?[e.key]?.toString() ?? ''),
-      ),
+      hasDraft: () =>
+          fields.entries.any((e) => e.value.text != (initial[e.key] ?? '')),
     ),
     appBar: AppBar(title: const Text('식당 위치 검토')),
     body: Center(
@@ -197,7 +223,7 @@ class _StoreLocationState extends State<StoreLocation> {
                         fields['longitude']!.text = point.lon.toStringAsFixed(
                           6,
                         );
-                        message = '';
+                        validation = null;
                         locationHint = '지도에서 좌표를 채웠어요. 아직 저장되지 않았어요. 지역과 위치 확인 근거를 확인해 주세요.';
                       }),
               ),
@@ -213,10 +239,12 @@ class _StoreLocationState extends State<StoreLocation> {
             ],
             if (current?['reason'] case final String previous)
               Text('이전 확인 근거 · $previous'),
+            if (suggested) const Text('등록 주소에서 지역을 채웠어요. 빠진 읍면동은 직접 확인해 주세요.'),
             if (current != null)
               for (final field in fields.entries)
                 TextField(
                   controller: field.value,
+                  onChanged: (_) => edited(),
                   enabled: !busy,
                   maxLength: field.key == 'reason' ? 500 : 80,
                   keyboardType: ['latitude', 'longitude'].contains(field.key)
@@ -227,6 +255,49 @@ class _StoreLocationState extends State<StoreLocation> {
                       : TextInputType.text,
                   decoration: InputDecoration(labelText: labels[field.key]),
                 ),
+            if (current != null) ...[
+              const Text('실제로 확인한 방법을 고르거나 직접 입력하세요.'),
+              Wrap(
+                spacing: 8,
+                children: [
+                  for (final method in [
+                    '지도에서 상호와 주소 대조',
+                    '현장에서 출입구 확인',
+                    '식당 공식 안내 확인',
+                  ])
+                    ActionChip(
+                      label: Text(method),
+                      onPressed: busy
+                          ? null
+                          : () {
+                              final reason = fields['reason']!;
+                              final previous = reason.text.trim();
+                              if (previous.contains(method)) return;
+                              final next = previous.isEmpty
+                                  ? method
+                                  : '$previous · $method';
+                              if (next.length > 500) {
+                                setState(
+                                  () => validation =
+                                      '위치 확인 근거는 500자까지 입력할 수 있어요.',
+                                );
+                                return;
+                              }
+                              reason.text = next;
+                              edited();
+                            },
+                    ),
+                ],
+              ),
+            ],
+            if (validation case final text?)
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  text,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
             if (message.isNotEmpty) ...[
               Text(message),
               TextButton(

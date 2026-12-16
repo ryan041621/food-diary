@@ -7,3 +7,6 @@ void writeSaved(String key, String? value) {
     _saved[key] = value;
   }
 }
+
+String? readSession(String key) => readSaved(key);
+void writeSession(String key, String? value) => writeSaved(key, value);

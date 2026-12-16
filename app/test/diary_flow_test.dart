@@ -226,7 +226,8 @@ void main() {
             case '/auth/v1/token':
               return http.Response('{"access_token":"test"}', 200);
             case '/v1/me':
-              return http.Response('{"id":"m","nickname":"Tester"}', 200);
+              // Each scenario starts a new account without a previous tab draft.
+              return http.Response('{"id":"m-$mode","nickname":"Tester"}', 200);
             case '/v1/me/favorites':
               return http.Response('{"code":"SYNC_PENDING"}', 503);
             case '/v1/me/progress':

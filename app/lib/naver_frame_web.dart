@@ -13,6 +13,7 @@ final hasNaverMap = RegExp(r'^[A-Za-z0-9_-]{1,80}$').hasMatch(_key);
 
 Widget naverFrame(
   List<MapPoint?> points, {
+  List<String>? names,
   ValueChanged<int>? onSelect,
   ValueChanged<MapPoint?>? onPick,
   bool reference = false,
@@ -24,6 +25,8 @@ Widget naverFrame(
       if (onSelect != null) 'selectable': true,
       if (onPick != null) 'picker': true,
       if (onPick != null && reference) 'reference': true,
+      if (onPick == null && names != null && names.length == points.length)
+        'names': names,
       'points': [
         for (final p in points)
           if (p == null) null else [p.lat, p.lon],

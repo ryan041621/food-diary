@@ -143,7 +143,11 @@ class _NaverSearchState extends State<NaverSearch> {
                     onPressed: () => setState(() => showMap = !showMap),
                     child: Text(showMap ? '목록만 보기' : '결과 지도 보기'),
                   ),
-                if (showMap) naverFrame(points),
+                if (showMap)
+                  naverFrame(
+                    points,
+                    names: [for (final item in items) naverText(item, 'title')],
+                  ),
                 if (kIsWeb || widget.locate != null) ...[
                   TextButton.icon(
                     icon: const Icon(Icons.my_location),

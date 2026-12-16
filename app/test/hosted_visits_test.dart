@@ -1,3 +1,5 @@
+import 'package:food_diary/diary_hub.dart';
+import 'package:food_diary/visit_draft.dart';
 import 'package:food_diary/favorite_memory.dart';
 import 'dart:convert';
 
@@ -204,8 +206,10 @@ void main() {
     expect(saved,isFalse);
     await tester.tap(find.text('새 방문 저장'));
     await tester.pumpAndSettle();
+    expect(VisitDraft.read(SavedStores(id).key)?.amount,'1,000');
     await tester.tap(find.text('추가 저장'));
     await tester.pumpAndSettle();
+    expect(VisitDraft.read(SavedStores(id).key),isNull);
     await Scrollable.ensureVisible(tester.element(find.text('방금 저장한 방문 열기')),alignment:0.4);
     await tester.pumpAndSettle();
     await tester.tap(find.text('방금 저장한 방문 열기'));

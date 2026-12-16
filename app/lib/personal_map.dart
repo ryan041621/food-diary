@@ -7,6 +7,7 @@ import 'naver_frame_stub.dart'
     if (dart.library.js_interop) 'naver_frame_web.dart';
 import 'naver_map.dart';
 import 'public_store.dart';
+import 'won.dart';
 
 // Preserve the caller's sort/filter order. Never send this set to the map SDK.
 class PersonalMapButton extends StatelessWidget {
@@ -26,7 +27,7 @@ class PersonalMapButton extends StatelessWidget {
   Widget build(BuildContext context) {
     if (names.isEmpty) return const SizedBox.shrink();
     final title = visits == null ? '즐겨찾기 지도' : '방문 식당 지도';
-    return OutlinedButton.icon(
+    return FilledButton.icon(
       icon: const Icon(Icons.map_outlined),
       label: Text(title),
       onPressed: () => Navigator.push<void>(
@@ -97,7 +98,7 @@ class _PersonalMapState extends State<_PersonalMap> {
             !(lat >= 32 && lat <= 39 && lon >= 124 && lon <= 132))
           continue;
         places[id] = (
-          name: store['name'] as String,
+          name: displayStoreName(store['name']),
           address: store['address'] as String,
           point: (lat: lat.toDouble(), lon: lon.toDouble()),
         );
@@ -112,7 +113,7 @@ class _PersonalMapState extends State<_PersonalMap> {
     });
     final map = showMap && hasNaverMap && visible.isNotEmpty;
     return ListView(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(16),
       children: [
         if (widget.source.period case final period?) Text(period),
         if (snapshot.hasError) ...[
@@ -164,9 +165,11 @@ class _PersonalMapState extends State<_PersonalMap> {
           else
             const Text('이 환경에서는 목록으로 확인할 수 있어요.'),
           if (map) ...[
-            naverFrame([
-              for (final id in visible) places[id]!.point,
-            ], onSelect: (i) => setState(() => selected = i)),
+            naverFrame(
+              [for (final id in visible) places[id]!.point],
+              names: [for (final id in visible) places[id]!.name],
+              onSelect: (i) => setState(() => selected = i),
+            ),
             if (selected case final i?)
               tile(visible[i], index: i, place: places[visible[i]])
             else

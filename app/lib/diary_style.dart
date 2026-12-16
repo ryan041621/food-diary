@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+const _buttonSize = Size(64, 48);
 const forest = Color(0xff145745);
 const ink = Color(0xff193d34);
 const cream = Color(0xfffaf8f1);
@@ -85,7 +86,7 @@ ThemeData diaryTheme() {
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         shape: button,
-        minimumSize: const Size(64, 50),
+        minimumSize: _buttonSize,
         textStyle: type.labelLarge?.copyWith(
           fontWeight: FontWeight.w700,
           fontSize: 16,
@@ -95,9 +96,12 @@ ThemeData diaryTheme() {
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         shape: button,
-        minimumSize: const Size(64, 46),
+        minimumSize: _buttonSize,
         side: const BorderSide(color: Color(0xffadc6b5)),
       ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
     ),
     snackBarTheme: const SnackBarThemeData(
       backgroundColor: ink,

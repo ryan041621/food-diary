@@ -101,6 +101,15 @@ class _FavoriteDetailsState extends State<FavoriteDetails> {
                   ),
                 ],
               ),
+              if (!loading)
+                PersonalMapButton(
+                  api: widget.api,
+                  names: {
+                    for (final id in ids)
+                      if (widget.details[id]['active'] == true)
+                        id: widget.details[id]['name'] as String,
+                  },
+                ),
               Wrap(
                 spacing: 5,
                 children: [
@@ -117,15 +126,6 @@ class _FavoriteDetailsState extends State<FavoriteDetails> {
                     ? '조건에 맞는 식당이 없어요.'
                     : '${ids.length}곳 · 식당을 누르면 방문을 준비해요.',
               ),
-              if (!loading)
-                PersonalMapButton(
-                  api: widget.api,
-                  names: {
-                    for (final id in ids)
-                      if (widget.details[id]['active'] == true)
-                        id: widget.details[id]['name'] as String,
-                  },
-                ),
               if (loading) const LinearProgressIndicator(),
             ],
           );

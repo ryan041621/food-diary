@@ -109,9 +109,7 @@ class _RestaurantHistoryState extends State<RestaurantHistory> {
     final reviews = objects(row['reviews'] ?? []);
     return ExpansionTile(
       key: ValueKey(id),
-      title: Text(
-        "${row['recordedDate']} · ${row['paidKrw'] == null ? '결제액 미입력' : won(row['paidKrw'])}",
-      ),
+      title: Text("${row['recordedDate']} · ${paymentLabel(row['paidKrw'])}"),
       subtitle: Text(
         [
           '개인 메모 보기',
@@ -240,7 +238,7 @@ class _RestaurantHistoryState extends State<RestaurantHistory> {
     return ExpansionTile(
       key: ValueKey(id),
       tilePadding: EdgeInsets.zero,
-      title: Text(visits.first['storeName'] as String),
+      title: Text(displayStoreName(visits.first['storeName'])),
       subtitle: Text(
         "최근 ${visits.first['recordedDate']} · ${visits.length}회\n${paid.isEmpty ? '결제액 미입력' : '합계 ${won(sum)} · 평균 ${won((sum / paid.length).round())}'} · 미입력 ${visits.length - paid.length}건",
       ),

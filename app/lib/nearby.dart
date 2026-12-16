@@ -199,7 +199,13 @@ class _NearbyState extends State<Nearby> {
                       onPressed: () => setState(() => showMap = !showMap),
                       child: Text(showMap ? '목록만 보기' : '네이버 지도로 보기'),
                     ),
-                  if (showMap) naverFrame([for (final m in visible) m.point]),
+                  if (showMap)
+                    naverFrame(
+                      [for (final m in visible) m.point],
+                      names: [
+                        for (final m in visible) m.store['name'] as String,
+                      ],
+                    ),
                   for (final (i, m) in visible.indexed)
                     Card(
                       child: ListTile(

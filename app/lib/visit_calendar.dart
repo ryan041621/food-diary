@@ -271,12 +271,12 @@ class _VisitCalendarState extends State<VisitCalendar> {
                   .map((r) => r['menuName'])
                   .join(' · ');
               return ListTile(
-                title: Text("${date.day}일 · ${v['storeName']}"),
+                title: Text("${date.day}일 · ${displayStoreName(v['storeName'])}"),
                 subtitle: Text(
                   [
                     if (menus.isNotEmpty) menus,
                     if (widget.api.reviewsEnabled && unreviewed(v)) '리뷰 미작성',
-                    v['paidKrw'] == null ? '결제액 미입력' : total([v]),
+                    paymentLabel(v['paidKrw']),
                   ].join(' · '),
                 ),
                 trailing: Row(
@@ -611,16 +611,12 @@ class _VisitCalendarState extends State<VisitCalendar> {
                             onTap: widget.api.reviewsEnabled
                                 ? () => openReviews(visit)
                                 : () => edit(visit),
-                            title: Text(visit['storeName'] as String),
+                            title: Text(displayStoreName(visit['storeName'])),
                             subtitle: TextButton(
                               onPressed: () => edit(visit),
                               child: const Text('내 지출 수정'),
                             ),
-                            trailing: Text(
-                              visit['paidKrw'] == null
-                                  ? '결제액 미입력'
-                                  : "${won(visit['paidKrw'])}",
-                            ),
+                            trailing: Text(paymentLabel(visit['paidKrw'])),
                           ),
                           if (widget.api.reviewsEnabled)
                             for (final review in objects(

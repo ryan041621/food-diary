@@ -1,3 +1,7 @@
+import 'report_queue.dart' show SanctionsPage;
+import 'admin_tools.dart';
+import 'store_suggestions.dart';
+import 'visit_draft.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'keyboard_resume.dart';
@@ -23,15 +27,11 @@ import 'social_login.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
-import 'location_review.dart';
 import 'growth_card.dart';
 import 'expense_editor.dart';
-import 'menu_queue.dart';
 import 'rankings.dart';
 import 'public_feed.dart';
-import 'report_queue.dart';
 import 'store_menus.dart';
-import 'store_management.dart';
 import 'visit_calendar.dart';
 import 'visit_reviews.dart';
 
@@ -138,6 +138,7 @@ class _HostedVisitsState extends State<HostedVisits> {
         savedId=null;
         query.text=store['name'] as String;
         selected=store;
+        suggesting=false;persistVisit();
         stores=null;
         registering=false;
         message='';
@@ -182,6 +183,36 @@ class _HostedVisitsState extends State<HostedVisits> {
 
   final visitForm = GlobalKey();
   final searchField = GlobalKey();
+  final recentStores=<Json>[];
+  bool suggesting=false;
+  String? get draftAccount => profile?['id'] is String ? favorites.key : null;
+  void persistVisit() {
+    final account=draftAccount;
+    if(account==null)return;
+    final store=selected;
+    final retry=pendingDate==recordedDate && pendingStore==store?['id'] &&
+      pendingAmount==parsePayment(amount.text);
+    VisitDraft.write(account,store==null||savedId!=null?null:
+      VisitDraft(store,recordedDate,amount.text,retry:retry?key:null));
+  }
+
+  void recoverVisit() {
+    final account=draftAccount;
+    if(account==null)return;
+    final draft=VisitDraft.read(account);
+    if(draft==null)return;
+    selected=draft.store;
+    recordedDate=draft.date;
+    if(draft.retry case final value?){
+      pendingStore=selected!['id'];
+      pendingDate=recordedDate;
+      pendingAmount=parsePayment(draft.amount);
+      key=value;
+    }
+    amount.text=draft.amount;
+    message='이 탭에서 작성하던 방문을 복원했어요. 내용을 확인하고 저장해 주세요.';
+  }
+
   final pageScroll = ScrollController();
   final email = TextEditingController();
   final password = TextEditingController();
@@ -260,6 +291,8 @@ class _HostedVisitsState extends State<HostedVisits> {
   }
 
   void logout() {
+    if(draftAccount case final account?)VisitDraft.write(account,null);
+    suggesting=false;recentStores.clear();
     savedId=null;restoreDraft=null;recentSearch.clear();recentTerm='';recentOrder='최근순';
     hideCosts=false; compact=false; recentFilter="전체";
     loginEmail = "";
@@ -294,6 +327,7 @@ class _HostedVisitsState extends State<HostedVisits> {
   @override
   void initState() {
     super.initState();
+    amount.addListener(persistVisit);
     if (kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       keyboardResume = watchKeyboardResume(pageHidden, () {
         if (mounted) refreshViewport();
@@ -362,6 +396,7 @@ class _HostedVisitsState extends State<HostedVisits> {
       final data = await widget.api.get('/me');
       if (!mounted) return;
       profile = data;
+      recoverVisit();
     } on ApiFailure catch (error) {
       if (error.code != 'PROFILE_REQUIRED') rethrow;
       if (mounted) editProfile();
@@ -451,14 +486,24 @@ class _HostedVisitsState extends State<HostedVisits> {
     }, requestKey());
     if (!mounted) return;
     selected = store;
+    suggesting=false;persistVisit();
     query.text = store['name'] as String;
     stores = null;
     registering = false;
   }
 
+  void pickSearchResult(Json store) {
+    if(savedId!=null)startNextVisit(revisit:false);
+    recentStores.removeWhere((s)=>s['id']==store['id']);
+    recentStores.insert(0,store);
+    if(recentStores.length>5)recentStores.removeLast();
+    pickStore(store);
+  }
+
   void pickStore(Json store) {
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {selected=store;stores=null;registering=false;savedId=null;message='';});
+    suggesting=false;persistVisit();
     WidgetsBinding.instance.addPostFrameCallback((_){if(mounted)jumpToRecord();});
   }
 
@@ -477,6 +522,7 @@ class _HostedVisitsState extends State<HostedVisits> {
       stores = null;
       registering = false;
     });
+    suggesting=false;persistVisit();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) jumpToRecord();
     });
@@ -489,7 +535,7 @@ class _HostedVisitsState extends State<HostedVisits> {
       run(search);
     }
 
-    return TextField(
+    return Column(children:[TextField(
       key: searchField,
       controller: query,
       enabled: !busy,
@@ -504,15 +550,22 @@ class _HostedVisitsState extends State<HostedVisits> {
           onPressed: busy ? null : submit,
         ),
       ),
+      onTap:()=>setState(()=>suggesting=true),
       onChanged: (_) => setState(() {
+        suggesting=true;
         stores = null;
         registering = false;
       }),
       onSubmitted: (_) => submit(),
-    );
+    ),
+    if(suggesting&&!busy&&stores==null&&!registering)
+      StoreSuggestions(api:widget.api,query:query.text.trim(),recent:recentStores,
+        clear:()=>setState(recentStores.clear),onPick:pickSearchResult),
+    ]);
   }
 
   Future<void> search() async {
+    suggesting=false;
     FocusManager.instance.primaryFocus?.unfocus();
     final result = await widget.api.get('/search?q=${Uri.encodeQueryComponent(query.text.trim())}');
     if (mounted) {
@@ -582,11 +635,12 @@ class _HostedVisitsState extends State<HostedVisits> {
         query.text=oldQuery;amount.text=oldAmount;name.text=oldName;address.text=oldAddress;
         recordedDate=oldDate;selected=chosen;stores=results;registering=creating;
         key=lastKey;pendingStore=lastStore;pendingDate=lastDate;pendingAmount=lastAmount;
-        restoreDraft=null;
+        restoreDraft=null;persistVisit();
       };
       savedId=null;
       query.clear();amount.clear();name.clear();address.clear();stores=null;selected=null;registering=false;
       pendingStore=null;pendingDate=null;pendingAmount=null;recordedDate=koreanDate(DateTime.now());message='';
+      suggesting=false;persistVisit();
     });
   }
 
@@ -634,6 +688,7 @@ class _HostedVisitsState extends State<HostedVisits> {
     );
     if (mounted && picked != null) {
       setState(() => recordedDate = picked.toIso8601String().substring(0, 10));
+      persistVisit();
     }
   }
 
@@ -668,6 +723,7 @@ class _HostedVisitsState extends State<HostedVisits> {
       pendingDate = recordedDate;
       pendingAmount = paid;
       pendingStore = storeId;
+      persistVisit();
     }
     final visit = await widget.api.post('/visits', {
       'storeId': storeId,
@@ -677,6 +733,7 @@ class _HostedVisitsState extends State<HostedVisits> {
     if (!mounted) return;
     query.clear();
     savedId = visit['id'] as String;
+    persistVisit();
     restoreDraft=null;
     pendingDate = null;
     message = '방문을 저장했습니다.';
@@ -706,7 +763,7 @@ class _HostedVisitsState extends State<HostedVisits> {
         title: const Text('방문 상세'),
         scrollable: true,
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(visit['storeName'] as String? ?? '식당'),
+          Text(displayStoreName(visit['storeName'])),
           if (visit['storeAddress'] case final String address) Text(address),
           Text("방문 날짜 · ${visit['recordedDate']}"),
           if (visit['storeName'] case final String name)
@@ -818,26 +875,26 @@ class _HostedVisitsState extends State<HostedVisits> {
             TextButton.icon(onPressed:busy?null:()=>setState(editProfile),icon:const Icon(Icons.edit_outlined,size:17),label:const Text('프로필 수정')),
           ]),
           if (profile?['moderationRole'] case final String role)
-            OutlinedButton(onPressed: busy ? null : () => Navigator.push(context,
-              MaterialPageRoute<void>(builder: (_) => ReportQueue(api: widget.api, canAct: role == 'moderator'))),
-              child: Text(role == 'moderator' ? '신고 검토' : '신고 감사')),
-          if (profile?['moderationRole'] == 'moderator')
-            OutlinedButton(onPressed: busy ? null : () => Navigator.push(context,
-              MaterialPageRoute<void>(builder: (_) => MenuQueue(api: widget.api))),
-              child: const Text('메뉴 제안 검토')),
-          if (profile?['moderationRole'] case final String role)
-            OutlinedButton(onPressed: busy ? null : () async {
-              final changed = await Navigator.push<bool>(context, MaterialPageRoute<bool>(
-                builder: (_) => StoreManagement(api: widget.api, canAct: role == 'moderator')));
-              if (mounted && changed == true) setState(() { stores = null; selected = null; savedId = null; growthVersion++; });
-            }, child: Text(role == 'moderator' ? '식당 정보 관리' : '식당 변경 이력')),
-          if (profile?['moderationRole'] == 'moderator')
-            OutlinedButton(onPressed: busy ? null : () => Navigator.push(context,
-              MaterialPageRoute<void>(builder: (_) => RevisitQueue(api: widget.api))),
-              child: const Text('재방문 심사')),
+            OutlinedButton.icon(icon:const Icon(Icons.admin_panel_settings_outlined),
+              label:const Text('관리 도구'),onPressed:busy?null:()async{
+                final changed=await Navigator.push<bool>(context,MaterialPageRoute<bool>(
+                  builder:(_)=>AdminTools(api:widget.api,role:role,onStoreChanged:(id){
+                    if(!mounted||selected?['id']!=id)return;
+                    setState((){
+                      selected=null;savedId=null;amount.clear();query.clear();persistVisit();
+                      message='식당 정보가 변경되었어요. 방문한 식당을 다시 선택해 주세요.';
+                    });
+                  })));
+                if(mounted&&changed==true)setState((){
+                  stores=null;growthVersion++;recentStores.clear();
+                });
+              }),
           if (monthSummary case final summary?)
             Card(color:forest,margin:const EdgeInsets.symmetric(vertical:10),
               child:monthTile(summary,current:true)),
+          TextButton.icon(onPressed:()=>setState(()=>compact=!compact),
+            icon:Icon(compact?Icons.expand_more:Icons.expand_less),
+            label:Text(compact?'XP · 배지 · 미션 펼치기':'XP · 배지 · 미션 접기')),
           if(!compact)GrowthCard(version: growthVersion, api: widget.api),
           Padding(key:recordStart,padding:const EdgeInsets.only(top:4),child:const SectionTitle(Icons.edit_outlined,'방문 기록하기')),
           Checklist({'식당 선택':selected!=null,'방문 저장':savedId!=null}),
@@ -855,9 +912,6 @@ class _HostedVisitsState extends State<HostedVisits> {
           if (widget.api.reviewsEnabled && !widget.api.photoPilot) ...[
             TextButton(onPressed: busy ? null : () => Navigator.push(context, MaterialPageRoute<void>(
               builder: (_) => StoreRequests(api: widget.api))), child: const Text('내 식당 신청')),
-            if (profile?['moderationRole'] != null)
-              TextButton(onPressed: busy ? null : () => Navigator.push(context, MaterialPageRoute<void>(
-                builder: (_) => StoreRequests(api: widget.api, admin: true))), child: const Text('식당 등록·수정 검토')),
             if (stores != null)
               TextButton(onPressed: busy ? null : () => Navigator.push(context, MaterialPageRoute<void>(
                 builder: (_) => StoreRequests(api: widget.api, initialName: query.text.trim()))), child: const Text('새 식당 등록')),
@@ -875,14 +929,14 @@ class _HostedVisitsState extends State<HostedVisits> {
           ],
           if (stores?.isNotEmpty == true) Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Text('검색 결과 ${stores!.length}곳 · 방문한 식당을 눌러 선택하세요.')),
           for (final store in stores ?? <Json>[])
-            StoreResult(store,trailing:star(store),onTap:busy?null:()=>pickStore(store)),
+            StoreResult(store,trailing:star(store),onTap:busy?null:()=>pickSearchResult(store)),
           ],
           if (selected != null&&savedId==null)Align(alignment:Alignment.centerRight,child:TextButton.icon(
             icon:const Icon(Icons.search),label:const Text('다른 식당 선택'),onPressed:busy?null:()=>setState((){
-              selected=null;stores=null;query.clear();savedId=null;message='';
+              selected=null;stores=null;query.clear();savedId=null;message='';suggesting=false;persistVisit();
             }))),
           if (selected != null)
-            Material(color:mint,borderRadius:BorderRadius.circular(16),child:Padding(padding:const EdgeInsets.fromLTRB(14,6,4,6),child:Row(key:visitForm,children:[Expanded(child:Text(['선택한 식당', selected!['name'], if (selected!['address'] != null) selected!['address']].join(' · ' ))),IconButton(tooltip:'식당 정보 및 공유',icon:const Icon(Icons.info_outline),
+            Material(color:mint,borderRadius:BorderRadius.circular(16),child:Padding(padding:const EdgeInsets.fromLTRB(14,6,4,6),child:Row(key:visitForm,children:[Expanded(child:Text(['선택한 식당', displayStoreName(selected!['name']), if (selected!['address'] != null) selected!['address']].join(' · ' ))),IconButton(tooltip:'식당 정보 및 공유',icon:const Icon(Icons.info_outline),
               onPressed: busy ? null : () => openPublicStore(context,widget.api,selected!['id'] as String)),star(selected!)]))),
           if (widget.api.reviewsEnabled && !widget.api.photoPilot && selected?['address'] != null)
             TextButton(onPressed: busy ? null : () => Navigator.push(context, MaterialPageRoute<void>(
@@ -902,7 +956,7 @@ class _HostedVisitsState extends State<HostedVisits> {
           if(selected!=null&&savedId==null)...[
           Row(children:[Expanded(child:OutlinedButton.icon(onPressed: busy ? null : chooseDate, icon:const Icon(Icons.calendar_today_outlined,size:18),label: Text('방문 날짜 · $recordedDate'))),
             PopupMenuButton<int>(tooltip:'방문 날짜 빠른 선택',enabled:!busy,icon:const Icon(Icons.history),
-              onSelected:(n)=>setState(()=>recordedDate=koreanDate(DateTime.now().subtract(Duration(days:n)))),
+              onSelected:(n)=>setState((){recordedDate=koreanDate(DateTime.now().subtract(Duration(days:n)));persistVisit();}),
               itemBuilder:(_)=>[for(final e in {0:'오늘',1:'어제',2:'그제',7:'일주일 전'}.entries)PopupMenuItem(value:e.key,child:Text(e.value))])]),
           const SizedBox(height:10),
           TextField(controller: amount, enabled: !busy, keyboardType: TextInputType.number,
@@ -972,8 +1026,8 @@ class _HostedVisitsState extends State<HostedVisits> {
           for (final visit in orderedVisits((recent ?? <Json>[]).where(showRecent),recentOrder))
             Card(margin:const EdgeInsets.only(bottom:8),child:ListTile(
               leading:const CircleAvatar(backgroundColor:mint,foregroundColor:forest,child:Icon(Icons.restaurant_outlined,size:20)),
-              trailing:const Icon(Icons.chevron_right),title: Text("${visit['storeName'] ?? '식당'} · ${visit['recordedDate']}"),
-              subtitle: Text(hideCosts?'지출 가림':visit['paidKrw'] == null ? '결제액 미입력' : "${won(visit['paidKrw'])}"),
+              trailing:const Icon(Icons.chevron_right),title: Text(visitLabel(visit['storeName'],visit['recordedDate'])),
+              subtitle: Text(hideCosts?'지출 가림':paymentLabel(visit['paidKrw'])),
               onTap: busy ? null : () {
                 run(() => openVisit(visit['id'] as String));
               })),

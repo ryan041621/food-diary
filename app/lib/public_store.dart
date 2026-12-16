@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
 import 'naver_map.dart';
+import 'store_directions.dart';
 
 String? sharedStoreId(Uri uri) {
   final id = uri.queryParameters['store'];
@@ -119,7 +120,7 @@ class _PublicStoreState extends State<PublicStore> {
               );
             final text = Theme.of(context).textTheme;
             return ListView(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.all(16),
               children: [
                 Container(
                   padding: const EdgeInsets.all(18),
@@ -136,7 +137,7 @@ class _PublicStoreState extends State<PublicStore> {
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              store['name'] as String,
+                              displayStoreName(store['name']),
                               style: text.headlineSmall?.copyWith(
                                 color: Colors.white,
                               ),
@@ -158,6 +159,7 @@ class _PublicStoreState extends State<PublicStore> {
                   ),
                 ),
                 const SizedBox(height: 10),
+                StoreDirections(api: widget.api, id: widget.id),
                 NaverMapButton(store['name'] as String),
                 OutlinedButton.icon(
                   onPressed: () => share(store['id'] as String),

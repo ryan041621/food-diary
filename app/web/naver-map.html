@@ -8,6 +8,7 @@ html,body,#map{height:100%;margin:0}
 body{background:#edf4ed;color:#145745;font:15px system-ui}
 #status{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:1em;background:#edf4ed}
 #status[hidden]{display:none}
+.food-name{position:absolute;pointer-events:none;left:50%;transform:translateX(-50%);bottom:33px;max-width:128px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#153d33;background:white;padding:3px 6px;border-radius:6px;box-shadow:0 1px 4px #0003;font:600 12px/16px system-ui;visibility:hidden}
 .food-anchor{display:block;overflow:visible;position:relative;width:30px;height:30px;pointer-events:none}
 .food-anchor.linked::before,.food-anchor.linked::after{content:"";position:absolute;left:15px;top:15px;background:#145745;box-shadow:0 0 0 1px white}
 .food-anchor.linked::before{height:2px;width:var(--length);transform-origin:left center;transform:translateY(-1px) rotate(var(--angle))}
@@ -30,6 +31,8 @@ function layoutPins() {
   const labels = [];
   for (const p of places) {
     const {el,x,y} = p;
+    const name = el.querySelector('.food-name');
+    if (name) name.style.visibility='hidden';
     let dx=0, dy=0;
     const nearby = visible.filter(q => q!==p && Math.hypot(x-q.x,y-q.y)<35);
     if (visible.includes(p) && nearby.length) {
@@ -49,12 +52,29 @@ function layoutPins() {
         }
       }
     }
-    if (visible.includes(p)) labels.push({x:x+dx,y:y+dy});
+    if (visible.includes(p)) labels.push({x:x+dx,y:y+dy,el});
     el.classList.toggle('linked',!!(dx||dy));
     el.style.setProperty('--dx',dx+'px');
     el.style.setProperty('--dy',dy+'px');
     el.style.setProperty('--length',Math.hypot(dx,dy)+'px');
     el.style.setProperty('--angle',Math.atan2(dy,dx)+'rad');
+  }
+  // Give the numbers priority over names when markers are crowded.
+  const taken = labels.map(p=>[p.x-17,p.y-17,p.x+17,p.y+17]);
+  for(const p of labels) {
+    const name=p.el.querySelector('.food-name');
+    if(!name) continue;
+    const half=name.offsetWidth/2+2;
+    for(const below of [false,true]){
+      const left=p.x-half,right=p.x+half;
+      const top=p.y+(below?20:-42),bottom=top+22;
+      if(left<2||right>innerWidth-2||top<2||bottom>innerHeight-26) continue;
+      if(taken.some(([l,t,r,b])=>left<r && right>l && top<b && bottom>t)) continue;
+      name.style.bottom=below?'-29px':'33px';
+      name.style.visibility='visible';
+      taken.push([left,top-2,right,bottom+2]);
+      break;
+    }
   }
 }
 
@@ -104,7 +124,7 @@ window.navermap_authFailure = fail;
 const timer = setTimeout(fail, 10000);
 try {
   if (window.top === window) throw Error();
-  const {key, points, selectable, picker, reference} = JSON.parse(decodeURIComponent(location.hash.slice(1)));
+  const {key, points, selectable, picker, reference, names} = JSON.parse(decodeURIComponent(location.hash.slice(1)));
   if (!/^[A-Za-z0-9_-]{1,80}$/.test(key) || !Array.isArray(points) ||
       (picker === true ? (selectable === true || points.length > 1 || points.includes(null))
                        : (points.length > 5 || !points.some(Boolean))) ||
@@ -143,9 +163,13 @@ try {
       positions.forEach((position, i) => {
         if (!position) return;
         bounds.extend(position);
+        const title=Array.isArray(names) && typeof names[i]==='string'
+          ? Array.from(names[i]).slice(0,120).join('').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+          : '';
+        const caption=title ? '<span class="food-name">'+title+'</span>' : '';
         const label = selectable === true
-          ? '<button type="button" class="food-pin" data-index="'+i+'" aria-label="식당 '+(i+1)+'번">'+(i+1)+'</button>'
-          : '<span class="food-pin">'+(i+1)+'</span>';
+          ? '<button type="button" class="food-pin" data-index="'+i+'" aria-label="식당 '+(i+1)+'번">'+(i+1)+caption+'</button>'
+          : '<span class="food-pin">'+(i+1)+caption+'</span>';
         new maps.Marker({map, position, icon: {
           content: '<span class="food-anchor">' + label + '</span>', anchor: new maps.Point(15,15)
         }});

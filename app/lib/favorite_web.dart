@@ -8,3 +8,12 @@ void writeSaved(String key, String? value) {
     web.window.localStorage.setItem(key, value);
   }
 }
+
+String? readSession(String key) => web.window.sessionStorage.getItem(key);
+void writeSession(String key, String? value) {
+  if (value == null) {
+    web.window.sessionStorage.removeItem(key);
+  } else {
+    web.window.sessionStorage.setItem(key, value);
+  }
+}
