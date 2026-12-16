@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
+import 'naver_map.dart';
 
 const _plans = {'saved': '기본', 'want': '가고 싶어요', 'again': '다시 갈래요'};
 
@@ -130,14 +131,24 @@ class _FavoriteDetailsState extends State<FavoriteDetails> {
                     'address': d['address'],
                   }),
             title: Text(d['name'] as String),
-            subtitle: Text(
-              [
-                if (d['active'] != true) '영업 종료 또는 이전',
-                d['address'],
-                _plans[d['plan']],
-                if (d['tags'] != '') d['tags'],
-                if (d['note'] != '') d['note'],
-              ].join('\n'),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  [
+                    if (d['active'] != true) '영업 종료 또는 이전',
+                    d['address'],
+                    _plans[d['plan']],
+                    if (d['tags'] != '') d['tags'],
+                    if (d['note'] != '') d['note'],
+                  ].join('\n'),
+                ),
+                if (d['active'] == true)
+                  NaverMapButton(
+                    d['name'] as String,
+                    address: d['address'] as String?,
+                  ),
+              ],
             ),
             trailing: IconButton(
               tooltip: '분류와 메모 편집',

@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="referrer" content="strict-origin">
+<title>네이버 지역 검색 결과 지도</title>
+<style>
+html,body,#map{height:100%;margin:0}
+body{background:#edf4ed;color:#145745;font:15px system-ui}
+#status{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:1em;background:#edf4ed}
+#status[hidden]{display:none}
+.pin{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#145745;color:white;border:2px solid white;font:bold 15px system-ui}
+</style>
+<div id="map"></div>
+<div id="status" role="status">지도를 불러오고 있어요.</div>
+<script>
+const statusBox = document.getElementById('status');
+let failed = false;
+function fail() {
+  failed = true;
+  statusBox.hidden = false;
+  statusBox.textContent = '지도를 불러오지 못했어요. 목록이나 네이버 지도 검색을 이용해 주세요.';
+}
+window.navermap_authFailure = fail;
+const timer = setTimeout(fail, 10000);
+try {
+  if (window.top === window) throw Error();
+  const {key, points} = JSON.parse(decodeURIComponent(location.hash.slice(1)));
+  if (!/^[A-Za-z0-9_-]{1,80}$/.test(key) || !Array.isArray(points) ||
+      points.length > 5 || !points.some(Boolean) ||
+      !points.every(p => p === null || (Array.isArray(p) && p.length === 2 &&
+        p.every(Number.isFinite) && p[0]>=32 && p[0]<=39 && p[1]>=124 && p[1]<=132))) {
+    throw Error();
+  }
+  const sdk = document.createElement('script');
+  sdk.src = 'https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=' + encodeURIComponent(key);
+  sdk.onerror = fail;
+  sdk.onload = () => {
+    if (failed) return;
+    try {
+      const maps = window.naver.maps;
+      const positions = points.map(p => p && new maps.LatLng(...p));
+      const map = new maps.Map('map', {center: positions.find(Boolean), zoom: 16, zoomControl: true});
+      const bounds = new maps.LatLngBounds();
+      positions.forEach((position, i) => {
+        if (!position) return;
+        bounds.extend(position);
+        new maps.Marker({map, position, icon: {
+          content: '<span class="pin">' + (i+1) + '</span>', anchor: new maps.Point(15,15)
+        }});
+      });
+      if (new Set(points.filter(Boolean).map(String)).size > 1) map.fitBounds(bounds);
+      clearTimeout(timer);
+      if (!failed) statusBox.hidden = true;
+    } catch { fail(); }
+  };
+  document.head.appendChild(sdk);
+} catch { fail(); }
+</script>
+</html>

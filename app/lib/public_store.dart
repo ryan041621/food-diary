@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
+import 'naver_map.dart';
 
 String? sharedStoreId(Uri uri) {
   final id = uri.queryParameters['store'];
@@ -155,6 +156,10 @@ class _PublicStoreState extends State<PublicStore> {
                   ),
                 ),
                 const SizedBox(height: 10),
+                NaverMapButton(
+                  store['name'] as String,
+                  address: store['address'] as String,
+                ),
                 OutlinedButton.icon(
                   onPressed: () => share(store['id'] as String),
                   icon: const Icon(Icons.link),

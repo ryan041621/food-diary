@@ -2,10 +2,22 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
+import 'naver_map.dart';
+import 'naver_frame_stub.dart'
+    if (dart.library.js_interop) 'naver_frame_web.dart';
+import 'store_position.dart';
+import 'store_position_stub.dart'
+    if (dart.library.js_interop) 'store_position_web.dart';
 import 'external_stub.dart' if (dart.library.js_interop) 'external_web.dart';
 
 class NaverSearch extends StatefulWidget {
-  const NaverSearch({super.key, required this.api, required this.query});
+  const NaverSearch({
+    super.key,
+    required this.api,
+    required this.query,
+    this.locate,
+  });
+  final Future<StorePosition?> Function()? locate;
   final DiaryApi api;
   final String query;
 
@@ -17,6 +29,33 @@ class _NaverSearchState extends State<NaverSearch> {
   late final Future<Json> result = widget.api.get(
     '/search/naver?q=${Uri.encodeQueryComponent(widget.query)}',
   );
+
+  bool showMap = false, locating = false, denied = false;
+  StorePosition? current;
+
+  Future<void> measure() async {
+    setState(() {
+      locating = true;
+      denied = false;
+    });
+    StorePosition? point;
+    try {
+      point = await (widget.locate ?? locateStore)();
+    } catch (_) {
+      point = null;
+    }
+    if (!mounted) return;
+    setState(() {
+      locating = false;
+      denied =
+          point == null ||
+          !point.latitude.isFinite ||
+          point.latitude.abs() > 90 ||
+          !point.longitude.isFinite ||
+          point.longitude.abs() > 180;
+      current = denied ? null : point;
+    });
+  }
 
   Widget link(String label, String raw) {
     final uri = Uri.tryParse(raw);
@@ -35,7 +74,7 @@ class _NaverSearchState extends State<NaverSearch> {
         : SelectableText('$label · $uri');
   }
 
-  Widget row(Json item) {
+  Widget row(Json item, int index, MapPoint? point) {
     String plain(String key) => (item[key] as String? ?? '')
         .replaceAll(RegExp(r'</?b>', caseSensitive: false), '')
         .replaceAll('&amp;', '&')
@@ -49,6 +88,7 @@ class _NaverSearchState extends State<NaverSearch> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (showMap) Text(point == null ? '좌표 없음' : '지도 ${index + 1}번'),
             Text(
               plain('title'),
               style: Theme.of(context).textTheme.titleMedium,
@@ -61,7 +101,15 @@ class _NaverSearchState extends State<NaverSearch> {
               'telephone',
             ])
               if (plain(field).isNotEmpty) Text(plain(field)),
+            if (point != null && current != null)
+              Text('직선거리 ${distanceLabel(current!, point)}'),
             link('원본 링크', plain('link')),
+            NaverMapButton(
+              plain('title'),
+              address: plain('roadAddress').isEmpty
+                  ? plain('address')
+                  : plain('roadAddress'),
+            ),
           ],
         ),
       ),
@@ -78,6 +126,7 @@ class _NaverSearchState extends State<NaverSearch> {
           final items = snapshot.data == null
               ? <Json>[]
               : objects(snapshot.data!['items']);
+          final points = items.map(naverPoint).toList();
           final limited =
               snapshot.error is ApiFailure &&
               (snapshot.error as ApiFailure).status == 429;
@@ -85,13 +134,35 @@ class _NaverSearchState extends State<NaverSearch> {
             padding: const EdgeInsets.all(16),
             children: [
               Text('“${widget.query}” · 출처 네이버 지역 검색'),
-              link(
-                '네이버 지도에서 보기',
-                Uri.https(
-                  'map.naver.com',
-                  '/p/search/${widget.query}',
-                ).toString(),
-              ),
+              NaverMapButton(widget.query),
+              if (points.any((p) => p != null)) ...[
+                if (hasNaverMap)
+                  OutlinedButton(
+                    onPressed: () => setState(() => showMap = !showMap),
+                    child: Text(showMap ? '목록만 보기' : '결과 지도 보기'),
+                  ),
+                if (showMap) naverFrame(points),
+                if (kIsWeb || widget.locate != null) ...[
+                  TextButton.icon(
+                    icon: const Icon(Icons.my_location),
+                    onPressed: locating
+                        ? null
+                        : () => current == null
+                              ? measure()
+                              : setState(() => current = null),
+                    label: Text(
+                      locating
+                          ? '위치 확인 중…'
+                          : current == null
+                          ? '내 위치에서 거리 보기'
+                          : '거리 숨기기',
+                    ),
+                  ),
+                  if (denied)
+                    const Text('위치를 확인할 수 없어요. 위치 권한을 확인하고 다시 시도해 주세요.'),
+                  const Text('현재 위치는 기기에서만 사용해요. 검색 결과의 순서는 그대로예요.'),
+                ],
+              ],
               if (snapshot.hasError)
                 Text(limited ? '네이버 검색 한도에 도달했어요.' : '네이버 검색을 사용할 수 없어요.')
               else if (!snapshot.hasData)
@@ -99,7 +170,8 @@ class _NaverSearchState extends State<NaverSearch> {
               else if (items.isEmpty)
                 const Text('네이버 지역 검색 결과가 없어요.')
               else
-                for (final item in items) row(item),
+                for (final (index, item) in items.indexed)
+                  row(item, index, points[index]),
               OutlinedButton(
                 onPressed: () => Navigator.pop(context),
                 child: const Text('등록된 식당 목록으로 돌아가기'),

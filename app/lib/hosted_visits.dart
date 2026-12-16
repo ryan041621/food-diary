@@ -11,6 +11,7 @@ import 'guest_search.dart';
 import 'public_store.dart';
 import 'diary_hub.dart';
 import 'naver_search.dart';
+import 'naver_map.dart';
 import 'withdrawal.dart';
 import 'store_requests.dart';
 import 'social_login.dart';
@@ -593,6 +594,8 @@ class _HostedVisitsState extends State<HostedVisits> {
           Text(visit['storeName'] as String? ?? '식당'),
           if (visit['storeAddress'] case final String address) Text(address),
           Text("방문 날짜 · ${visit['recordedDate']}"),
+          if (visit['storeName'] case final String name)
+            NaverMapButton(name, address: visit['storeAddress'] as String?),
           if(visit['privateNote'] case final String note)Text('개인 메모 · $note'),
           Text(paid == null ? '결제액 미입력' : '결제액 · ${won(paid)}'),
         ]),
@@ -733,6 +736,8 @@ class _HostedVisitsState extends State<HostedVisits> {
             onSubmitted: (_) => run(search)),
           if(stores!=null || selected!=null)const SizedBox(height:10),
           if (stores?.isEmpty == true) const Text('검색된 식당이 없어요. 이름을 줄여 검색하거나 새 식당을 등록해 보세요.'),
+          if (!busy && stores != null && query.text.trim().isNotEmpty)
+            NaverMapButton(query.text),
           if (widget.api.naverEnabled && stores != null && query.text.trim().isNotEmpty)
             TextButton(onPressed: busy ? null : () => Navigator.push(context, MaterialPageRoute<void>(
               builder: (_) => NaverSearch(api: widget.api, query: query.text.trim()))),

@@ -4,7 +4,9 @@ import 'diary_panels.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
+import 'naver_map.dart';
 import 'public_store.dart';
+import 'naver_search.dart';
 
 class GuestSearch extends StatefulWidget {
   const GuestSearch({super.key, required this.api});
@@ -133,6 +135,23 @@ class _GuestSearchState extends State<GuestSearch> {
               const Text(
                 '현재는 검색어와 일치하는 최신 공개 리뷰 20건에 나온 식당만 보여요. 전체 식당과 가격은 로그인 후 검색할 수 있어요.',
               ),
+            if (!busy && stores != null && query.text.trim().isNotEmpty) ...[
+              NaverMapButton(query.text),
+              if (widget.api.naverEnabled)
+                TextButton(
+                  onPressed: () {
+                    final term = query.text.trim();
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute<void>(
+                        builder: (_) =>
+                            NaverSearch(api: widget.api, query: term),
+                      ),
+                    );
+                  },
+                  child: const Text('네이버 지역 검색에서 따로 보기'),
+                ),
+            ],
             if (stores?.isEmpty == true)
               const Text('검색 결과가 없어요. 다른 검색어를 입력해 보세요.'),
             if (stores?.isNotEmpty == true)

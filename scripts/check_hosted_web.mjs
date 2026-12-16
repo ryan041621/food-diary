@@ -33,7 +33,7 @@ try{
   const paths=(await readdir(web,{recursive:true,withFileTypes:true}))
     .filter(entry=>entry.isFile()).map(entry=>join(entry.parentPath,entry.name).slice(web.length))
     .filter(path=>!path.startsWith('/canvaskit/'));
-  for(const path of ['/index.html','/capture.js','/flutter_bootstrap.js','/main.dart.js'])assert.ok(paths.includes(path),path);
+  for(const path of ['/index.html','/capture.js','/naver-map.html','/flutter_bootstrap.js','/main.dart.js'])assert.ok(paths.includes(path),path);
   const fonts=await (await get('/assets/FontManifest.json')).json();
   const icons=fonts.find(font=>font.family==='MaterialIcons');
   assert.ok(icons?.fonts.some(font=>paths.includes('/assets/'+font.asset)), 'Missing MaterialIcons font');
