@@ -22,7 +22,10 @@ ThemeData diaryTheme() {
     surfaceContainerLow: const Color(0xffedf4eb),
     outlineVariant: line,
   );
-  final base = ThemeData(colorScheme: scheme);
+  final base = ThemeData(
+    colorScheme: scheme,
+    fontFamilyFallback: const ['DiaryHangul'],
+  );
   final type = base.textTheme;
   const corners = BorderRadius.all(Radius.circular(15));
   const button = RoundedRectangleBorder(borderRadius: corners);
@@ -50,6 +53,7 @@ ThemeData diaryTheme() {
       scrolledUnderElevation: 0,
       centerTitle: false,
       titleTextStyle: TextStyle(
+        fontFamilyFallback: ['DiaryHangul'],
         fontSize: 20,
         fontWeight: FontWeight.w800,
         letterSpacing: -.7,

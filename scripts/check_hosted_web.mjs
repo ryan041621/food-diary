@@ -37,6 +37,9 @@ try{
   const fonts=await (await get('/assets/FontManifest.json')).json();
   const icons=fonts.find(font=>font.family==='MaterialIcons');
   assert.ok(icons?.fonts.some(font=>paths.includes('/assets/'+font.asset)), 'Missing MaterialIcons font');
+  const hangul=fonts.find(font=>font.family==='DiaryHangul');
+  assert.ok(hangul?.fonts.some(font=>paths.includes('/assets/'+font.asset)), 'Missing bundled Hangul font');
+  assert.ok(paths.includes('/assets/assets/fonts/OFL.txt'), 'Missing Hangul font license');
   for(const path of paths){
     const response=await get(path);
     assert.equal(response.status,200,path);

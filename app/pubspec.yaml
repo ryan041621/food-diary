@@ -18,3 +18,9 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  fonts:
+    - family: DiaryHangul
+      fonts:
+        - asset: assets/fonts/DiaryHangul.otf
+  assets:
+    - assets/fonts/OFL.txt
