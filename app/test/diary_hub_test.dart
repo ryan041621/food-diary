@@ -151,7 +151,7 @@ void main() {
       expect(find.text('최다 방문  Cafe · 2회'), findsOneWidget);
       expect(find.text('자주 먹은 메뉴  Soup · 2회'), findsOneWidget);
       expect(find.text('월 지출 12,500원 · 평균 6,250원'), findsOneWidget);
-      await t.ensureVisible(find.text('Cafe'));
+      await t.scrollUntilVisible(find.text('Cafe'), 100);
       await t.pumpAndSettle();
       await t.tap(find.text('Cafe'));
       await t.pumpAndSettle();

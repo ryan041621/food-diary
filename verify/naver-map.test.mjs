@@ -6,11 +6,13 @@ import vm from 'node:vm';
 const html = await readFile(new URL('../app/web/naver-map.html', import.meta.url), 'utf8');
 const script = new vm.Script(html.match(/<script>([^]*?)<\/script>/)[1]);
 
-function render(points) {
+function render(points, selectable = false) {
   const status = {}, markers = [];
   let loader, timeout;
   const events = {};
-  const window = {addEventListener(){},naver:{maps:{
+  const messages = [];
+  status.addEventListener = (name, fn) => {events[name]=fn;};
+  const window = {parent:{postMessage:(...args)=>messages.push(args)},addEventListener(){},naver:{maps:{
     Event:{addListener(map,name,fn){events[name]=fn;}},
     Map: class {fitBounds() {status.fit=true;}},
     LatLng: class {constructor(lat,lon){this.lat=lat;this.lon=lon;}},
@@ -19,11 +21,11 @@ function render(points) {
     Marker: class {constructor(options){markers.push(options);}},
   }}};
   script.runInNewContext({
-    location:{hash:'#'+encodeURIComponent(JSON.stringify({key:'demo',points}))},
+    URL, location:{href:'https://app.example/naver-map.html',hash:'#'+encodeURIComponent(JSON.stringify({key:'demo',points,selectable}))},
     document:{getElementById:()=>status, createElement:()=>({}), head:{appendChild(s){loader=s;}}},
     requestAnimationFrame(fn){events.frame=fn;return 1;}, window, setTimeout(fn){timeout=fn;}, clearTimeout(){},
   });
-  return {status,loader,markers,timeout,window,events};
+  return {status,loader,markers,timeout,window,events,messages};
 }
 
 test('map skips missing coordinates without renumbering or sending coordinates to SDK URL',()=>{
@@ -84,4 +86,20 @@ test('all five labels fit at identical points and small viewport corners',()=>{
       for(const [u,v] of labels.slice(i+1)) assert.ok(Math.hypot(x-u,y-v)>=35);
     }
   }
+});
+
+test('only selectable pins notify the parent with their in-range index',()=>{
+  const points=[[37,127],null,[36,128]];
+  assert.equal(render(points).events.click,undefined);
+  const {loader,events,markers,messages,window}=render(points,true);
+  loader.onload();
+  assert.match(markers[1].icon.content,/data-index="2"/);
+  const click=(index,isTrusted=true)=>events.click({isTrusted,target:{closest:()=>({dataset:{index}})}});
+  click('1');
+  click('2',false);
+  click('5');
+  click('2');
+  window.navermap_authFailure();
+  click('0');
+  assert.deepEqual(messages,[['food-pin:2','https://app.example']]);
 });

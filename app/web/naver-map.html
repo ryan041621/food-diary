@@ -13,6 +13,8 @@ body{background:#edf4ed;color:#145745;font:15px system-ui}
 .food-anchor.linked::before{height:2px;width:var(--length);transform-origin:left center;transform:translateY(-1px) rotate(var(--angle))}
 .food-anchor.linked::after{width:6px;height:6px;border-radius:50%;transform:translate(-50%,-50%)}
 .food-pin{position:relative;transform:translate(var(--dx,0),var(--dy,0));display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#145745;color:white;border:2px solid white;font:bold 15px system-ui}
+button.food-pin{box-sizing:content-box;padding:0;pointer-events:auto;cursor:pointer}
+button.food-pin:focus-visible{outline:3px solid #ffbc62}
 </style>
 <div id="map"></div>
 <div id="status" role="status">지도를 불러오고 있어요.</div>
@@ -67,12 +69,22 @@ window.navermap_authFailure = fail;
 const timer = setTimeout(fail, 10000);
 try {
   if (window.top === window) throw Error();
-  const {key, points} = JSON.parse(decodeURIComponent(location.hash.slice(1)));
+  const {key, points, selectable} = JSON.parse(decodeURIComponent(location.hash.slice(1)));
   if (!/^[A-Za-z0-9_-]{1,80}$/.test(key) || !Array.isArray(points) ||
       points.length > 5 || !points.some(Boolean) ||
       !points.every(p => p === null || (Array.isArray(p) && p.length === 2 &&
         p.every(Number.isFinite) && p[0]>=32 && p[0]<=39 && p[1]>=124 && p[1]<=132))) {
     throw Error();
+  }
+  if (selectable === true) {
+    document.getElementById('map').addEventListener('click', event => {
+      const pin = event.target.closest('button.food-pin');
+      if (!pin || !event.isTrusted || failed) return;
+      const index = Number(pin.dataset.index);
+      if (Number.isInteger(index) && points[index]) {
+        window.parent.postMessage('food-pin:' + index, new URL(location.href).origin);
+      }
+    }, true);
   }
   const sdk = document.createElement('script');
   sdk.src = 'https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=' + encodeURIComponent(key);
@@ -87,8 +99,11 @@ try {
       positions.forEach((position, i) => {
         if (!position) return;
         bounds.extend(position);
+        const label = selectable === true
+          ? '<button type="button" class="food-pin" data-index="'+i+'" aria-label="식당 '+(i+1)+'번">'+(i+1)+'</button>'
+          : '<span class="food-pin">'+(i+1)+'</span>';
         new maps.Marker({map, position, icon: {
-          content: '<span class="food-anchor"><span class="food-pin">' + (i+1) + '</span></span>', anchor: new maps.Point(15,15)
+          content: '<span class="food-anchor">' + label + '</span>', anchor: new maps.Point(15,15)
         }});
       });
       if (new Set(points.filter(Boolean).map(String)).size > 1) map.fitBounds(bounds);

@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:js_interop';
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
@@ -9,30 +11,81 @@ import 'naver_map.dart';
 const _key = String.fromEnvironment('NAVER_MAP_KEY_ID');
 final hasNaverMap = RegExp(r'^[A-Za-z0-9_-]{1,80}$').hasMatch(_key);
 
-Widget naverFrame(List<MapPoint?> points) {
+Widget naverFrame(List<MapPoint?> points, {ValueChanged<int>? onSelect}) {
   final source = Uri(
     path: '/naver-map.html',
     fragment: jsonEncode({
       'key': _key,
+      if (onSelect != null) 'selectable': true,
       'points': [
         for (final p in points)
           if (p == null) null else [p.lat, p.lon],
       ],
     }),
   ).toString();
-  return SizedBox(
+  return _MapFrame(
+    key: ValueKey(source),
+    source: source,
+    points: points,
+    onSelect: onSelect,
+  );
+}
+
+class _MapFrame extends StatefulWidget {
+  const _MapFrame({
+    super.key,
+    required this.source,
+    required this.points,
+    this.onSelect,
+  });
+  final String source;
+  final List<MapPoint?> points;
+  final ValueChanged<int>? onSelect;
+  @override
+  State<_MapFrame> createState() => _MapFrameState();
+}
+
+class _MapFrameState extends State<_MapFrame> {
+  StreamSubscription<web.MessageEvent>? subscription;
+  @override
+  void dispose() {
+    subscription?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
     height: 300,
     child: HtmlElementView.fromTagName(
-      key: ValueKey(source),
       tagName: 'iframe',
       onElementCreated: (element) {
         final frame = element as web.HTMLIFrameElement;
         frame
-          ..title = '네이버 지역 검색 결과 지도'
+          ..title = widget.onSelect == null ? '네이버 지역 검색 결과 지도' : '식당 위치 지도'
           ..setAttribute('sandbox', 'allow-scripts')
           ..setAttribute('allow', 'geolocation \'none\'')
           ..style.border = '0'
-          ..src = source;
+          ..src = widget.source;
+        subscription?.cancel();
+        if (widget.onSelect != null) {
+          subscription = web.window.onMessage.listen((event) {
+            // Sandboxed frames have opaque origins. Match this exact window too.
+            if (!mounted ||
+                !frame.isConnected ||
+                event.origin != 'null' ||
+                !event.source.strictEquals(frame.contentWindow).toDart ||
+                ModalRoute.of(context)?.isCurrent != true)
+              return;
+            final message = event.data;
+            if (message == null || !message.isA<JSString>()) return;
+            final match = RegExp(r'^food-pin:([0-4])$')
+                .firstMatch((message as JSString).toDart);
+            if (match == null) return;
+            final index = int.parse(match[1]!);
+            if (index < widget.points.length && widget.points[index] != null)
+              widget.onSelect?.call(index);
+          });
+        }
       },
     ),
   );

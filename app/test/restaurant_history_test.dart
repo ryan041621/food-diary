@@ -22,6 +22,10 @@ void main() {
             return http.Response('{"privateNote":"private"}', 200);
           }
           if (r.url.path == '/v1/stores/a') return http.Response('{}', 404);
+          if (r.url.path == '/v1/search/map-stores') {
+            expect(r.url.query, isEmpty);
+            return http.Response('{"stores":[],"truncated":false}', 200);
+          }
           final month = r.url.queryParameters['month']!;
           months.add(month);
           if (months.length == 2) return http.Response('{}', 503);
@@ -99,6 +103,14 @@ void main() {
         find.textContaining('합계 1,000원 · 평균 500원 · 미입력 1건'),
         findsOneWidget,
       );
+      await tap('방문 식당 지도');
+      expect(find.text('2026-01 – 2026-03'), findsOneWidget);
+      expect(find.text('전체 1곳 · 위치 확인 0곳'), findsOneWidget);
+      expect(find.textContaining('방문 3회'), findsOneWidget);
+      expect(find.textContaining('지도에 표시할 식당이 아직'), findsOneWidget);
+      await t.pageBack();
+      await t.pumpAndSettle();
+      expect(find.text('soup'), findsOneWidget);
       await tap('Cafe');
       expect(reads, 0);
       await tap('2026-03-01 · 1,000원');

@@ -1,3 +1,5 @@
+import 'personal_map.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
@@ -115,6 +117,15 @@ class _FavoriteDetailsState extends State<FavoriteDetails> {
                     ? '조건에 맞는 식당이 없어요.'
                     : '${ids.length}곳 · 식당을 누르면 방문을 준비해요.',
               ),
+              if (!loading)
+                PersonalMapButton(
+                  api: widget.api,
+                  names: {
+                    for (final id in ids)
+                      if (widget.details[id]['active'] == true)
+                        id: widget.details[id]['name'] as String,
+                  },
+                ),
               if (loading) const LinearProgressIndicator(),
             ],
           );
@@ -143,8 +154,7 @@ class _FavoriteDetailsState extends State<FavoriteDetails> {
                     if (d['note'] != '') d['note'],
                   ].join('\n'),
                 ),
-                if (d['active'] == true)
-                  NaverMapButton(d['name'] as String),
+                if (d['active'] == true) NaverMapButton(d['name'] as String),
               ],
             ),
             trailing: IconButton(

@@ -1,3 +1,4 @@
+import 'personal_map.dart';
 import 'monthly_budget.dart';
 import 'favorite_details.dart';
 import 'monthly_tastes.dart';
@@ -178,10 +179,20 @@ class _DiaryHubState extends State<DiaryHub> {
         if (i == 0)
           return Padding(
             padding: const EdgeInsets.all(18),
-            child: Text(
-              widget.saved.remote != null
-                  ? '계정에 저장한 식당입니다. 눌러서 방문을 기록하세요.'
-                  : '이 브라우저에서 저장한 식당입니다. 눌러서 방문을 기록하세요.',
+            child: Column(
+              children: [
+                PersonalMapButton(
+                  api: widget.api,
+                  names: {
+                    for (final (i, id) in ids.indexed) id: '저장한 식당 ${i + 1}',
+                  },
+                ),
+                Text(
+                  widget.saved.remote != null
+                      ? '계정에 저장한 식당입니다. 눌러서 방문을 기록하세요.'
+                      : '이 브라우저에서 저장한 식당입니다. 눌러서 방문을 기록하세요.',
+                ),
+              ],
             ),
           );
         final id = ids[i - 1];
@@ -326,6 +337,12 @@ class _DiaryHubState extends State<DiaryHub> {
               ),
             ),
           ),
+        ),
+        PersonalMapButton(
+          api: widget.api,
+          names: {for (final id in ranked) id: stores[id]!},
+          visits: visits,
+          period: label,
         ),
         if (rows.isNotEmpty) spending(rows),
         MonthlyBudget(

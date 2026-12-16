@@ -1,4 +1,6 @@
+import 'personal_map.dart';
 import 'diary_navigation.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
@@ -210,6 +212,18 @@ class _RestaurantHistoryState extends State<RestaurantHistory> {
                       ),
                   ],
                 ),
+                if (!loading)
+                  PersonalMapButton(
+                    api: widget.api,
+                    period: cursor == 0
+                        ? widget.month
+                        : '${earlier[cursor - 1]} – ${widget.month}',
+                    names: {
+                      for (final e in stores)
+                        e.key: e.value.first['storeName'] as String,
+                    },
+                    visits: {for (final e in stores) e.key: e.value.length},
+                  ),
                 if (stores.isEmpty) const Text('불러온 기록 중 일치하는 식당이 없어요.'),
                 for (final entry in stores) restaurant(entry.key, entry.value),
               ],
