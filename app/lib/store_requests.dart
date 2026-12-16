@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'diary_api.dart';
 import 'meal_photo.dart';
 import 'menu_queue.dart';
+import 'store_map_picker.dart';
 
 class StoreRequests extends StatefulWidget {
   const StoreRequests({
@@ -208,7 +209,19 @@ class _StoreRequestsState extends State<StoreRequests> {
               const Text(
                 '직접 확인한 식당 정보와 식당 위치를 입력하세요. 지도 검색 결과를 복사하거나 내 현재 위치를 입력하지 마세요.',
               ),
-              for (int i = 0; i < 4; i++)
+              for (int i = 0; i < 4; i++) ...[
+                if (i == 2)
+                  StoreMapButton(
+                    address: () => fields[1].text,
+                    onApply: busy
+                        ? null
+                        : (point) => setState(() {
+                            fields[2].text = point.lat.toStringAsFixed(6);
+                            fields[3].text = point.lon.toStringAsFixed(6);
+                            key = requestKey();
+                            message = '';
+                          }),
+                  ),
                 TextField(
                   controller: fields[i],
                   enabled: !busy,
@@ -224,6 +237,7 @@ class _StoreRequestsState extends State<StoreRequests> {
                     labelText: ['식당 이름', '식당 주소', '식당 위도', '식당 경도'][i],
                   ),
                 ),
+              ],
               const Text(
                 '직접 찍은 간판 사진을 첨부하세요. 얼굴, 차량 번호, 영수증이 보이지 않게 해 주세요. 검토 중 담당자에게만 공유됩니다.',
               ),

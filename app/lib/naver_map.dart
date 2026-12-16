@@ -80,3 +80,13 @@ String formatDistance(double meters) {
       ? '약 ${meters.round()}m'
       : '약 ${(meters / 1000).toStringAsFixed(1)}km';
 }
+
+MapPoint? parsePickedLocation(String message) {
+  final match = RegExp(r'^food-location:(\d{2}\.\d{6}),(\d{3}\.\d{6})$')
+      .firstMatch(message);
+  if (match == null) return null;
+  final lat = double.parse(match[1]!);
+  final lon = double.parse(match[2]!);
+  if (lat < 32 || lat > 39 || lon < 124 || lon > 132) return null;
+  return (lat: lat, lon: lon);
+}

@@ -59,23 +59,52 @@ function layoutPins() {
 }
 
 const statusBox = document.getElementById('status');
-let failed = false;
+let failed = false, picking = false;
+function notifyPicker(value) {
+  window.parent.postMessage('food-location:' + value, new URL(location.href).origin);
+}
+function startPicker(maps, center) {
+  const map = new maps.Map('map', {
+    center: center || new maps.LatLng(36.3, 127.8), zoom: center ? 11 : 7, zoomControl: true
+  });
+  let marker;
+  maps.Event.addListener(map, 'click', event => {
+    if (failed || !event.coord) return;
+    const lat = event.coord.lat(), lon = event.coord.lng();
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) ||
+        lat < 32 || lat > 39 || lon < 124 || lon > 132) return;
+    if (map.getZoom() < 16) {
+      if (marker) marker.setMap(null);
+      marker = null;
+      notifyPicker('clear');
+      map.setCenter(event.coord);
+      map.setZoom(Math.min(16, map.getZoom() + 3));
+      return;
+    }
+    if (marker) marker.setPosition(event.coord);
+    else marker = new maps.Marker({map, position: event.coord});
+    notifyPicker(lat.toFixed(6) + ',' + lon.toFixed(6));
+  });
+}
 function fail() {
   failed = true;
   statusBox.hidden = false;
-  statusBox.textContent = '지도를 불러오지 못했어요. 목록이나 네이버 지도 검색을 이용해 주세요.';
+  if (picking) notifyPicker('clear');
+  statusBox.textContent = picking ? '지도 연결 실패 · 취소 후 좌표를 직접 입력해 주세요.' : '지도를 불러오지 못했어요. 목록이나 네이버 지도 검색을 이용해 주세요.';
 }
 window.navermap_authFailure = fail;
 const timer = setTimeout(fail, 10000);
 try {
   if (window.top === window) throw Error();
-  const {key, points, selectable} = JSON.parse(decodeURIComponent(location.hash.slice(1)));
+  const {key, points, selectable, picker} = JSON.parse(decodeURIComponent(location.hash.slice(1)));
   if (!/^[A-Za-z0-9_-]{1,80}$/.test(key) || !Array.isArray(points) ||
-      points.length > 5 || !points.some(Boolean) ||
+      (picker === true ? (selectable === true || points.length > 1 || points.includes(null))
+                       : (points.length > 5 || !points.some(Boolean))) ||
       !points.every(p => p === null || (Array.isArray(p) && p.length === 2 &&
         p.every(Number.isFinite) && p[0]>=32 && p[0]<=39 && p[1]>=124 && p[1]<=132))) {
     throw Error();
   }
+  picking = picker === true;
   if (selectable === true) {
     document.getElementById('map').addEventListener('click', event => {
       const pin = event.target.closest('button.food-pin');
@@ -94,6 +123,12 @@ try {
     try {
       const maps = window.naver.maps;
       const positions = points.map(p => p && new maps.LatLng(...p));
+      if (picking) {
+        startPicker(maps, positions[0]);
+        clearTimeout(timer);
+        if (!failed) statusBox.hidden = true;
+        return;
+      }
       const map = new maps.Map('map', {center: positions.find(Boolean), zoom: 16, zoomControl: true});
       const bounds = new maps.LatLngBounds();
       positions.forEach((position, i) => {

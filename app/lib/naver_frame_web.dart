@@ -11,12 +11,17 @@ import 'naver_map.dart';
 const _key = String.fromEnvironment('NAVER_MAP_KEY_ID');
 final hasNaverMap = RegExp(r'^[A-Za-z0-9_-]{1,80}$').hasMatch(_key);
 
-Widget naverFrame(List<MapPoint?> points, {ValueChanged<int>? onSelect}) {
+Widget naverFrame(
+  List<MapPoint?> points, {
+  ValueChanged<int>? onSelect,
+  ValueChanged<MapPoint?>? onPick,
+}) {
   final source = Uri(
     path: '/naver-map.html',
     fragment: jsonEncode({
       'key': _key,
       if (onSelect != null) 'selectable': true,
+      if (onPick != null) 'picker': true,
       'points': [
         for (final p in points)
           if (p == null) null else [p.lat, p.lon],
@@ -28,6 +33,7 @@ Widget naverFrame(List<MapPoint?> points, {ValueChanged<int>? onSelect}) {
     source: source,
     points: points,
     onSelect: onSelect,
+    onPick: onPick,
   );
 }
 
@@ -37,10 +43,12 @@ class _MapFrame extends StatefulWidget {
     required this.source,
     required this.points,
     this.onSelect,
+    this.onPick,
   });
   final String source;
   final List<MapPoint?> points;
   final ValueChanged<int>? onSelect;
+  final ValueChanged<MapPoint?>? onPick;
   @override
   State<_MapFrame> createState() => _MapFrameState();
 }
@@ -61,13 +69,17 @@ class _MapFrameState extends State<_MapFrame> {
       onElementCreated: (element) {
         final frame = element as web.HTMLIFrameElement;
         frame
-          ..title = widget.onSelect == null ? '네이버 지역 검색 결과 지도' : '식당 위치 지도'
+          ..title = widget.onPick != null
+              ? '식당 위치 선택 지도'
+              : widget.onSelect == null
+              ? '네이버 지역 검색 결과 지도'
+              : '식당 위치 지도'
           ..setAttribute('sandbox', 'allow-scripts')
           ..setAttribute('allow', 'geolocation \'none\'')
           ..style.border = '0'
           ..src = widget.source;
         subscription?.cancel();
-        if (widget.onSelect != null) {
+        if (widget.onSelect != null || widget.onPick != null) {
           subscription = web.window.onMessage.listen((event) {
             // Sandboxed frames have opaque origins. Match this exact window too.
             if (!mounted ||
@@ -78,8 +90,14 @@ class _MapFrameState extends State<_MapFrame> {
               return;
             final message = event.data;
             if (message == null || !message.isA<JSString>()) return;
-            final match = RegExp(r'^food-pin:([0-4])$')
-                .firstMatch((message as JSString).toDart);
+            final raw = (message as JSString).toDart;
+            if (widget.onPick case final pick?) {
+              if (raw == 'food-location:clear') pick(null);
+              final point = parsePickedLocation(raw);
+              if (point != null) pick(point);
+              return;
+            }
+            final match = RegExp(r'^food-pin:([0-4])$').firstMatch(raw);
             if (match == null) return;
             final index = int.parse(match[1]!);
             if (index < widget.points.length && widget.points[index] != null)

@@ -6,7 +6,7 @@ import vm from 'node:vm';
 const html = await readFile(new URL('../app/web/naver-map.html', import.meta.url), 'utf8');
 const script = new vm.Script(html.match(/<script>([^]*?)<\/script>/)[1]);
 
-function render(points, selectable = false) {
+function render(points, selectable = false, picker = false) {
   const status = {}, markers = [];
   let loader, timeout;
   const events = {};
@@ -14,14 +14,19 @@ function render(points, selectable = false) {
   status.addEventListener = (name, fn) => {events[name]=fn;};
   const window = {parent:{postMessage:(...args)=>messages.push(args)},addEventListener(){},naver:{maps:{
     Event:{addListener(map,name,fn){events[name]=fn;}},
-    Map: class {fitBounds() {status.fit=true;}},
+    Map: class {
+      constructor(id, options){status.zoom=options.zoom;}
+      getZoom(){return status.zoom;}
+      setZoom(z){status.zoom=z;}
+      setCenter(point){status.center=point;}
+      fitBounds() {status.fit=true;}},
     LatLng: class {constructor(lat,lon){this.lat=lat;this.lon=lon;}},
     LatLngBounds: class {extend(){}},
     Point: class {},
-    Marker: class {constructor(options){markers.push(options);}},
+    Marker: class {constructor(options){this.options=options;markers.push(options);} setPosition(p){this.options.position=p;} setMap(map){this.options.map=map;}},
   }}};
   script.runInNewContext({
-    URL, location:{href:'https://app.example/naver-map.html',hash:'#'+encodeURIComponent(JSON.stringify({key:'demo',points,selectable}))},
+    URL, location:{href:'https://app.example/naver-map.html',hash:'#'+encodeURIComponent(JSON.stringify({key:'demo',points,selectable,picker}))},
     document:{getElementById:()=>status, createElement:()=>({}), head:{appendChild(s){loader=s;}}},
     requestAnimationFrame(fn){events.frame=fn;return 1;}, window, setTimeout(fn){timeout=fn;}, clearTimeout(){},
   });
@@ -102,4 +107,29 @@ test('only selectable pins notify the parent with their in-range index',()=>{
   window.navermap_authFailure();
   click('0');
   assert.deepEqual(messages,[['food-pin:2','https://app.example']]);
+});
+
+test('picker requires a close view and uses one movable pin, independent of search',()=>{
+  assert.equal(render([[37,127]],true,true).loader,undefined);
+  assert.equal(render([[37,127],[36,127]],false,true).loader,undefined);
+  const {status,loader,events,messages,markers,window}=render([],false,true);
+  loader.onload();
+  assert.equal(status.zoom,7);
+  const tap=(lat,lon)=>events.click({coord:{lat:()=>lat,lng:()=>lon}});
+  tap(37,127); tap(37,127); tap(37,127);
+  assert.equal(status.zoom,16);
+  assert.equal(markers.length,0);
+  tap(127,37); tap(NaN,127);
+  assert.equal(messages.length,3);
+  assert.ok(messages.every(([msg])=>msg==='food-location:clear'));
+  tap(37.12345678,127);
+  assert.deepEqual(messages.at(-1),['food-location:37.123457,127.000000','https://app.example']);
+  tap(37.4,126.91);
+  assert.equal(markers.length,1);
+  assert.equal(markers[0].position.lng(),126.91);
+  assert.equal(messages.at(-1)[0],'food-location:37.400000,126.910000');
+  window.navermap_authFailure();
+  tap(37,127);
+  assert.equal(messages.at(-1)[0],'food-location:clear');
+  assert.match(status.textContent,/직접 입력/);
 });

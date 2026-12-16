@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
 import 'store_position.dart';
+import 'store_map_picker.dart';
 import 'store_position_stub.dart'
     if (dart.library.js_interop) 'store_position_web.dart';
 
@@ -13,7 +14,9 @@ class StoreLocation extends StatefulWidget {
     required this.api,
     required this.store,
     this.locate = locateStore,
+    this.mapBuilder,
   });
+  final PickerMap? mapBuilder;
   final Future<StorePosition?> Function() locate;
   final DiaryApi api;
   final Json store;
@@ -179,6 +182,20 @@ class _StoreLocationState extends State<StoreLocation> {
             ),
             if (busy) const LinearProgressIndicator(),
             if (current != null) ...[
+              StoreMapButton(
+                address: () => widget.store['address'] as String? ?? '',
+                mapBuilder: widget.mapBuilder,
+                onApply: busy
+                    ? null
+                    : (point) => setState(() {
+                        fields['latitude']!.text = point.lat.toStringAsFixed(6);
+                        fields['longitude']!.text = point.lon.toStringAsFixed(
+                          6,
+                        );
+                        message = '';
+                        locationHint = '지도에서 좌표를 채웠어요. 아직 저장되지 않았어요. 지역과 위치 확인 근거를 확인해 주세요.';
+                      }),
+              ),
               const Text(
                 '식당 현장에서만 사용하세요. 현재 위치를 한 번 읽어 위도와 경도에 채웁니다. 확정하면 식당 좌표로 저장됩니다.',
               ),
