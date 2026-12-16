@@ -648,6 +648,9 @@
               "null"
             ],
             "maxLength": 1000
+          },
+          "tags": {
+            "$ref": "#/components/schemas/ReviewTags"
           }
         },
         "required": [
@@ -700,6 +703,12 @@
                   "null"
                 ],
                 "maxLength": 1000
+              },
+              "tags": {
+                "$ref": "#/components/schemas/ReviewTags"
+              },
+              "oldTags": {
+                "$ref": "#/components/schemas/ReviewTags"
               }
             },
             "required": [
@@ -707,7 +716,15 @@
               "body",
               "oldStars"
             ],
-            "additionalProperties": false
+            "additionalProperties": false,
+            "dependentRequired": {
+              "tags": [
+                "oldTags"
+              ],
+              "oldTags": [
+                "tags"
+              ]
+            }
           }
         ]
       },
@@ -766,7 +783,10 @@
             ]
           },
           "body": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "tags": {
             "type": "array",
@@ -1988,6 +2008,22 @@
           "expired",
           "version"
         ]
+      },
+      "ReviewTags": {
+        "type": "array",
+        "uniqueItems": true,
+        "maxItems": 6,
+        "items": {
+          "type": "string",
+          "enum": [
+            "맛있어요",
+            "양이 넉넉해요",
+            "가성비가 좋아요",
+            "친절해요",
+            "깔끔해요",
+            "또 가고 싶어요"
+          ]
+        }
       }
     }
   },
@@ -6938,6 +6974,9 @@
                               "private",
                               "public"
                             ]
+                          },
+                          "tags": {
+                            "$ref": "#/components/schemas/ReviewTags"
                           }
                         },
                         "required": [
@@ -6949,6 +6988,24 @@
                           "visibility"
                         ]
                       }
+                    },
+                    "tagOptions": {
+                      "$ref": "#/components/schemas/ReviewTags"
+                    },
+                    "gpsStatus": {
+                      "enum": [
+                        "ready",
+                        "closed",
+                        "no_location",
+                        "not_today"
+                      ]
+                    },
+                    "verification": {
+                      "enum": [
+                        "general",
+                        "verified",
+                        "pending"
+                      ]
                     }
                   },
                   "required": [
@@ -8091,8 +8148,8 @@
               }
             }
           },
-          "503": {
-            "description": "식당 목록 준비 중 또는 서비스 오류",
+          "401": {
+            "description": "인증 헤더 오류",
             "content": {
               "application/json": {
                 "schema": {
@@ -8101,8 +8158,8 @@
               }
             }
           },
-          "401": {
-            "description": "인증 헤더 오류",
+          "503": {
+            "description": "식당 목록 준비 중 또는 서비스 오류",
             "content": {
               "application/json": {
                 "schema": {

@@ -260,6 +260,7 @@ test('private R2 food photos validate, strip metadata and prevent replacement an
         if(token==='Bearer invalid')return new Response(null,{status:401});
         const items = deleted || token==='Bearer b' ? [] : [{
           id:submitted.visit_input,memberId:users.a,foodUploadId:submitted.photo_input,
+          visibility:token==='Bearer unexpected'?'private':'public',tags:['친절해요'],paidKrw:300,privateNote:'private',receiptUploadId:submitted.photo_input,latitude:37,
         }];
         return Response.json({items,nextCursor:null});
       }
@@ -377,13 +378,20 @@ test('private R2 food photos validate, strip metadata and prevent replacement an
   const feed = await publicGet('feed');
   const review = (await feed.json()).items[0];
   assert.equal(review.photoUrl,'http://localhost/v1/reviews/'+reviewId+'/photo');
-  assert.ok(!('foodUploadId' in review));
+  for (const result of [review,await (await publicGet('reviews/'+reviewId)).json()]) {
+    assert.deepEqual(result.tags,['친절해요']);
+    for(const hidden of ['foodUploadId','paidKrw','privateNote','receiptUploadId','latitude'])
+      assert.ok(!(hidden in result),hidden);
+  }
   assert.equal((await publicGet('reviews/'+reviewId)).status,200);
   const publicPng = await publicGet('reviews/'+reviewId+'/photo');
   assert.equal(publicPng.headers.get('cache-control'),'private, no-store');
   assert.deepEqual(Buffer.from(await publicPng.arrayBuffer()),clean);
   assert.equal((await publicGet('reviews/'+reviewId+'/photo','b')).status,404);
   assert.equal((await publicGet('reviews/'+reviewId,'b')).status,404);
+  assert.deepEqual((await (await publicGet('feed','unexpected')).json()).items,[]);
+  assert.equal((await publicGet('reviews/'+reviewId,'unexpected')).status,404);
+  assert.equal((await publicGet('reviews/'+reviewId+'/photo','unexpected')).status,404);
   assert.equal((await publicGet('feed','invalid')).status,401);
   assert.equal((await publicGet('me/blocks')).status,401);
   deleted = true;

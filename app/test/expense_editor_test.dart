@@ -11,7 +11,7 @@ void main() {
   final png = base64Decode(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
   );
-  for (final mode in ['replace', 'delete', 'payment', 'conflict']) {
+  for (final mode in ['replace', 'delete', 'payment', 'conflict', 'back']) {
     testWidgets('private expense $mode', (tester) async {
       final uploads = <String>[];
       final patches = <Json>[];
@@ -67,7 +67,24 @@ void main() {
         await tester.pumpAndSettle();
       }
 
+      if (mode == 'back') {
+        await tester.binding.setSurfaceSize(const Size(320, 680));
+        addTearDown(() => tester.binding.setSurfaceSize(null));
+      }
       await tap('open');
+      if (mode == 'back') {
+        await tester.enterText(find.byType(TextField), '12000');
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        await tap('계속 작성');
+        expect(find.text('12000'), findsOneWidget);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+        await tap('작성 취소 후 뒤로가기');
+        expect(find.text('open'), findsOneWidget);
+        expect(patches, isEmpty);
+        return;
+      }
       await tester.enterText(find.byType(TextField), '-1');
       await tap('지출 저장');
       expect(patches, isEmpty);

@@ -5,6 +5,20 @@ import checkPage from './visit-check.html';
 
 // PostgREST verifies the user's bearer token. RPCs scope access with auth.uid().
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+// The database validates the vocabulary and returns it as tagOptions.
+const validTags = tags => Array.isArray(tags) && tags.length <= 6 &&
+  tags.every(t => typeof t === 'string' && t.length > 0 && t.length <= 20) &&
+  new Set(tags).size === tags.length;
+
+// Only return the public contract even if an RPC later adds private fields.
+function publicReview(item, request) {
+  const {id, memberId, nickname, storeId, storeName, menuId, menuName, stars,
+    tags, body, liked, likeCount, following, visibility, createdAt} = item;
+  return {id, memberId, nickname, storeId, storeName, menuId, menuName, stars,
+    tags, body, liked, likeCount, following, visibility, createdAt,
+    photoUrl:new URL('/v1/reviews/'+id+'/photo',request.url).href};
+}
+
 export default {
   async scheduled(_controller,env) {
     try { console.log(JSON.stringify(await cleanPhotos(env))); }
@@ -500,10 +514,15 @@ export default {
             const valid=n=>Number.isInteger(n)&&n>=1&&n<=5;
             if(!valid(data.stars)||!valid(data.oldStars)||typeof data.body!=='string'||data.body.length>1000||
               (data.oldBody!=null && (typeof data.oldBody!=='string'||data.oldBody.length>1000)) ||
-              Object.keys(data).some(k=>!['stars','body','oldStars','oldBody'].includes(k)))
+              (('tags' in data || 'oldTags' in data) && (!validTags(data.tags) || !validTags(data.oldTags))) ||
+              Object.keys(data).some(k=>!['stars','body','oldStars','oldBody','tags','oldTags'].includes(k)))
               return error(400,'VALIDATION_ERROR','별점과 한줄평을 확인해 주세요.');
             rpc='food_diary_edit_review';
             payload={review_input:id,stars_input:data.stars,body_input:data.body.trim(),old_stars:data.oldStars,old_body:data.oldBody??null};
+            if (data.tags) {
+              rpc='food_diary_edit_tagged_review';
+              Object.assign(payload,{tags_input:data.tags,old_tags:data.oldTags});
+            }
           }else{
             action=data?.visibility;
             if (!['private','public'].includes(action) || Object.keys(data).length!==1) return error(400,'VALIDATION_ERROR','공개 범위를 선택해 주세요.');
@@ -514,7 +533,8 @@ export default {
       if (saveReview) {
         const data = await request.json().catch(()=>null);
         const key = request.headers.get('Idempotency-Key');
-        if (!data || Object.keys(data).some(k=>!['visitId','menuId','foodUploadId','stars','body','visibility'].includes(k))
+        if (!data || Object.keys(data).some(k=>!['visitId','menuId','foodUploadId','stars','body','visibility','tags'].includes(k))
+          || (Object.hasOwn(data,'tags') && !validTags(data.tags))
           || ![data.visitId,data.menuId,data.foodUploadId].every(v=>typeof v === 'string' && uuid.test(v))
           || !Number.isInteger(data.stars) || data.stars < 1 || data.stars > 5
           || !['private','public'].includes(data.visibility) || !key || key.length < 16 || key.length > 128
@@ -526,10 +546,14 @@ export default {
         rpc = 'food_diary_save_review';
         payload = {visit_input:data.visitId,menu_input:data.menuId,photo_input:photoId,...proof,
           stars_input:data.stars,body_input:data.body ?? null,visibility_input:data.visibility,key_input:key};
+        if (data.tags?.length) {
+          rpc='food_diary_save_tagged_review';
+          Object.assign(payload,{tags_input:data.tags,pilot_input:!!pilot});
+        }
       }
       if (read) rpc = 'food_diary_visit';
       const signedPilot=pilot && (verify || saveReview || submitMenu || (expense && payload.proof_input));
-      if(signedPilot)rpc=rpc.replace('food_diary_','food_diary_pilot_');
+      if(signedPilot && rpc!=='food_diary_save_tagged_review')rpc=rpc.replace('food_diary_','food_diary_pilot_');
       const response = await fetch(new URL('/rest/v1/rpc/' + rpc, project.origin), {
         method:'POST', redirect:'manual',
         headers:{...(authorization ? {authorization} : {}),...(signedPilot?{'x-diary-pilot':env.DIARY_PILOT_TOKEN}:{}), apikey:env.SUPABASE_PUBLISHABLE_KEY, 'content-type':'application/json'},
@@ -605,7 +629,8 @@ export default {
         return Response.json(visit.visit,{headers:{'cache-control':'private, no-store'}});
       }
       if (publicRead) {
-        const item = visit.items[0];
+        const visible = visit.items.filter(r => r.visibility === 'public' && uuid.test(r.id));
+        const item = visible[0];
         if (detail && (!item || item.id !== detail[1].toLowerCase()))
           return error(404,'NOT_FOUND','공개 리뷰를 찾을 수 없어요.');
         const headers = {'cache-control':'private, no-store'};
@@ -616,10 +641,9 @@ export default {
           if (!file) return error(404,'NOT_FOUND','사진을 찾을 수 없어요.');
           return new Response(file.body,{headers:{...headers,'content-type':'image/png','x-content-type-options':'nosniff'}});
         }
-        const expose = ({foodUploadId,...review}) => ({
-          ...review,photoUrl:new URL('/v1/reviews/'+review.id+'/photo',request.url).href,
-        });
-        return Response.json(detail ? expose(item) : {items:visit.items.map(expose),nextCursor:visit.nextCursor},{headers});
+        return Response.json(detail ? publicReview(item,request) : {
+          items:visible.map(r=>publicReview(r,request)),nextCursor:visit.nextCursor,
+        },{headers});
       }
       if (profile && visit?.needsNickname === true)
         return error(404,'PROFILE_REQUIRED','닉네임을 설정해 주세요.');

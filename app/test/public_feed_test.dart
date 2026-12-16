@@ -37,6 +37,7 @@ void main() {
                             'storeName': 'Cafe',
                             'createdAt': '2026-12-11T18:00:00Z',
                             'body': 'Delicious',
+                            'tags': ['Clean', 'Good'],
                           },
                         ],
                   'nextCursor': null,
@@ -96,6 +97,7 @@ void main() {
       }
 
       await open(null);
+      expect(find.text('Clean · Good'), findsOneWidget);
       expect(find.text('차단'), findsNothing);
       expect(find.text('Writer · 2026-12-12'), findsOneWidget);
       expect(find.text('Soup · ★ 5점'), findsOneWidget);

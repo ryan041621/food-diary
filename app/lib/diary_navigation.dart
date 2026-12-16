@@ -258,13 +258,52 @@ class _DetailNavigationState extends State<DetailNavigation> {
     await owner?.leave(context, section);
   }
 
+  Future<void> back(bool didPop, Object? result) async {
+    if (didPop || widget.busy || route?.isCurrent != true) return;
+    if (widget.hasDraft?.call() == true) {
+      final discard = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          scrollable: true,
+          title: const Text('작성 중인 내용을 지울까요?'),
+          content: const Text('뒤로 가면 저장하지 않은 내용과 첨부 사진이 사라져요.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('계속 작성'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('작성 취소 후 뒤로가기'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted ||
+          discard != true ||
+          widget.busy ||
+          route?.isCurrent != true)
+        return;
+    }
+    Navigator.of(context).pop(result);
+  }
+
   @override
   Widget build(BuildContext context) {
-    if (owner?.available() != true) return const SizedBox.shrink();
-    return DiaryNavigation(
-      current: null,
-      record: () => select(null),
-      onSelect: widget.busy ? null : select,
+    final bar = owner?.available() == true
+        ? DiaryNavigation(
+            current: null,
+            record: () => select(null),
+            onSelect: widget.busy ? null : select,
+          )
+        : const SizedBox.shrink();
+    // Text controllers can change without rebuilding the bottom bar. Check
+    // the current draft at back time, including the platform back gesture.
+    if (widget.hasDraft == null || route?.isFirst != false) return bar;
+    return PopScope<Object?>(
+      canPop: false,
+      onPopInvokedWithResult: back,
+      child: bar,
     );
   }
 }

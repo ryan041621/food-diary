@@ -212,6 +212,8 @@ class _PublicFeedState extends State<PublicFeed> {
                   "$name · ★ ${item['stars']}점",
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
+                if (item['tags'] case final List tags when tags.isNotEmpty)
+                  Text(tags.join(' · ')),
                 if (item['body'] case final String body when body.isNotEmpty)
                   Text(body),
                 Wrap(

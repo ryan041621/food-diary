@@ -28,10 +28,10 @@ function png(pixel, metadata = false,width=1,height=1,color=6) {
     block('IEND',Buffer.alloc(0)),
   ]);
 }
-import {createHash} from 'node:crypto';
+import {createHash,createHmac} from 'node:crypto';
 import {Miniflare} from 'miniflare';
 test('photo trial through Worker and database with separate members and public reader',async t=>{
-  const db = new PGlite({extensions:{pgcrypto}});
+  let db = new PGlite({extensions:{pgcrypto}});
   t.after(() => db.close());
   await db.exec(`create role anon; create role authenticated; create schema auth;
     create function auth.uid() returns uuid language sql as $$select nullif(current_setting('test.subject'),'')::uuid$$;`);
@@ -147,7 +147,39 @@ test('photo trial through Worker and database with separate members and public r
   assert.equal(unavailable.gpsStatus,'no_location');
   assert.equal((await call(base+'/capture-token','POST',{})).status,409);
   await db.query('insert into store_locations values ($1,37,127)',[store.id]);
+  // Upgrade an active pilot with pre-existing visits; a second run is safe.
+  assert.equal((await availability()).tagOptions,undefined);
+  // A saved review and its idempotency key must survive the upgrade.
+  await one("select set_config('test.subject',$1,false)",[b]);
+  const legacyVisit=await one("select public.food_diary_create_visit($1,(now() at time zone 'Asia/Seoul')::date,600,$2)",[store.id,crypto.randomUUID()]);
+  const legacyPhoto=crypto.randomUUID();
+  assert.equal((await call('food-photos/'+legacyPhoto,'PUT',png([0,9,8,7,255]),b)).status,201);
+  const legacyPayload={visitId:legacyVisit.id,menuId:menu,stars:5,foodUploadId:legacyPhoto,visibility:'private'};
+  const legacyKey={'idempotency-key':crypto.randomUUID()};
+  const before=await call('reviews','POST',legacyPayload,b,legacyKey);
+  assert.equal(before.status,201);
+  const legacy=await before.json();
+  const tagsSql=await file('db/review-tags.sql');
+  await db.exec(tagsSql);
+  await db.exec(tagsSql);
+  const after=await call('reviews','POST',legacyPayload,b,legacyKey);
+  assert.equal(after.status,201);
+  assert.deepEqual(await after.json(),legacy);
+  const legacyUrl='reviews/'+legacy.id;
+  const legacyEdit={stars:5,oldStars:5,body:'',oldBody:null,tags:['친절해요'],oldTags:[]};
+  assert.equal((await call(legacyUrl,'PATCH',legacyEdit,b)).status,200);
+  assert.equal((await call(legacyUrl,'PATCH',legacyEdit,null)).status,401);
+  const legacyReviews=await (await call('visits/'+legacyVisit.id+'/reviews','GET',undefined,b)).json();
+  assert.deepEqual(legacyReviews.items[0].tags,legacyEdit.tags);
+  await db.exec('set role anon');
+  await assert.rejects(one("select public.food_diary_edit_tagged_review($1,5,'',5,null,'{}','{}')",[legacy.id]),{code:'42501'});
+  await assert.rejects(one("select public.food_diary_save_tagged_review(null,null,null,null,null,5,'','private',null,'{}',true)"),{code:'42501'});
+  await db.exec('reset role');
+  assert.equal((await call(legacyUrl,'DELETE',undefined,b)).status,200);
   const eligible=await availability();
+  assert.deepEqual(eligible.tagOptions,['맛있어요','양이 넉넉해요','가성비가 좋아요','친절해요','깔끔해요','또 가고 싶어요']);
+  const spec=JSON.parse(await file('api/openapi.json'));
+  assert.deepEqual(eligible.tagOptions,spec.components.schemas.ReviewTags.items.enum);
   assert.equal(eligible.gpsStatus,'ready');
   assert.ok(!JSON.stringify(eligible).includes('latitude'));
   const issue=async()=> (await call(base+'/capture-token','POST',{})).json();
@@ -162,14 +194,22 @@ test('photo trial through Worker and database with separate members and public r
   assert.equal((await call(path,'PUT',png([0,1,3,4,255]))).status,409);
   const payload={visitId:visit.id,menuId:menu,stars:4,foodUploadId:photo,body:'good',visibility:'private'};
   const key={'idempotency-key':crypto.randomUUID()};
+  for (const tags of ['text',['unknown'],['친절해요','친절해요'],[null],{}]) {
+    assert.equal((await call('reviews','POST',{...payload,tags},a,key)).status,400);
+  }
+  payload.tags=['친절해요','맛있어요'];
   const saved=await call('reviews','POST',payload,a,key);
   assert.equal(saved.status,201);
   const review=(await saved.json()).id;
   assert.equal((await (await call('reviews','POST',payload,a,key)).json()).id,review);
   assert.equal((await call(path,'GET',undefined,b)).status,404);
+  assert.deepEqual((await availability()).items[0].tags,payload.tags);
+  assert.equal((await call('reviews','POST',{...payload,tags:['친절해요']},a,key)).status,409);
+  assert.equal((await call(base+'/reviews','GET',undefined,b)).status,404);
   const privateRead=await call(path);
   assert.equal(privateRead.status,200);
-  assert.ok(!Buffer.from(await privateRead.arrayBuffer()).includes('private-location'));
+  const privateBytes=Buffer.from(await privateRead.arrayBuffer());
+  assert.ok(!privateBytes.includes('private-location'));
   const gpsData={uploadId:photo,captureToken:ticket.token,latitude:37,longitude:127,accuracyM:5};
   const verifyKey={'idempotency-key':crypto.randomUUID()};
   const check=(data,user=a)=>call(base+'/verification','PUT',data,user,verifyKey);
@@ -206,7 +246,40 @@ test('photo trial through Worker and database with separate members and public r
   assert.equal((await call(url,'PATCH',{...edit,stars:3.5})).status,400);
   assert.equal((await call(url,'PATCH',edit)).status,200);
   assert.equal((await call(url,'PATCH',{...edit,stars:1})).status,409);
+  assert.deepEqual((await availability()).items[0].tags,payload.tags);
+  const patch={stars:5,oldStars:5,body:'great',oldBody:'great',tags:['깔끔해요'],oldTags:payload.tags};
+  assert.equal((await call(url,'PATCH',patch,b)).status,404);
+  assert.equal((await call(url,'PATCH',{...patch,oldTags:undefined})).status,400);
+  assert.equal((await call(url,'PATCH',{...patch,tags:['unknown']})).status,400);
+  for(let n=0;n<2;n++) assert.equal((await call(url,'PATCH',patch)).status,200);
+  assert.equal((await call(url,'PATCH',{...patch,tags:[]})).status,409);
+  assert.equal((await call(url,'PATCH',{...patch,oldTags:[],body:'overwritten'})).status,409);
+  await t.test('restored pilot preserves private photos, edited tags and the original request without re-awarding XP',async()=>{
+    const progress=async()=> (await call('me/progress')).json();
+    const prior=await progress();
+    assert.ok(prior.xp>0);
+    const snapshot=await db.dumpDataDir('none');
+    await db.close();
+    db=new PGlite({extensions:{pgcrypto},loadDataDir:snapshot});
+    await db.exec('set search_path=food_diary,pg_catalog');
+    assert.equal((await call('food-photos/'+legacyPhoto,'GET',undefined,b)).status,404);
+    assert.equal((await call(path,'GET',undefined,b)).status,404);
+    assert.equal((await pub()).status,404);
+    const restored=await call(path);
+    assert.equal(restored.status,200);
+    assert.deepEqual(Buffer.from(await restored.arrayBuffer()),privateBytes);
+    const replay=await call('reviews','POST',payload,a,key);
+    assert.equal(replay.status,201);
+    assert.equal((await replay.json()).id,review);
+    assert.equal((await progress()).xp,prior.xp);
+    const current=await availability();
+    assert.equal(current.items.length,1);
+    assert.deepEqual(current.items[0].tags,patch.tags);
+  });
   assert.equal((await call(url,'PATCH',{visibility:'public'})).status,200);
+  assert.deepEqual((await (await call(url,'GET',undefined,null)).json()).tags,patch.tags);
+  assert.equal((await call(url,'PATCH',{...patch,oldTags:patch.tags,tags:[]})).status,200);
+  assert.deepEqual((await availability()).items[0].tags,[]);
   assert.equal((await pub()).status,200);
   assert.equal((await call(url,'PATCH',{visibility:'private'})).status,200);
   assert.equal((await pub()).status,404);
@@ -226,6 +299,23 @@ test('photo trial through Worker and database with separate members and public r
   await db.query(`insert into pilot_objects(path,owner_id,photo_id,kind,pixels,digest)
     select 'fixture-'||n,$1,gen_random_uuid(),'food',decode('00','hex'),'fixture' from generate_series(1,299) n`,[a]);
   assert.equal((await call('food-photos/'+crypto.randomUUID(),'PUT',image)).status,413);
+  // After migration both the original signed photo path and tagged writes work.
+  const secret=createHash('sha256').update(crypto.randomUUID()).digest('hex');
+  await db.query('insert into photo_signing(secret) values($1)',[secret]);
+  await one("select set_config('test.subject',$1,false)",[a]);
+  for(const tagged of [false,true]){
+    const other=await one("select public.food_diary_create_visit($1,(now() at time zone 'Asia/Seoul')::date,100,$2)",[store.id,crypto.randomUUID()]);
+    const id=crypto.randomUUID(),hash=createHash('sha256').update(id).digest('hex');
+    const proof=createHmac('sha256',secret).update([a,id,hash].join(':')).digest('hex');
+    const args=[other.id,menu,id,hash,proof,crypto.randomUUID()];
+    const q=tagged
+      ? "select public.food_diary_save_tagged_review($1,$2,$3,$4,$5,4,null,'private',$6,array['맛있어요'],false)"
+      : "select public.food_diary_save_review($1,$2,$3,$4,$5,4,null,'private',$6)";
+    const saved=await one(q,args);
+    await db.exec(tagsSql);
+    assert.deepEqual(await one(q,args),saved);
+    assert.deepEqual(await one('select tags from reviews where id=$1',[saved.id]),tagged?['맛있어요']:[]);
+  }
   await db.query('insert into withdrawals(member_id) values($1)',[a]);
   assert.equal(await one("select count(*)::int from pilot_objects"),0);
 });

@@ -142,8 +142,8 @@ class DiaryApi {
   Future<Json> post(String path, Json data, String key) =>
       _json('POST', path, data: data, key: key);
 
-  Future<Json> verifyVisit(String visit, Json evidence) =>
-      _json('PUT', '/visits/$visit/verification', data: evidence, key: requestKey());
+  Future<Json> verifyVisit(String visit, Json evidence, String key) =>
+      _json('PUT', '/visits/$visit/verification', data: evidence, key: key);
 
   Future<void> putReceipt(String id, MealPhoto photo) async {
     await _request('PUT', origin.resolve('/v1/receipts/$id'),
@@ -170,9 +170,10 @@ class DiaryApi {
         bytes: photo.bytes, headers: {'Content-Type': photo.contentType});
   }
 
-  Future<Json> editReview(Json review, int stars, String body) =>
+  Future<Json> editReview(Json review, int stars, String body, {List<String>? tags}) =>
       _json('PATCH',"/reviews/${review['id']}",data:{
         'oldStars':review['stars'],'oldBody':review['body'],'stars':stars,'body':body,
+        if (tags != null) ...{'tags': tags, 'oldTags': review['tags'] ?? []},
       });
 
   Future<Json> changeReview(String id, String? visibility) => visibility == null

@@ -39,6 +39,10 @@ class _VisitReviewsState extends State<VisitReviews> {
   int stars = 0;
   MealPhoto? photo;
   Json? evidence;
+  // Keep the original proof and key only in this screen's memory.
+  ({Json proof, String key})? pendingVerification;
+  List<String> tagOptions = [];
+  final tags = <String>{};
   late String status = widget.visit['verification'] as String? ?? 'general';
   String photoId = photoIdKey();
   String key = requestKey();
@@ -85,9 +89,25 @@ class _VisitReviewsState extends State<VisitReviews> {
   Future<void> load() async {
     reload = true;
     final items = await widget.api.get("/visits/${widget.visit['id']}/reviews");
+    if (!mounted) return;
     reviews = objects(items['items']);
+    tagOptions = List<String>.from(items['tagOptions'] ?? []);
+    if (tags.difference(tagOptions.toSet()).isNotEmpty) {
+      tags.retainAll(tagOptions);
+      key = requestKey();
+      message += ' 평가 태그 목록이 변경됐어요. 선택을 확인해 주세요.';
+    }
     gpsStatus = items['gpsStatus'] as String?;
     status = items['verification'] as String? ?? status;
+    if (pendingVerification != null &&
+        (status != 'general' || gpsStatus == 'closed')) {
+      pendingVerification = null;
+      message = switch (status) {
+        'verified' => '리뷰 저장 및 방문 인증 완료',
+        'pending' => '리뷰 저장 완료 · 재방문 검토 대기',
+        _ => '리뷰는 저장됐어요. 이 방문은 더 이상 인증할 수 없어요.',
+      };
+    }
     final catalog = await widget.api.get(
       "/stores/${widget.visit['storeId']}/menus",
     );
@@ -167,6 +187,7 @@ class _VisitReviewsState extends State<VisitReviews> {
       'foodUploadId': photoId,
       'stars': stars,
       'body': body.text.trim(),
+      if (tags.isNotEmpty) 'tags': tagOptions.where(tags.contains).toList(),
       'visibility': 'private',
     };
     progress('사진 업로드 중…');
@@ -184,30 +205,47 @@ class _VisitReviewsState extends State<VisitReviews> {
     if (bonus > 0) message += ' · 미션 +$bonus XP';
     final proof = evidence;
     evidence = null;
-    if (proof != null) {
-      try {
-        progress('방문 인증 중…');
-        final result = await widget.api.verifyVisit(
-          widget.visit['id'] as String,
-          proof,
-        );
-        status = result['verification'] as String;
-        message += switch (status) {
-          'verified' => ' · 방문 인증 완료',
-          'pending' => ' · 재방문 검토 대기',
-          _ => ' · 인증 조건 미충족으로 일반 기록 유지',
-        };
-      } catch (_) {
-        message += ' · 인증 결과를 확인하지 못했어요. 리뷰는 저장됐어요.';
-      }
-    }
-    if (!mounted) return;
     key = requestKey();
     body.clear();
     photo = null;
     menuId = null;
     stars = 0;
+    tags.clear();
+    if (proof != null) {
+      pendingVerification = (proof: proof, key: requestKey());
+      await verifySavedReview();
+    }
+    if (!mounted) return;
     await load();
+  }
+
+  Future<void> verifySavedReview() async {
+    final retry = pendingVerification;
+    if (retry == null) return;
+    progress('방문 인증 중…');
+    try {
+      final result = await widget.api.verifyVisit(
+        widget.visit['id'] as String,
+        retry.proof,
+        retry.key,
+      );
+      if (!mounted) return;
+      status = result['verification'] as String;
+      pendingVerification = null;
+      message += switch (status) {
+        'verified' => ' · 방문 인증 완료',
+        'pending' => ' · 재방문 검토 대기',
+        _ => ' · 인증 조건 미충족으로 일반 기록 유지',
+      };
+    } catch (error) {
+      if (error is ApiFailure &&
+          [400, 401, 403, 404, 409, 410, 422, 423].contains(error.status)) {
+        pendingVerification = null;
+        message += ' · 리뷰는 저장됐어요. 인증할 수 없어요. ${error.message}';
+      } else {
+        message += ' · 인증 결과를 확인하지 못했어요. 리뷰는 저장됐어요.';
+      }
+    }
   }
 
   Future<void> change(Json review, String? visibility) async {
@@ -232,6 +270,10 @@ class _VisitReviewsState extends State<VisitReviews> {
     }
     await run(() async {
       await widget.api.changeReview(review['id'] as String, visibility);
+      if (visibility == null &&
+          pendingVerification?.proof['uploadId'] == review['foodUploadId']) {
+        pendingVerification = null;
+      }
       await load();
     });
   }
@@ -240,7 +282,8 @@ class _VisitReviewsState extends State<VisitReviews> {
     final changed = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (_) => ReviewEditor(api: widget.api, review: review),
+      builder: (_) =>
+          ReviewEditor(api: widget.api, review: review, options: tagOptions),
     );
     if (mounted && changed == true) await run(load);
   }
@@ -259,6 +302,8 @@ class _VisitReviewsState extends State<VisitReviews> {
               child: Icon(isPrivate ? Icons.lock_outline : Icons.public),
             ),
           ),
+          if (review['tags'] case final List values when values.isNotEmpty)
+            Text(values.join(' · ')),
           FoodPhoto(
             api: widget.api,
             id: id,
@@ -288,6 +333,7 @@ class _VisitReviewsState extends State<VisitReviews> {
   }
 
   bool hasDraft() =>
+      tags.isNotEmpty ||
       menuId != null ||
       stars != 0 ||
       photo != null ||
@@ -453,6 +499,17 @@ class _VisitReviewsState extends State<VisitReviews> {
                     ),
                 ],
               ),
+              if (tagOptions.isNotEmpty)
+                ReviewTags(
+                  options: tagOptions,
+                  selected: tags,
+                  onChange: busy
+                      ? null
+                      : (tag) => setState(() {
+                          if (!tags.add(tag)) tags.remove(tag);
+                          key = requestKey();
+                        }),
+                ),
               if (photo != null) ...[
                 ClipRRect(
                   borderRadius: BorderRadius.circular(18),
@@ -490,7 +547,8 @@ class _VisitReviewsState extends State<VisitReviews> {
                 const Text('식당 위치가 등록되면 방문 인증을 할 수 있어요. 지금은 일반 리뷰로 저장할 수 있어요.'),
               if (gpsStatus == 'not_today')
                 const Text('방문일과 등록일이 모두 오늘이어야 인증할 수 있어요. 일반 리뷰는 저장할 수 있어요.'),
-              if ((gpsStatus == 'ready' ||
+              if (pendingVerification == null &&
+                  (gpsStatus == 'ready' ||
                       (gpsStatus == null &&
                           !widget.api.photoPilot &&
                           widget.visit['recordedDate'] ==
@@ -529,12 +587,33 @@ class _VisitReviewsState extends State<VisitReviews> {
               if (phase.isNotEmpty)
                 Semantics(liveRegion: true, child: Text(phase)),
               FilledButton(
-                onPressed: busy ? null : () => run(save),
+                onPressed: busy || pendingVerification != null
+                    ? null
+                    : () => run(save),
                 child: const Text('비공개 리뷰 저장'),
               ),
             ],
             if (message.isNotEmpty)
               Semantics(liveRegion: true, child: Text(message)),
+            if (pendingVerification != null && !busy) ...[
+              const Text(
+                '저장한 리뷰의 인증만 다시 시도할 수 있어요. 화면을 나가거나 재시도를 취소하면 임시 위치 정보가 사라져요.',
+              ),
+              OutlinedButton(
+                onPressed: () => run(() async {
+                  await verifySavedReview();
+                  if (mounted) await load();
+                }),
+                child: const Text('방문 인증만 다시 시도'),
+              ),
+              TextButton(
+                onPressed: () => setState(() {
+                  pendingVerification = null;
+                  message = '인증 재시도를 취소했어요. 저장한 리뷰는 유지돼요.';
+                }),
+                child: const Text('인증 재시도 취소'),
+              ),
+            ],
             const Divider(),
             Text('이 방문에 남긴 리뷰 ${reviews.length}개'),
             for (final review in reviews)
