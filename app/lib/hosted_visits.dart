@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
+import 'keyboard_resume.dart';
+import 'viewport_stub.dart' if (dart.library.js_interop) 'viewport_web.dart';
 import 'diary_navigation.dart';
 import 'signup.dart';
 import 'diary_panels.dart';
@@ -212,8 +216,11 @@ class _HostedVisitsState extends State<HostedVisits> {
   String? pendingDate;
   int? pendingAmount;
 
+  StreamSubscription<bool>? keyboardResume;
+
   @override
   void dispose() {
+    keyboardResume?.cancel();
     for (final controller in [recentSearch, email, password, nickname, food, region, amount, query, name, address]) {
       controller.dispose();
     }
@@ -287,6 +294,11 @@ class _HostedVisitsState extends State<HostedVisits> {
   @override
   void initState() {
     super.initState();
+    if (kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      keyboardResume = watchKeyboardResume(pageHidden, () {
+        if (mounted) refreshViewport();
+      });
+    }
     try {
       email.text = readSaved(emailKey) ?? '';
       rememberEmail = email.text.isNotEmpty;
