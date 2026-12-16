@@ -63,6 +63,11 @@ class _StoreRequestsState extends State<StoreRequests> {
     try {
       await action();
     } catch (e) {
+      if (!mounted) return;
+      if (e is ApiFailure && e.accessDenied) {
+        items = [];
+        reason.clear();
+      }
       message += e is ApiFailure ? e.message : '연결을 확인하고 다시 시도해 주세요.';
     } finally {
       if (mounted) setState(() => busy = false);

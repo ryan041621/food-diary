@@ -255,7 +255,8 @@ export function localService(db) {
     } catch (error) {
       const requestId = request.headers.get('x-request-id');
       if (error instanceof ApiError) return json({ code: error.code, message: error.message, requestId, field: error.field }, error.status);
-      console.error('Local Worker request failed', requestId, error);
+      // Database exceptions may contain bound values and private photo paths.
+      console.error('Local Worker request failed', requestId);
       return json({ code: 'INTERNAL_ERROR', message: '기록 처리 중 오류가 발생했습니다.', requestId }, 500);
     }
   };

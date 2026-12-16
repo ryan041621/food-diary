@@ -14,6 +14,9 @@ test("withdrawal requires fresh authentication and blocks lingering sessions", a
     await db.exec(await readFile(new URL('../db/'+name+'.sql',import.meta.url),'utf8'));
   }
   await db.exec(await pendingSql());
+  for(const name of ['phase2','photo-pilot','diary-update','review-tags']){
+    await db.exec(await readFile(new URL('../db/'+name+'.sql',import.meta.url),'utf8'));
+  }
   const one=async(sql,args=[])=>Object.values((await db.query(sql,args)).rows[0])[0];
   const member=name=>one('insert into members(nickname,profile_completed) values($1,true) returning id',[name]);
   const owner=await member('Owner'),other=await member('Other');
@@ -28,6 +31,12 @@ test("withdrawal requires fresh authentication and blocks lingering sessions", a
   await db.query("insert into follows values($1,$2),($2,$1)",[owner,other]);
   await db.query("insert into comments(member_id,review_id,body,request_key) values($1,$2,'comment','test')",[other,review]);
   await db.query("insert into staff values($1,'moderator')",[owner]);
+  await db.query("update visits set private_note='fixture-note' where id=$1",[first]);
+  await db.query("insert into saved_stores(member_id,store_id,note) values($1,$2,'fixture-note')",[owner,store]);
+  await db.query("insert into monthly_budgets(member_id,month_key,amount) values($1,'2026-01',12000)",[owner]);
+  await db.query("insert into pilot_objects(path,owner_id,photo_id,kind,pixels,digest) values('fixture',$1,$2,'food',decode('00','hex'),'sample')",[owner,food]);
+  await db.query("insert into review_requests values($1,'fixture','[]','{}',array['친절해요'])",[owner]);
+  const beforeWithdrawal=await db.dumpDataDir('none');
   const session=async(actor,sid,age=0,method='password')=>{
     await one("select set_config('test.subject',$1,false)",[actor]);
     await one("select set_config('request.jwt.claims',$1,false)",[JSON.stringify({session_id:sid,amr:[{method,timestamp:Math.floor(Date.now()/1000)-age}]})]);
@@ -70,6 +79,37 @@ test("withdrawal requires fresh authentication and blocks lingering sessions", a
     assert.equal(await one('select count(*)::int from food_diary.'+table),0,table);
   assert.equal(await one('select count(*)::int from visits where member_id=$1',[owner]),0);
   assert.equal(await one('select count(*)::int from withdrawals'),1);
+  await t.test('QA-104 stale snapshot is excluded and fresh restore preserves withdrawal and peer data',async()=>{
+    // Keep confirmed withdrawals separate from the backup under inspection.
+    const confirmed=(await db.query('select member_id from withdrawals')).rows.map(r=>r.member_id);
+    assert.deepEqual(confirmed,[owner]);
+    const current=await db.dumpDataDir('none');
+    for(const blob of [beforeWithdrawal,current]){
+      const copy=new PGlite({extensions:{pgcrypto},loadDataDir:blob});
+      try{
+        const read=async(sql,params=[])=>Object.values((await copy.query(sql,params)).rows[0])[0];
+        const missing=await read(`select count(*)::int from unnest($1::uuid[]) as expected(id)
+          where not exists(select from food_diary.withdrawals w where w.member_id=expected.id)`,[confirmed]);
+        if(blob===beforeWithdrawal){
+          assert.equal(missing,1);
+          continue;
+        }
+        assert.equal(missing,0);
+        for(const table of ['visits','staff','saved_stores','monthly_budgets','review_requests','receipts','reviews','food_assets']){
+          assert.equal(await read('select count(*)::int from food_diary.'+table+' where member_id=$1',[owner]),0,table);
+        }
+        assert.equal(await read('select count(*)::int from food_diary.pilot_objects where owner_id=$1',[owner]),0);
+        await copy.exec('set role authenticated');
+        const asMember=user=>read("select set_config('test.subject',$1,false)",[user]);
+        await asMember(owner);
+        await assert.rejects(read('select public.food_diary_profile()'),{code:'PT401'});
+        await asMember(other);
+        assert.equal(await read('select public.food_diary_visit($1)',[first]),null);
+        assert.equal((await read('select public.food_diary_visit($1)',[untouched])).paidKrw,9000);
+        assert.deepEqual((await read('select public.food_diary_feed(null,null,null,null)')).items,[]);
+      }finally{await copy.close();}
+    }
+  });
   await db.exec(await pendingSql());
   await session(owner,'old');
   await assert.rejects(profile(),{code:'PT401'});

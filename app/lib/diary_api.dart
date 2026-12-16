@@ -17,6 +17,8 @@ class ApiFailure implements Exception {
   final int status;
   final String code;
   final String message;
+
+  bool get accessDenied => status == 401 || status == 403;
 }
 
 typedef AuthConfig = ({Uri project, String key, List<String> providers});

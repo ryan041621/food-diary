@@ -98,3 +98,21 @@ test('local Worker persists a private diary, deduplicates requests and awards XP
     await rm(dataDir, { recursive: true, force: true });
   }
 });
+
+test('local failures log only the server request ID and never driver details', async t => {
+  const {localService} = await import('../worker/local-api.mjs');
+  const log = t.mock.method(console,'error',()=>{});
+  const requestId = crypto.randomUUID();
+  const request = new Request('http://localhost/v1/me/diary?month=2026-01',{
+    headers:{'x-request-id':requestId,'x-member-id':crypto.randomUUID()},
+  });
+  const db = {transaction:async()=>{ throw Object.assign(new Error('synthetic private detail'),{
+    params:['private receipt','private coordinates','private photo url'],
+  }); }};
+  const res = await localService(db)(request);
+  assert.equal(res.status,500);
+  assert.equal(res.headers.get('cache-control'),'no-store');
+  assert.deepEqual(await res.json(),{code:'INTERNAL_ERROR',message:'기록 처리 중 오류가 발생했습니다.',requestId});
+  assert.equal(log.mock.callCount(),1);
+  assert.deepEqual(log.mock.calls[0].arguments,['Local Worker request failed',requestId]);
+});

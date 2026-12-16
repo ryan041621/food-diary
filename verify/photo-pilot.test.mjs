@@ -29,7 +29,7 @@ function png(pixel, metadata = false,width=1,height=1,color=6) {
   ]);
 }
 import {createHash,createHmac} from 'node:crypto';
-import {Miniflare} from 'miniflare';
+import {hostedFixture} from './hosted-fixture.mjs';
 test('photo trial through Worker and database with separate members and public reader',async t=>{
   let db = new PGlite({extensions:{pgcrypto}});
   t.after(() => db.close());
@@ -51,35 +51,7 @@ test('photo trial through Worker and database with separate members and public r
   const store=await one("select public.food_diary_register_store('Cafe','Seoul')");
   const menu=await one("insert into menus(store_id,name) values($1,'Soup') returning id",[store.id]);
   const visit=await one("select public.food_diary_create_visit($1,(now() at time zone 'Asia/Seoul')::date,15000,$2)",[store.id,crypto.randomUUID()]);
-  const worker=new Miniflare({
-    compatibilityDate:'2026-07-30',
-    modules:await Promise.all(['supabase.mjs','food-photos.mjs','naver.mjs','photo-cleanup.mjs','visit-check.html'].map(async path =>
-      ({path,type:path.endsWith('.html')?'Text':'ESModule',contents:await file('worker/'+path)}))),
-    bindings:{DIARY_PILOT_TOKEN:token,SUPABASE_URL:'https://project.example',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test'},
-    outboundService:async req=>{
-      const actor=req.headers.get('authorization')?.slice(7)??'';
-      if(req.url.endsWith('/auth/v1/user'))return Response.json({id:actor});
-      const name=new URL(req.url).pathname.split('/').at(-1);
-      assert.match(name,/^food_diary_[a-z_]+$/);
-      const data=await req.json();
-      const args=Object.keys(data).map((k,i)=>k+'=> $'+(i+1));
-      const vals=Object.entries(data).map(([k,v])=>['patch_input','boards_input'].includes(k)?JSON.stringify(v):v);
-      await db.exec(actor?'set role authenticated':'set role anon');
-      try{
-        await one("select set_config('test.subject',$1,false)",[actor]);
-        await one("select set_config('request.headers',$1,false)",[JSON.stringify({'x-diary-pilot':req.headers.get('x-diary-pilot')})]);
-        return Response.json((await one('select public.'+name+'('+args.join(',')+')',vals))??null);
-      }catch(e){
-        if(!e.code?.startsWith('PT') && e.code!=='42883')console.error(name,e.code);
-        return new Response(null,{status:e.code?.startsWith('PT')?Number(e.code.slice(2)):500});
-      }finally{await db.exec('reset role');}
-    }
-  });
-  t.after(()=>worker.dispose());
-  const call=(path,method='GET',data,user=a,headers={})=>worker.dispatchFetch('http://localhost/v1/'+path,{
-    method,body:Buffer.isBuffer(data)?data:JSON.stringify(data),headers:{
-      ...(user?{authorization:'Bearer '+user}:{}),'content-type':Buffer.isBuffer(data)?'image/png':'application/json',
-      'idempotency-key':crypto.randomUUID(),...headers}});
+  const {worker,call}=await hostedFixture(t,()=>db,a,token);
   const month='2024-02';
   const calendar=async user=>(await call('visits?month='+month,'GET',undefined,user)).json();
   assert.equal((await calendar(a)).budget,undefined);

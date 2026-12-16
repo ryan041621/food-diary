@@ -52,6 +52,11 @@ class _StoreManagementState extends State<StoreManagement> {
     try {
       await task();
     } catch (e) {
+      if (!mounted) return;
+      if (e is ApiFailure && e.accessDenied) {
+        history = [];
+        resetForm();
+      }
       message += e is ApiFailure ? e.message : '연결을 확인하고 다시 시도해 주세요.';
     } finally {
       if (mounted) setState(() => busy = false);
@@ -212,7 +217,7 @@ class _StoreManagementState extends State<StoreManagement> {
                 onPressed: busy ? null : () => run(search),
                 child: const Text('검색'),
               ),
-              if (widget.canAct && results.isEmpty && !busy)
+              if (widget.canAct && results.isEmpty && !busy && message.isEmpty)
                 const Text('일치하는 영업 중 식당이 없어요.'),
               for (final row in results)
                 ListTile(
@@ -251,7 +256,8 @@ class _StoreManagementState extends State<StoreManagement> {
             ] else ...[
               const Divider(),
               const Text('최근 변경 내역'),
-              if (history.isEmpty && !busy) const Text('변경 내역이 없어요.'),
+              if (history.isEmpty && !busy && message.isEmpty)
+                const Text('변경 내역이 없어요.'),
               for (final row in history)
                 ListTile(
                   title: Text("${labels[row['action']]} · ${row['name']}"),

@@ -59,6 +59,18 @@ class _StoreLocationState extends State<StoreLocation> {
     super.dispose();
   }
 
+  void clearIfDenied(Object error) {
+    if (!mounted || error is! ApiFailure || !error.accessDenied) return;
+    current = null;
+    initial.clear();
+    locationHint = null;
+    validation = null;
+    suggested = false;
+    for (final field in fields.values) {
+      field.clear();
+    }
+  }
+
   Future<void> load() async {
     setState(() {
       busy = true;
@@ -85,6 +97,7 @@ class _StoreLocationState extends State<StoreLocation> {
         initial[e.key] = e.value.text = value;
       }
     } catch (e) {
+      clearIfDenied(e);
       message = e is ApiFailure ? e.message : '식당 위치를 불러오지 못했어요.';
     } finally {
       if (mounted) setState(() => busy = false);
@@ -182,6 +195,7 @@ class _StoreLocationState extends State<StoreLocation> {
         Navigator.pop(context, true);
       }
     } catch (e) {
+      clearIfDenied(e);
       message = e is ApiFailure ? e.message : '저장 결과를 다시 확인해 주세요.';
     } finally {
       if (mounted) setState(() => busy = false);
@@ -360,6 +374,11 @@ class _RevisitQueueState extends State<RevisitQueue> {
       final response = await widget.api.get('/admin/revisits');
       items = objects(response['items']).toList();
     } catch (e) {
+      if (!mounted) return;
+      if (e is ApiFailure && e.accessDenied) {
+        items = [];
+        reason.clear();
+      }
       message += e is ApiFailure ? e.message : '목록을 다시 불러와 주세요.';
     } finally {
       if (mounted) setState(() => busy = false);

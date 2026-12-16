@@ -50,6 +50,11 @@ class _MenuQueueState extends State<MenuQueue> {
       final result = await widget.api.get('/admin/menus');
       items = objects(result['items']).toList();
     } catch (e) {
+      if (!mounted) return;
+      if (e is ApiFailure && e.accessDenied) {
+        items = [];
+        reason.clear();
+      }
       message += e is ApiFailure ? e.message : '목록을 다시 확인해 주세요.';
     } finally {
       if (mounted) setState(() => busy = false);

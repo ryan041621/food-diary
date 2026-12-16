@@ -61,10 +61,12 @@ void main() {
     addTearDown(t.view.resetPhysicalSize);
     addTearDown(t.view.resetDevicePixelRatio);
     final writes = <Json>[];
+    bool denied = false;
     final api = DiaryApi(
       Uri.parse('https://worker.example'),
       MockClient((r) async {
         expect(r.url.path, '/v1/admin/store-locations/a');
+        if (denied) return http.Response('{"message":"denied"}', 403);
         if (r.method == 'PUT') {
           writes.add(jsonDecode(r.body) as Json);
           return http.Response(
@@ -101,6 +103,13 @@ void main() {
     expect(writes.single['version'], 4);
     expect(writes.single['latitude'], 37.5);
     expect(find.text('다시 불러오기'), findsOneWidget);
+    expect(find.text('checked'), findsOneWidget);
+    denied = true;
+    await t.tap(find.text('다시 불러오기'));
+    await t.pumpAndSettle();
+    expect(find.text('denied'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text('위치 검토 완료'), findsNothing);
   });
   testWidgets(
     'revisit allows approval only for eligible evidence with a reason',

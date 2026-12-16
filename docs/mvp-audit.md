@@ -23,7 +23,7 @@
 | DIARY-01 | visit_calendar.dart, receipts.sql · 복수 리뷰의 결제액 1회 집계, 미입력과 0원, 개인 영수증 | visit_calendar, expense_editor | core, receipts | QA-125 지출 수정 취소, 운영 영수증 교체와 폐기 확인 |
 | SOCIAL-01 | public_feed.dart, public-feed.sql · 차단·신고, 공개 전환과 직접 사진 URL 차단 | public_feed | photo-access, hosted-worker | 운영 두 계정에서 공개 철회 후 기존 URL과 캐시 확인 |
 | ABUSE-01 | sanctions.sql · 동일 사진 차단, 유사 사진 검토와 XP 보류·해제 | report_queue | similarity, rankings | 실사진 오탐 및 제재 이의 처리 절차 확인 |
-| ADMIN-01 | moderation.sql, menu_queue.dart · 신고·메뉴·식당 검토와 역할 제한 | report_queue, store_requests | menu-boards, store-submissions, verification | 운영 역할별 권한·감사 기록 및 임시 권한 회수 점검 |
+| ADMIN-01 | moderation.sql, menu_queue.dart · 신고·메뉴·식당 검토와 역할 제한 | admin_access, report_queue, store_requests | admin-access, menu-boards, store-submissions, verification | 운영 역할별 권한·감사 기록 및 임시 권한 회수 점검 |
 | PRIV-01 | meal_photo.dart, public-feed.sql · 사진 메타데이터 제거, 원본 위치·결제·영수증 비공개 | meal_photo, public_feed | hosted-worker, receipts, photo-pilot | 운영 로그에서 민감정보 수집 여부와 보관 기간 확인 |
 | OPS-01 | withdrawal.sql, photo-cleanup.mjs(Worker) · 탈퇴와 사진 정리·재처리 | withdrawal | withdrawal, photo-cleanup, photo-pilot, live-check | [로컬 복원](photo-recovery.md#사진-시범-db-복원-확인) 이후 운영 백업의 격리 복원 실습, 외부 인증 연결 해제 및 장애 대응 확인 |
 
@@ -31,4 +31,5 @@
 
 1. **DEV-092** · 기존 리뷰 등록과 선택 태그 등록을 함께 지원합니다. SQL 적용 전후, 제3자 수정 거절, 편집 충돌, 공개 응답에 섞인 개인 필드 제외를 검증합니다.
 2. **UI-047** · 인증 재시도에 원래 요청 키를 유지합니다. 저장 후 응답이 끊겨도 재조회가 인증 완료라면 재시도를 중지합니다. 작성 중 뒤로가기는 [QA-125](acceptance.md#리뷰와-뒤로가기)로 확인합니다.
-3. **출시 준비** · [남은 작업](../BACKLOG.md)에서 자동화, 폐쇄 테스트, 개인정보·권한, 복구, 스토어 제출을 별도로 추적합니다. 운영 검사 통과만으로 계정 설정, 실제 GPS, 개인정보 정책 승인, 복원 성공이나 스토어 심사를 완료로 표시하지 않습니다.
+3. **QA-105·UI-048** · [권한 변경](acceptance.md#관리-권한-회수와-개인정보-보호) 후 재요청과 관리 화면의 표시 자료 제거를 검증합니다. QA-104는 [탈퇴 이후 백업 선택](photo-recovery.md#탈퇴-이후-백업-선택)을 로컬에서 대조합니다.
+4. **출시 준비** · [남은 작업](../BACKLOG.md)에서 자동화, 폐쇄 테스트, 개인정보·권한, 복구, 스토어 제출을 별도로 추적합니다. 운영 검사 통과만으로 계정 설정, 실제 GPS, 개인정보 정책 승인, 복원 성공이나 스토어 심사를 완료로 표시하지 않습니다.

@@ -1,4 +1,5 @@
 import 'diary_navigation.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
@@ -76,7 +77,7 @@ class _ReportQueueState extends State<ReportQueue> {
       reports.addAll(objects(data['items']));
       cursor = data['nextCursor'] as String?;
     } catch (e) {
-      if (e is ApiFailure && (e.status == 401 || e.status == 403)) {
+      if (e is ApiFailure && e.accessDenied) {
         reports.clear();
         cursor = null;
       }
