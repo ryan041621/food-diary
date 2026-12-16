@@ -1,3 +1,4 @@
+import 'store_visits.dart';
 import 'report_queue.dart' show SanctionsPage;
 import 'admin_tools.dart';
 import 'store_suggestions.dart';
@@ -48,6 +49,18 @@ class HostedVisits extends StatefulWidget {
 
 class _HostedVisitsState extends State<HostedVisits> {
   late final destinations = DiaryDestinations(
+    access:VisitAccess(
+      api:widget.api, months:historyMonths, hideCosts:()=>hideCosts,
+      saved:(id)=>favorites.read().contains(id),
+      favorite:(id,value)async{
+        final target=favorites;
+        if(target.syncing)throw StateError('sync');
+        await target.change(widget.api,id,value);
+        if(mounted&&signedIn)setState((){});
+      },
+      draft: () => savedId == null ? (selected?['id'] as String?) : null,
+      prepare:prepareStore,
+    ),
     available: () => mounted && signedIn && profile != null && !editing,
     open: (section) {
       if (section == null) {
@@ -62,6 +75,25 @@ class _HostedVisitsState extends State<HostedVisits> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     destinations.attach(Navigator.of(context));
+  }
+
+  List<String> historyMonths()=>[
+    if(monthSummary?['month'] case final String month)month
+    else koreanDate(DateTime.now()).substring(0,7),
+    for(final item in previousMonths??<Json>[])if(item['month'] case final String month)month,
+  ];
+
+  void prepareStore(Json store){
+    if(!mounted||!signedIn)return;
+    if(savedId!=null||selected?['id']!=store['id']){
+      amount.clear();
+      recordedDate=koreanDate(DateTime.now());
+      pendingStore=null;pendingDate=null;pendingAmount=null;
+      restoreDraft=null;
+    }
+    query.clear();
+    pickStore({for(final k in ['id','name','address'])k:store[k]});
+    if(pageScroll.hasClients)pageScroll.jumpTo(0);
   }
 
   SavedStores? _favorites;
@@ -186,14 +218,17 @@ class _HostedVisitsState extends State<HostedVisits> {
   final recentStores=<Json>[];
   bool suggesting=false;
   String? get draftAccount => profile?['id'] is String ? favorites.key : null;
+  final draftStatus=ValueNotifier<bool?>(null);
   void persistVisit() {
     final account=draftAccount;
     if(account==null)return;
     final store=selected;
     final retry=pendingDate==recordedDate && pendingStore==store?['id'] &&
       pendingAmount==parsePayment(amount.text);
-    VisitDraft.write(account,store==null||savedId!=null?null:
-      VisitDraft(store,recordedDate,amount.text,retry:retry?key:null));
+    final active=store!=null&&savedId==null;
+    final ok=VisitDraft.write(account,active?
+      VisitDraft(store,recordedDate,amount.text,retry:retry?key:null):null);
+    draftStatus.value=active?ok:null;
   }
 
   void recoverVisit() {
@@ -210,6 +245,7 @@ class _HostedVisitsState extends State<HostedVisits> {
       key=value;
     }
     amount.text=draft.amount;
+    persistVisit();
     message='이 탭에서 작성하던 방문을 복원했어요. 내용을 확인하고 저장해 주세요.';
   }
 
@@ -251,6 +287,7 @@ class _HostedVisitsState extends State<HostedVisits> {
 
   @override
   void dispose() {
+    draftStatus.dispose();
     keyboardResume?.cancel();
     for (final controller in [recentSearch, email, password, nickname, food, region, amount, query, name, address]) {
       controller.dispose();
@@ -292,6 +329,7 @@ class _HostedVisitsState extends State<HostedVisits> {
 
   void logout() {
     if(draftAccount case final account?)VisitDraft.write(account,null);
+    draftStatus.value=null;
     suggesting=false;recentStores.clear();
     savedId=null;restoreDraft=null;recentSearch.clear();recentTerm='';recentOrder='최근순';
     hideCosts=false; compact=false; recentFilter="전체";
@@ -898,9 +936,14 @@ class _HostedVisitsState extends State<HostedVisits> {
           if(!compact)GrowthCard(version: growthVersion, api: widget.api),
           Padding(key:recordStart,padding:const EdgeInsets.only(top:4),child:const SectionTitle(Icons.edit_outlined,'방문 기록하기')),
           Checklist({'식당 선택':selected!=null,'방문 저장':savedId!=null}),
+          if(selected!=null&&savedId==null)ValueListenableBuilder<bool?>(
+            valueListenable:draftStatus,builder:(_,ok,child)=>ok==null?const SizedBox.shrink():
+              Text(ok?'이 탭에 임시저장됨 · 방문 저장 전':'임시저장 실패 · 창을 닫기 전에 방문을 저장해 주세요.')),
           if(selected!=null&&savedId==null)const Text('방문 날짜를 확인해 주세요. 결제액은 나중에 입력해도 돼요.'),
           if(selected==null)...[
           storeSearch(),
+          if(!suggesting&&stores==null&&recent?.isNotEmpty==true&&!busy)
+            FrequentStores(key:ValueKey(growthVersion),api:widget.api,months:historyMonths()),
           NearbyButton(api:widget.api,onPick:busy?null:pickStore,onRegister:()=>openRegistration('')),
           if(stores!=null || selected!=null)const SizedBox(height:10),
           if (stores?.isEmpty == true) const Text('검색된 식당이 없어요. 이름을 줄여 검색하거나 새 식당을 등록해 보세요.'),

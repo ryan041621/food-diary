@@ -24,7 +24,22 @@ Widget naverSourceLink(String label, String raw) {
   return kIsWeb
       ? TextButton(
           onPressed: () => openExternal(uri),
-          child: Text('$label · ${uri.host} ↗'),
+          child: ExternalLabel('$label · ${uri.host}'),
         )
       : SelectableText('$label · $uri');
+}
+
+// The app's bundled Korean font does not include the diagonal arrow glyph.
+class ExternalLabel extends StatelessWidget {
+  const ExternalLabel(this.label, {super.key});
+  final String label;
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Flexible(child: Text(label)),
+      const SizedBox(width: 4),
+      const Icon(Icons.open_in_new, size: 16, semanticLabel: '외부 링크'),
+    ],
+  );
 }

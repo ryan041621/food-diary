@@ -15,7 +15,7 @@ import 'package:material_ui/material_ui.dart';
 import 'diary_api.dart';
 import 'favorite_memory.dart' if (dart.library.js_interop) 'favorite_web.dart';
 
-class SavedStores {
+class SavedStores extends ChangeNotifier {
   SavedStores(String member)
     : key = 'food-diary.stores.${sha256.convert(utf8.encode(member))}';
   final String key;
@@ -24,6 +24,7 @@ class SavedStores {
   void accept(Json data) {
     remote = (data['ids'] as List).cast<String>().toSet();
     annotations = data['details'] as Json?;
+    notifyListeners();
   }
 
   bool syncing = false;
@@ -97,6 +98,7 @@ class SavedStores {
     final ids = read();
     if (!ids.remove(id)) ids.add(id);
     writeSaved(key, ids.isEmpty ? null : jsonEncode(ids.toList()));
+    notifyListeners();
   }
 }
 
@@ -481,7 +483,10 @@ class _DiaryHubState extends State<DiaryHub> {
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 520),
           child: widget.favorites
-              ? favorites()
+              ? ListenableBuilder(
+                  listenable: widget.saved,
+                  builder: (_, child) => favorites(),
+                )
               : Column(
                   children: [
                     Row(

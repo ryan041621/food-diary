@@ -11,7 +11,7 @@ class VisitDraft {
   final String date, amount;
   final String? retry;
 
-  static void write(String account, VisitDraft? draft) {
+  static bool write(String account, VisitDraft? draft) {
     try {
       writeSession(
         '$account.visit',
@@ -31,8 +31,10 @@ class VisitDraft {
                     .millisecondsSinceEpoch,
               }),
       );
+      return true;
     } catch (_) {
-      // Private browsing or storage quota must not block a real save.
+      // A storage failure must not block a real save.
+      return false;
     }
   }
 

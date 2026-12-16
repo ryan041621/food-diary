@@ -78,7 +78,24 @@ class _PersonalMapState extends State<_PersonalMap> {
             if (place != null) place.address else '지도에 표시할 위치 없음',
           ].join('\n'),
         ),
-        trailing: const Icon(Icons.chevron_right),
+        trailing:
+            index != selected &&
+                place != null &&
+                VisitAccess.of(context, widget.source.api) != null
+            ? IconButton(
+                tooltip: '이 식당 방문 기록하기',
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: () => DiaryDestinations.of(context)!.leave(
+                  context,
+                  null,
+                  store: {
+                    'id': id,
+                    'name': place.name,
+                    'address': place.address,
+                  },
+                ),
+              )
+            : const Icon(Icons.chevron_right),
         onTap: () => openPublicStore(context, widget.source.api, id),
       ),
     );
@@ -171,7 +188,26 @@ class _PersonalMapState extends State<_PersonalMap> {
               onSelect: (i) => setState(() => selected = i),
             ),
             if (selected case final i?)
-              tile(visible[i], index: i, place: places[visible[i]])
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  tile(visible[i], index: i, place: places[visible[i]]),
+                  if (VisitAccess.of(context, widget.source.api) != null)
+                    FilledButton.icon(
+                      icon: const Icon(Icons.edit_outlined),
+                      label: const Text('여기서 방문 기록하기'),
+                      onPressed: () => DiaryDestinations.of(context)!.leave(
+                        context,
+                        null,
+                        store: {
+                          'id': visible[i],
+                          'name': places[visible[i]]!.name,
+                          'address': places[visible[i]]!.address,
+                        },
+                      ),
+                    ),
+                ],
+              )
             else
               const Text('지도 번호를 누르면 해당 식당이 맨 위에 표시돼요.'),
           ],

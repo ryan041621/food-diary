@@ -1,3 +1,4 @@
+import 'store_visits.dart';
 import 'diary_navigation.dart';
 import 'diary_panels.dart';
 import 'diary_style.dart';
@@ -391,6 +392,18 @@ class _VisitReviewsState extends State<VisitReviews> {
                 child: const Text('식당 메뉴 제안하기'),
               ),
             if (menus?.isNotEmpty == true) ...[
+              if (VisitAccess.of(context, widget.api) case final member?)
+                PastMenus(
+                  access: member,
+                  visit: widget.visit,
+                  menus: menus!,
+                  onPick: busy
+                      ? null
+                      : (id) => setState(() {
+                          menuId = id;
+                          key = requestKey();
+                        }),
+                ),
               Checklist({
                 '메뉴': menuId != null,
                 '별점': stars > 0,

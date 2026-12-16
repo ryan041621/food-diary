@@ -37,6 +37,7 @@ class _NaverSearchState extends State<NaverSearch> {
     '/search/naver?q=${Uri.encodeQueryComponent(widget.query)}',
   );
 
+  int? selected;
   bool showMap = false, locating = false, denied = false;
   StorePosition? current;
 
@@ -140,13 +141,32 @@ class _NaverSearchState extends State<NaverSearch> {
               if (points.any((p) => p != null)) ...[
                 if (hasNaverMap)
                   OutlinedButton(
-                    onPressed: () => setState(() => showMap = !showMap),
+                    onPressed: () => setState(() {
+                      selected = null;
+                      showMap = !showMap;
+                    }),
                     child: Text(showMap ? '목록만 보기' : '결과 지도 보기'),
                   ),
                 if (showMap)
                   naverFrame(
                     points,
+                    onSelect: (i) => setState(() => selected = i),
                     names: [for (final item in items) naverText(item, 'title')],
+                  ),
+                if (showMap && selected != null && selected! < items.length)
+                  Card(
+                    color: Theme.of(context).colorScheme.primaryContainer,
+                    child: ListTile(
+                      title: Text(
+                        "${selected! + 1} · ${naverText(items[selected!], 'title')}",
+                      ),
+                      subtitle: Text(
+                        [
+                          for (final k in ['roadAddress', 'address'])
+                            naverText(items[selected!], k),
+                        ].firstWhere((s) => s.isNotEmpty, orElse: () => ''),
+                      ),
+                    ),
                   ),
                 if (kIsWeb || widget.locate != null) ...[
                   TextButton.icon(

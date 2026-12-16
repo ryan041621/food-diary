@@ -1,3 +1,4 @@
+import 'store_visits.dart';
 import 'diary_navigation.dart';
 import 'diary_style.dart';
 import 'won.dart';
@@ -47,22 +48,61 @@ class _PublicStoreState extends State<PublicStore> {
   String rating(dynamic value) =>
       value is num ? '★ ${value.toStringAsFixed(1)}' : '평점 없음';
 
-  Future<void> share(String id) async {
+  bool updating = false;
+  Future<void> favorite(VisitAccess member, String id, bool saved) async {
+    if (updating) return;
+    if (saved) {
+      final remove = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('즐겨찾기를 해제할까요?'),
+          content: const Text('분류와 태그, 개인 메모가 삭제돼요. 방문 기록은 유지돼요.'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('취소'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('해제'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || remove != true) return;
+    }
+    setState(() => updating = true);
+    try {
+      await member.favorite(id, !saved);
+    } catch (_) {
+      if (mounted)
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('즐겨찾기를 변경하지 못했어요. 다시 시도해 주세요.')),
+        );
+    } finally {
+      if (mounted) setState(() => updating = false);
+    }
+  }
+
+  Future<void> share(String id, {String? address}) async {
     final url = Uri.parse(widget.api.origin.origin)
         .replace(path: '/', queryParameters: {'store': id})
         .toString();
     try {
-      await Clipboard.setData(ClipboardData(text: url));
+      await Clipboard.setData(ClipboardData(text: address ?? url));
       if (mounted)
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('식당 링크를 복사했어요.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(address == null ? '식당 링크를 복사했어요.' : '주소를 복사했어요.'),
+          ),
+        );
     } catch (_) {
       if (mounted)
         await showDialog<void>(
           context: context,
           builder: (ctx) => AlertDialog(
-            title: const Text('링크를 직접 복사해 주세요'),
-            content: SelectableText(url),
+            title: Text(address == null ? '링크를 직접 복사해 주세요' : '주소를 직접 복사해 주세요'),
+            content: SelectableText(address ?? url),
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
@@ -76,7 +116,7 @@ class _PublicStoreState extends State<PublicStore> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    bottomNavigationBar: const DetailNavigation(),
+    bottomNavigationBar: DetailNavigation(busy: updating),
     appBar: AppBar(title: const Text('식당 정보')),
     body: Center(
       child: ConstrainedBox(
@@ -106,6 +146,11 @@ class _PublicStoreState extends State<PublicStore> {
               );
             }
             final store = snapshot.data!['store'] as Json;
+            final member = VisitAccess.of(context, widget.api);
+            bool? saved;
+            try {
+              saved = member?.saved(store['id'] as String);
+            } catch (_) {}
             final all = objects(snapshot.data!['menus']);
             final menus = all
                 .where(
@@ -150,6 +195,39 @@ class _PublicStoreState extends State<PublicStore> {
                         store['address'] as String,
                         style: const TextStyle(color: Colors.white),
                       ),
+                      Wrap(
+                        children: [
+                          TextButton.icon(
+                            style: TextButton.styleFrom(
+                              foregroundColor: Colors.white,
+                            ),
+                            onPressed: () => share(
+                              store['id'] as String,
+                              address: store['address'] as String,
+                            ),
+                            icon: const Icon(Icons.copy_outlined),
+                            label: const Text('주소 복사'),
+                          ),
+                          if (member != null && saved != null)
+                            TextButton.icon(
+                              style: TextButton.styleFrom(
+                                foregroundColor: Colors.white,
+                              ),
+                              icon: Icon(
+                                saved ? Icons.star : Icons.star_border,
+                                color: apricot,
+                              ),
+                              label: Text(saved ? '즐겨찾기 해제' : '즐겨찾기 추가'),
+                              onPressed: updating
+                                  ? null
+                                  : () => favorite(
+                                      member,
+                                      store['id'] as String,
+                                      saved!,
+                                    ),
+                            ),
+                        ],
+                      ),
                       const Divider(color: Colors.white24, height: 24),
                       Text(
                         "${rating(store['averageRating'])} · 공개 리뷰 ${store['reviewCount']}개",
@@ -159,7 +237,19 @@ class _PublicStoreState extends State<PublicStore> {
                   ),
                 ),
                 const SizedBox(height: 10),
-                StoreDirections(api: widget.api, id: widget.id),
+                if (member != null) ...[
+                  FilledButton.icon(
+                    onPressed: updating
+                        ? null
+                        : () =>
+                              DiaryDestinations.of(context)!
+                                  .leave(context, null, store: store),
+                    icon: const Icon(Icons.edit_outlined),
+                    label: const Text('이 식당 방문 기록하기'),
+                  ),
+                  StoreVisits(access: member, id: store['id'] as String),
+                ],
+                StoreDirections(api: widget.api, id: store['id'] as String),
                 NaverMapButton(store['name'] as String),
                 OutlinedButton.icon(
                   onPressed: () => share(store['id'] as String),

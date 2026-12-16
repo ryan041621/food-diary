@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
+import 'naver_result.dart';
 import 'external_stub.dart' if (dart.library.js_interop) 'external_web.dart';
 import 'naver_frame_stub.dart'
     if (dart.library.js_interop) 'naver_frame_web.dart';
@@ -77,7 +78,7 @@ class _StoreDirectionsState extends State<StoreDirections> {
             if (hasNaverMap) naverFrame([point], names: [name]),
             FilledButton.icon(
               icon: const Icon(Icons.directions),
-              label: const Text('네이버 지도 길찾기 ↗'),
+              label: const ExternalLabel('네이버 지도 길찾기'),
               onPressed: () {
                 if (kIsWeb) {
                   openExternal(uri);

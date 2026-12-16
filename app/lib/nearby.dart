@@ -61,6 +61,7 @@ class Nearby extends StatefulWidget {
 typedef _Match = ({Json store, MapPoint point, double meters});
 
 class _NearbyState extends State<Nearby> {
+  int? selected;
   int radius = 1000, page = 0;
   bool busy = false, showMap = false, truncated = false;
   String? error;
@@ -79,6 +80,7 @@ class _NearbyState extends State<Nearby> {
       error = null;
       results = null;
       page = 0;
+      selected = null;
       showMap = false;
     });
     StorePosition? here;
@@ -170,6 +172,7 @@ class _NearbyState extends State<Nearby> {
                       label: Text(r == 500 ? '500m' : '${r ~/ 1000}km'),
                       selected: radius == r,
                       onSelected: (_) => setState(() {
+                        selected = null;
                         radius = r;
                         page = 0;
                       }),
@@ -196,30 +199,61 @@ class _NearbyState extends State<Nearby> {
                   Text('반경 안 ${within.length}곳 · 직선거리순'),
                   if (hasNaverMap)
                     OutlinedButton(
-                      onPressed: () => setState(() => showMap = !showMap),
+                      onPressed: () => setState(() {
+                        selected = null;
+                        showMap = !showMap;
+                      }),
                       child: Text(showMap ? '목록만 보기' : '네이버 지도로 보기'),
                     ),
                   if (showMap)
                     naverFrame(
                       [for (final m in visible) m.point],
+                      onSelect: (i) => setState(() => selected = i),
                       names: [
                         for (final m in visible) m.store['name'] as String,
                       ],
                     ),
-                  for (final (i, m) in visible.indexed)
+                  if (showMap && selected != null && selected! < visible.length)
                     Card(
-                      child: ListTile(
-                        leading: CircleAvatar(child: Text('${i + 1}')),
-                        title: Text(m.store['name'] as String),
-                        subtitle: Text(
-                          '${m.store['address']}\n${formatDistance(m.meters)} · ${widget.guest ? '식당 정보 보기' : '방문할 식당 선택'}',
+                      color: Theme.of(context).colorScheme.primaryContainer,
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Text(
+                              "${selected! + 1} · ${visible[selected!].store['name']}",
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            Text(visible[selected!].store['address'] as String),
+                            FilledButton(
+                              onPressed: () => Navigator.pop(context, {
+                                for (final k in ['id', 'name', 'address'])
+                                  k: visible[selected!].store[k],
+                              }),
+                              child: Text(
+                                widget.guest ? '식당 정보 보기' : '여기서 방문 기록하기',
+                              ),
+                            ),
+                          ],
                         ),
-                        onTap: () => Navigator.pop(context, {
-                          for (final k in ['id', 'name', 'address'])
-                            k: m.store[k],
-                        }),
                       ),
                     ),
+                  for (final (i, m) in visible.indexed)
+                    if (i != selected)
+                      Card(
+                        child: ListTile(
+                          leading: CircleAvatar(child: Text('${i + 1}')),
+                          title: Text(m.store['name'] as String),
+                          subtitle: Text(
+                            '${m.store['address']}\n${formatDistance(m.meters)} · ${widget.guest ? '식당 정보 보기' : '방문할 식당 선택'}',
+                          ),
+                          onTap: () => Navigator.pop(context, {
+                            for (final k in ['id', 'name', 'address'])
+                              k: m.store[k],
+                          }),
+                        ),
+                      ),
                   if (within.length > 5)
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -228,7 +262,10 @@ class _NearbyState extends State<Nearby> {
                           tooltip: '이전 식당',
                           onPressed: page == 0
                               ? null
-                              : () => setState(() => page--),
+                              : () => setState(() {
+                                  selected = null;
+                                  page--;
+                                }),
                           icon: const Icon(Icons.chevron_left),
                         ),
                         Text('${page + 1} / ${(within.length + 4) ~/ 5}'),
@@ -236,7 +273,10 @@ class _NearbyState extends State<Nearby> {
                           tooltip: '다음 식당',
                           onPressed: (page + 1) * 5 >= within.length
                               ? null
-                              : () => setState(() => page++),
+                              : () => setState(() {
+                                  selected = null;
+                                  page++;
+                                }),
                           icon: const Icon(Icons.chevron_right),
                         ),
                       ],

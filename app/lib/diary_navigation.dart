@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_style.dart';
+import 'diary_api.dart';
 
 enum DiarySection {
   home('홈', Icons.home_outlined, Icons.home),
@@ -110,6 +111,34 @@ class DiaryNavigation extends StatelessWidget {
   }
 }
 
+class VisitAccess {
+  const VisitAccess({
+    required this.api,
+    required this.months,
+    required this.saved,
+    required this.favorite,
+    required this.draft,
+    required this.prepare,
+    required this.hideCosts,
+  });
+  final DiaryApi api;
+  final List<String> Function() months;
+  final bool Function(String) saved;
+  final Future<void> Function(String, bool) favorite;
+  final String? Function() draft;
+  final ValueChanged<Json> prepare;
+  final bool Function() hideCosts;
+
+  static VisitAccess? of(BuildContext context, DiaryApi api) {
+    final owner = DiaryDestinations.of(context);
+    if (owner == null ||
+        !owner.available() ||
+        !identical(owner.access?.api, api))
+      return null;
+    return owner.access;
+  }
+}
+
 // Pushed routes are siblings of the home page. Scope the callbacks to their
 // Navigator so a guest or a separate app instance cannot inherit a session.
 class DiaryDestinations {
@@ -119,7 +148,66 @@ class DiaryDestinations {
   final _pages = <_DetailNavigationState>{};
   NavigatorState? _navigator;
 
-  DiaryDestinations({required this.available, required this.open});
+  final VisitAccess? access;
+  DiaryDestinations({required this.available, required this.open, this.access});
+
+  Future<void> leave(
+    BuildContext context,
+    DiarySection? section, {
+    Json? store,
+  }) async {
+    final route = ModalRoute.of(context);
+    if (!available() ||
+        route?.isCurrent != true ||
+        store != null && access == null)
+      return;
+    // A child screen can cover another editor. Check every route we will pop.
+    final pages = _pages.where((p) => p.route?.isActive == true);
+    if (pages.any((p) => p.widget.busy)) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('처리가 끝나면 다시 눌러 주세요.')));
+      return;
+    }
+    final replace =
+        store != null &&
+        access!.draft() != null &&
+        access!.draft() != store['id'];
+    final abandon = pages.any((p) => p.widget.hasDraft?.call() == true);
+    if (replace || abandon) {
+      final leave = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          scrollable: true,
+          title: Text('${section?.label ?? "기록하기"} 화면으로 이동할까요?'),
+          content: Text(
+            [
+              if (abandon) '저장하지 않은 내용과 첨부 사진이 사라져요.',
+              if (replace) "기존 방문 입력을 비우고 ${store['name']} 방문을 새로 준비해요.",
+            ].join('\n'),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('계속 작성'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('작성 취소 후 이동'),
+            ),
+          ],
+        ),
+      );
+      if (!context.mounted || leave != true || route?.isCurrent != true) return;
+    }
+    if (!available() || pages.any((p) => p.widget.busy)) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    if (store == null) {
+      open(section);
+    } else {
+      access!.prepare(store);
+    }
+  }
 
   void attach(NavigatorState navigator) {
     if (_navigator == navigator) return;
@@ -167,40 +255,7 @@ class _DetailNavigationState extends State<DetailNavigation> {
   }
 
   Future<void> select(DiarySection? section) async {
-    final destinations = owner;
-    if (destinations == null || route?.isCurrent != true) return;
-    // A child screen can cover another editor. Check every route we will pop.
-    final pages = destinations._pages.where((p) => p.route?.isActive == true);
-    if (pages.any((p) => p.widget.busy)) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('처리가 끝나면 다시 눌러 주세요.')));
-      return;
-    }
-    if (pages.any((p) => p.widget.hasDraft?.call() == true)) {
-      final leave = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          scrollable: true,
-          title: Text('${section?.label ?? "기록하기"} 화면으로 이동할까요?'),
-          content: const Text('저장하지 않은 내용과 첨부 사진이 사라져요.'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('계속 작성'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('작성 취소 후 이동'),
-            ),
-          ],
-        ),
-      );
-      if (!mounted || leave != true || route?.isCurrent != true) return;
-    }
-    if (!destinations.available() || pages.any((p) => p.widget.busy)) return;
-    FocusManager.instance.primaryFocus?.unfocus();
-    Navigator.of(context).popUntil((r) => r.isFirst);
-    destinations.open(section);
+    await owner?.leave(context, section);
   }
 
   @override
