@@ -1,5 +1,17 @@
 # 운영 반영과 사용자 확인 목록
 
+## 운영 웹 지도 유지
+
+운영 웹을 다시 빌드할 때 Maps 콘솔의 food-diary-map 공개 Client ID를 `NAVER_MAP_KEY_ID` 환경 변수에 지정합니다. API Hub 검색용 Secret은 사용하지 않습니다. 빌드 옵션을 생략하면 지도 버튼이 사라집니다.
+
+```bash
+cd app
+flutter build web --dart-define="NAVER_MAP_KEY_ID=${NAVER_MAP_KEY_ID:?Maps Client ID required}"
+cd ..
+```
+
+패키지 검사와 배포 후 [QA-113](acceptance.md#네이버-검색과-지도)에서 지도 표시와 목록 복귀를 확인합니다.
+
 **2026-12-13 운영 전환 완료** · [통합 SQL](../db/rollout.sql) 적용 확인 완료. [비회원 검색 SQL](../db/guest-search.sql)도 적용됐으며 두 파일 모두 재실행할 필요가 없습니다.
 
 ## GPS·예산·맛집 관리 일괄 적용
