@@ -23,10 +23,10 @@ export async function searchNaver(request,env,error) {
     const state=await reserve.json();
     if (state==='limited') return limited();
     if (state!=='reserved') return unavailable();
-    const url=new URL('https://openapi.naver.com/v1/search/local.json');
+    const url=new URL('https://naverapihub.apigw.ntruss.com/search/v1/local');
     url.search=new URLSearchParams({query,display:'5',start:'1',sort:'random'});
     const response=await fetch(url,{redirect:'manual',signal:AbortSignal.timeout(4000),cache:'no-store',
-      headers:{'X-Naver-Client-Id':env.NAVER_CLIENT_ID,'X-Naver-Client-Secret':env.NAVER_CLIENT_SECRET}});
+      headers:{'X-NCP-APIGW-API-KEY-ID':env.NAVER_CLIENT_ID.trim(),'X-NCP-APIGW-API-KEY':env.NAVER_CLIENT_SECRET.trim()}});
     if(response.status===429) return limited();
     if(!response.ok) return unavailable();
     const {items}=await response.json();

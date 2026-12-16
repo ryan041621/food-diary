@@ -485,9 +485,15 @@ test('Naver search reserves before calling, isolates credentials and preserves p
   assert.equal(calls.length,4);
   assert.equal(calls[2].url.pathname,'/rest/v1/rpc/food_diary_reserve_naver');
   assert.deepEqual(JSON.parse(calls[2].body),{proof:'a'.repeat(64)});
-  assert.equal(calls[3].url.hostname,'openapi.naver.com');
+  assert.equal(calls[3].url.origin,'https://naverapihub.apigw.ntruss.com');
+  assert.equal(calls[3].url.pathname,'/search/v1/local');
+  assert.equal(calls[3].url.searchParams.get('display'),'5');
+  assert.equal(calls[3].headers.get('x-ncp-apigw-api-key-id'),'test-id');
+  assert.equal(calls[2].headers.has('x-ncp-apigw-api-key'),false);
+  assert.equal(calls[2].headers.has('x-ncp-apigw-api-key-id'),false);
+  assert.equal(calls[3].headers.has('x-naver-client-secret'),false);
   assert.equal(calls[3].url.searchParams.get('query'),'서울 & 카페');
-  assert.equal(calls[3].headers.get('x-naver-client-secret'),'test-secret');
+  assert.equal(calls[3].headers.get('x-ncp-apigw-api-key'),'test-secret');
   assert.equal(calls[3].headers.get('apikey'),null);
   assert.ok(calls.every(c=>!c.headers.has('authorization')));
   status=429;
