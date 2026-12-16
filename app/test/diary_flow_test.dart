@@ -96,6 +96,11 @@ void main() {
     'mobile record shortcut, store selection, save once, open review and start again',
     (t) async {
       int saves = 0;
+      final keys = <String?>{};
+      final today = koreanDate(DateTime.now());
+      final yesterday = koreanDate(
+        DateTime.now().subtract(const Duration(days: 1)),
+      );
       await launch(
         t,
         MockClient((r) async {
@@ -117,12 +122,24 @@ void main() {
                 200,
               );
             case '/v1/search':
+              if (r.url.queryParameters['q'] == 'Bakery') {
+                return http.Response(
+                  '{"stores":[{"id":"b","name":"Bread","address":"City"}]}',
+                  200,
+                );
+              }
               return http.Response(
                 '{"stores":[{"id":"s","name":"Cafe","address":"City"}]}',
                 200,
               );
             case '/v1/visits':
               if (r.method == 'POST') {
+                keys.add(r.headers['Idempotency-Key']);
+                expect(jsonDecode(r.body), {
+                  'storeId': 's',
+                  'recordedDate': saves == 0 ? yesterday : today,
+                  'paidKrw': saves == 0 ? 15000 : null,
+                });
                 saves++;
                 return http.Response('{"id":"v"}', 201);
               }
@@ -154,15 +171,37 @@ void main() {
       await tap(t, '다른 식당 선택');
       await tap(t, '방문한 식당 선택');
       await tap(t, 'Cafe');
+      final amount = find.widgetWithText(TextField, '결제액 (원, 선택)');
+      final dates = find.byTooltip('방문 날짜 빠른 선택');
+      await Scrollable.ensureVisible(t.element(dates), alignment: .45);
+      await t.pumpAndSettle();
+      await t.tap(dates);
+      await t.pumpAndSettle();
+      await tap(t, '어제');
+      await t.enterText(amount, '15000');
       await tap(t, '새 방문 저장');
       expect(find.text('새 방문 저장'), findsNothing);
       await tap(t, '사진과 리뷰 남기기');
       expect(find.text('Soup'), findsOneWidget);
       await t.pageBack();
       await t.pumpAndSettle();
-      await tap(t, '다음 방문 기록하기');
-      expect(find.text('방문한 식당 선택'), findsOneWidget);
+      final next = find.widgetWithText(TextField, '다른 식당 검색');
+      expect(t.widget<TextField>(next).controller!.text, isEmpty);
+      await tap(t, '같은 식당 재방문');
+      expect(find.textContaining('선택한 식당 · Cafe'), findsOneWidget);
+      expect(t.widget<TextField>(amount).controller!.text, isEmpty);
+      expect(find.text('방금 저장한 방문 열기'), findsNothing);
+      expect(find.text('방문 날짜 · $today'), findsOneWidget);
       expect(saves, 1);
+      await tap(t, '새 방문 저장');
+      await t.enterText(next, 'Bakery');
+      await t.testTextInput.receiveAction(TextInputAction.search);
+      await t.pumpAndSettle();
+      await tap(t, 'Bread');
+      expect(find.textContaining('선택한 식당 · Bread'), findsOneWidget);
+      expect(t.widget<TextField>(amount).controller!.text, isEmpty);
+      expect(saves, 2);
+      expect(keys.whereType<String>(), hasLength(2));
     },
   );
 }
