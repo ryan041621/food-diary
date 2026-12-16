@@ -8,11 +8,54 @@ html,body,#map{height:100%;margin:0}
 body{background:#edf4ed;color:#145745;font:15px system-ui}
 #status{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:1em;background:#edf4ed}
 #status[hidden]{display:none}
-.pin{display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#145745;color:white;border:2px solid white;font:bold 15px system-ui}
+.food-anchor{display:block;overflow:visible;position:relative;width:30px;height:30px;pointer-events:none}
+.food-anchor.linked::before,.food-anchor.linked::after{content:"";position:absolute;left:15px;top:15px;background:#145745;box-shadow:0 0 0 1px white}
+.food-anchor.linked::before{height:2px;width:var(--length);transform-origin:left center;transform:translateY(-1px) rotate(var(--angle))}
+.food-anchor.linked::after{width:6px;height:6px;border-radius:50%;transform:translate(-50%,-50%)}
+.food-pin{position:relative;transform:translate(var(--dx,0),var(--dy,0));display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#145745;color:white;border:2px solid white;font:bold 15px system-ui}
 </style>
 <div id="map"></div>
 <div id="status" role="status">지도를 불러오고 있어요.</div>
 <script>
+// Keep the SDK anchor at the store. Move only the number, in screen pixels.
+function layoutPins() {
+  const anchors = Array.from(document.querySelectorAll('#map .food-anchor'));
+  const places = anchors.map(el => {
+    const box = el.getBoundingClientRect();
+    return {el, x:box.left+15, y:box.top+15};
+  });
+  const visible = places.filter(p => p.x>=0 && p.x<=innerWidth && p.y>=0 && p.y<=innerHeight);
+  const labels = [];
+  for (const p of places) {
+    const {el,x,y} = p;
+    let dx=0, dy=0;
+    const nearby = visible.filter(q => q!==p && Math.hypot(x-q.x,y-q.y)<35);
+    if (visible.includes(p) && nearby.length) {
+      // Start away from the other points. Concentric rings handle identical locations.
+      const angle = Math.atan2(nearby.reduce((sum,q)=>sum+y-q.y,0),
+                               nearby.reduce((sum,q)=>sum+x-q.x,0));
+      search: for (let radius=24; radius<=120; radius+=12) {
+        for (let i=0; i<24; i++) {
+          const a = angle + (i%2 ? 1 : -1)*Math.ceil(i/2)*Math.PI/12;
+          const u = Math.round(radius*Math.cos(a)), v = Math.round(radius*Math.sin(a));
+          const cx=x+u, cy=y+v;
+          if (cx<18 || cy<18 || cx>innerWidth-18 || cy>innerHeight-18) continue;
+          if (labels.some(q=>Math.hypot(cx-q.x,cy-q.y)<35)) continue;
+          if (visible.some(q=>q!==p && Math.hypot(cx-q.x,cy-q.y)<35)) continue;
+          dx=u; dy=v;
+          break search;
+        }
+      }
+    }
+    if (visible.includes(p)) labels.push({x:x+dx,y:y+dy});
+    el.classList.toggle('linked',!!(dx||dy));
+    el.style.setProperty('--dx',dx+'px');
+    el.style.setProperty('--dy',dy+'px');
+    el.style.setProperty('--length',Math.hypot(dx,dy)+'px');
+    el.style.setProperty('--angle',Math.atan2(dy,dx)+'rad');
+  }
+}
+
 const statusBox = document.getElementById('status');
 let failed = false;
 function fail() {
@@ -45,10 +88,22 @@ try {
         if (!position) return;
         bounds.extend(position);
         new maps.Marker({map, position, icon: {
-          content: '<span class="pin">' + (i+1) + '</span>', anchor: new maps.Point(15,15)
+          content: '<span class="food-anchor"><span class="food-pin">' + (i+1) + '</span></span>', anchor: new maps.Point(15,15)
         }});
       });
       if (new Set(points.filter(Boolean).map(String)).size > 1) map.fitBounds(bounds);
+      let pending;
+      function scheduleLayout() {
+        if (!pending) pending = requestAnimationFrame(() => {
+          pending = null;
+          layoutPins();
+        });
+      }
+      for (const event of ['init','idle','zoom_changed','resize']) {
+        maps.Event.addListener(map,event,scheduleLayout);
+      }
+      window.addEventListener('resize',scheduleLayout);
+      scheduleLayout();
       clearTimeout(timer);
       if (!failed) statusBox.hidden = true;
     } catch { fail(); }

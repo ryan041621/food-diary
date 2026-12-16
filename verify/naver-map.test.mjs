@@ -9,7 +9,9 @@ const script = new vm.Script(html.match(/<script>([^]*?)<\/script>/)[1]);
 function render(points) {
   const status = {}, markers = [];
   let loader, timeout;
-  const window = {naver:{maps:{
+  const events = {};
+  const window = {addEventListener(){},naver:{maps:{
+    Event:{addListener(map,name,fn){events[name]=fn;}},
     Map: class {fitBounds() {status.fit=true;}},
     LatLng: class {constructor(lat,lon){this.lat=lat;this.lon=lon;}},
     LatLngBounds: class {extend(){}},
@@ -19,9 +21,9 @@ function render(points) {
   script.runInNewContext({
     location:{hash:'#'+encodeURIComponent(JSON.stringify({key:'demo',points}))},
     document:{getElementById:()=>status, createElement:()=>({}), head:{appendChild(s){loader=s;}}},
-    window, setTimeout(fn){timeout=fn;}, clearTimeout(){},
+    requestAnimationFrame(fn){events.frame=fn;return 1;}, window, setTimeout(fn){timeout=fn;}, clearTimeout(){},
   });
-  return {status,loader,markers,timeout,window};
+  return {status,loader,markers,timeout,window,events};
 }
 
 test('map skips missing coordinates without renumbering or sending coordinates to SDK URL',()=>{
@@ -46,4 +48,40 @@ test('map rejects invalid coordinates before loading and keeps failure message o
   loader.onload();
   assert.equal(markers.length,0);
   assert.match(status.textContent,/목록/);
+});
+
+function layout(points,width=320,height=300) {
+  const elements=points.map(([x,y])=>({
+    getBoundingClientRect:()=>({left:x-15,top:y-15}),
+    classList:{toggle(name,value){this.linked=value;}},
+    style:{setProperty(key,value){this[key]=parseFloat(value);}},
+  }));
+  const context=vm.createContext({innerWidth:width,innerHeight:height,
+    document:{querySelectorAll:()=>elements,getElementById:()=>({})},
+    window:{},setTimeout(){},location:{hash:''}});
+  script.runInContext(context);
+  context.layoutPins();
+  return elements.map((el,i)=>[points[i][0]+el.style['--dx'],points[i][1]+el.style['--dy']]);
+}
+
+test('overlapping results 2 and 4 separate while the other labels stay fixed',()=>{
+  const points=[[145,60],[142,170],[230,40],[154,176],[237,233]];
+  const labels=layout(points);
+  for(const i of [0,2,4]) assert.deepEqual(labels[i],points[i]);
+  for(const i of [1,3]) assert.notDeepEqual(labels[i],points[i]);
+  const zoomed=points.map(([x,y])=>[x*4,y*4]);
+  assert.deepEqual(layout(zoomed,1280,1200),zoomed);
+  const {loader,events}=render([[37,127]]);
+  loader.onload();
+  for(const event of ['init','idle','zoom_changed','resize']) assert.equal(typeof events[event],'function');
+});
+
+test('all five labels fit at identical points and small viewport corners',()=>{
+  for(const point of [[130,150],[2,2],[258,298],[2,298],[258,2]]) {
+    const labels=layout(Array(5).fill(point),260);
+    for(const [i,[x,y]] of labels.entries()) {
+      assert.ok(x>=18 && x<=242 && y>=18 && y<=282);
+      for(const [u,v] of labels.slice(i+1)) assert.ok(Math.hypot(x-u,y-v)>=35);
+    }
+  }
 });
