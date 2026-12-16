@@ -103,6 +103,15 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('다음 레벨까지 1 XP'), findsOneWidget);
+    final nearby = find.text('내 주변 식당 찾기');
+    await Scrollable.ensureVisible(tester.element(nearby), alignment: 0.5);
+    await tester.pumpAndSettle();
+    await tester.tap(nearby);
+    await tester.pumpAndSettle();
+    expect(find.text('현재 위치로 찾기'), findsOneWidget);
+    await tester.tap(find.text('등록 식당 검색으로 돌아가기'));
+    await tester.pumpAndSettle();
+    expect(nearby, findsOneWidget);
     await tester.enterText(find.byType(TextField).first, 'meal');
     expect(find.text('새 방문 저장'), findsNothing);
     await Scrollable.ensureVisible(tester.element(find.text('방문한 식당 선택')),alignment:0.5);
