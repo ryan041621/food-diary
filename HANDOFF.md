@@ -5,8 +5,9 @@
 ## 현재 지점 · 2026-12-17
 
 - 저장소는 [ryan041621/food-diary](https://github.com/ryan041621/food-diary/tree/codex/local-worker), 작업 브랜치는 `codex/local-worker`입니다.
-- ⑤ 실제 개발 단계입니다. 마지막 [운영 사이트](https://food-diary-visits.le850828.workers.dev/) 반영은 UI-035까지입니다. 코드와 배포 식별자는 [진행 현황](PROGRESS.md) 상단에 기록합니다.
-- **다음 작업** — UI-036–045의 구현 상태를 확인하고 [백로그](BACKLOG.md) 첫 항목부터 이어갑니다. 기존에 적용한 SQL은 다시 실행하지 않습니다.
+- ⑤ 실제 개발 단계입니다. [운영 사이트](https://food-diary-visits.le850828.workers.dev/)에 UI-046까지 배포했습니다. 코드와 배포 식별자는 [진행 현황](PROGRESS.md) 상단에 기록합니다.
+- **다음 작업** — [백로그](BACKLOG.md) 첫 항목에 따라 MVP 인수 조건별 검증 근거를 대조하고 빠진 자동 검증부터 진행합니다.
+- **확인 대기** — 휴대폰 QA-117·123·124는 나중에 한 번에 안내합니다. 소셜 로그인 3종은 설정 대기입니다. 추가 SQL은 없습니다.
 
 ## 시작 순서
 
