@@ -12,6 +12,12 @@
 
 [작업 번호 안내](docs/numbering.md) · [작업 번호 요약표](docs/numbering.csv) · 실제 개발은 ⑤, 기능은 DEV, 화면은 UI, 분석은 RPT, 검증은 QA, 기획은 STEP, 개발일지는 LOG로 기록합니다. 과거 기록의 숫자는 원래 의미를 유지합니다.
 
+### STEP-028 · 설계와 운영 문서 6종 · 2026-12-17
+
+- 시작 시 로컬·원격 `5fb86ea` 일치. [713eb02](https://github.com/ryan041621/food-diary/commit/713eb02877ccebfecede9b412f0c1c35dec68fef)에 [구성도](docs/ARCHITECTURE.md)·[권한표](docs/PERMISSIONS.md)·[보안](docs/SECURITY.md)·[운영 변경 이력](docs/CHANGELOG.md)·[오류 대응](docs/ERROR_CODES.md)·[비용](docs/COST.md)과 [갱신 규칙](AGENTS.md#설계와-운영-문서-갱신)을 추가했습니다. AUTH-01·ADMIN-01·PRIV-01·OPS-01 및 검색·방문 흐름을 기존 구현과 대조했습니다.
+- 관련 Node 검사 8개 파일 33건 통과, 실패 0건. 관리자 요청 14개, Worker 오류 코드 34종과 HTTP 조합 37개, 운영 배포 기록 24건을 대조했습니다. 관계도와 순서도 2개 문법, 표, 상대 링크 및 커밋을 확인했습니다.
+- 제공사 요금표 재조회는 HTTP 403으로 제한됐습니다. 등록 당시 네이버 안내와 설정값, 현재 계정에서 재확인할 항목을 구분했습니다. 공개 정책 승인·비용·DB 변경·앱 수정·운영 재배포는 없습니다. 운영 코드는 `4a692a1`, 전체 추정 78.40%, 다음 독립 작업은 QA-105입니다. 평가 태그 SQL과 휴대폰 검증은 [일괄 확인 대기](BACKLOG.md#2-sql-및-휴대폰-확인-대기)입니다.
+
 ### STEP-027 · DB 설계 문서와 자동 대조 · 2026-12-17
 
 - 원격과 로컬 `a37ca58` 일치를 확인한 뒤 [89c9192](https://github.com/ryan041621/food-diary/commit/89c919211e6c79872b32eff50c261f77c9eacd3f)에 [관계도·명세서·데이터 사전·변경 이력](docs/data.md)과 [갱신 규칙](AGENTS.md#09-데이터베이스와-sql)을 추가했습니다. REV-P01·REV-P02–06, ABUSE-003·004·014·020의 사진·방문·보상 관계와 홈 지출 및 월별 뷰의 집계 기준을 대조했습니다.
