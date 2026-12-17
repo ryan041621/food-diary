@@ -11,6 +11,9 @@
 | [상세 요구사항](docs/requirements.md) | 확정 정책, MVP 요구사항과 인수 조건 |
 | [화면·사용자 흐름](docs/ui-ux.md) | 모바일 및 관리자 화면, 입력과 예외 상태 |
 | [핵심 화면 시안](prototype.html) | 브라우저에서 체험하는 홈 → 기록 → 다이어리 |
+| [시스템 구성도](docs/ARCHITECTURE.md) · [권한표](docs/PERMISSIONS.md) | 로그인·방문 저장·지도 연동 경로와 사용자별 접근 범위 |
+| [보안](docs/SECURITY.md) · [오류 코드](docs/ERROR_CODES.md) | 개인정보 보호, 인증과 장애 처리 방법 |
+| [운영 웹 변경 이력](docs/CHANGELOG.md) · [비용과 한도](docs/COST.md) | 배포 버전별 변경, 서비스별 사용 한도와 확인 대상 |
 | [데이터 설계](docs/data.md) · [핵심 SQL](db/core.sql) | [관계도](docs/ERD.md) · [테이블 명세](docs/TABLE_SPEC.md) · [데이터 사전](docs/DATA_DICTIONARY.md) · [DB 변경 이력](docs/DB_CHANGELOG.md) |
 | [API 계약](api/openapi.json) · [연동 규칙](docs/api.md) | 요청·응답, 권한, 주요 오류와 모듈 경계 |
 | [기술 검증 및 개발 순서](docs/development.md) | 공급사 검증, 착수 기준, QA와 비용 승인 지점 |

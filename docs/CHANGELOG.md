@@ -1,0 +1,57 @@
+# 푸드다이어리 운영 웹 변경 이력
+
+[운영 사이트](https://food-diary-visits.le850828.workers.dev/) · [배포와 검증 원본](../PROGRESS.md) · [DB 변경 이력](DB_CHANGELOG.md) · [실기기 확인 대기](../BACKLOG.md#2-sql-및-휴대폰-확인-대기)
+
+## 최근 변경
+
+12월 17일 배포한 UI-050·051에서 네이버 검색 결과를 보며 식당을 등록하고, 휴대폰 뒤로가기로 홈을 벗어나기 전에 의사를 확인할 수 있게 했습니다. 운영 배포 후 [등록 QA-126](acceptance.md#qa-126)과 [뒤로가기 QA-127](acceptance.md#qa-127)의 실제 휴대폰 확인은 남아 있습니다.
+
+아래는 운영 반영을 기록한 한국 날짜순입니다. 자정 무렵에는 코드 작성일과 기록일이 다를 수 있습니다. 버전은 Cloudflare 배포 ID 앞 8자리이며 링크는 해당 배포의 코드입니다. 운영 배포가 없는 문서 변경은 제외합니다.
+
+## 2026-12-17
+
+| 배포 버전 | 코드 | 작업 | 사용자에게 달라진 점 |
+|---|---|---|---|
+| `4b7817b9` | [4a692a1](https://github.com/ryan041621/food-diary/commit/4a692a1d04a211572b3a1cf7dcb71862fe3860a0) | UI-050·051 | 상호·주소 대조와 두 줄 입력, 홈 이탈 전 확인 |
+| `e8c3d886` | [7e0f090](https://github.com/ryan041621/food-diary/commit/7e0f09036857153a98d669699819d641c2df7a20) | QA-105 | 사진 정리 미리보기의 리디렉션 처리 수정. 예약 삭제는 비활성 유지 |
+| `f0a9f619` | [90d2093](https://github.com/ryan041621/food-diary/commit/90d20930b5b2d5bd176806483839535d5c01a401) | UI-049 | 로그아웃·탈퇴 시 같은 계정의 다른 탭 화면과 초안 정리 |
+| `c2ccd50d` | [90836c7](https://github.com/ryan041621/food-diary/commit/90836c7e2148ad819e297ad1fe9a019b19f93191) | UI-048 | 관리 권한 거부 시 이전 화면의 관리 자료 제거 |
+| `49529e45` | [0220536](https://github.com/ryan041621/food-diary/commit/0220536c25b437622c2fc3970fececd62630adbf) | DEV-092·UI-047 | 리뷰 작성 중 이탈 방지와 인증만 재시도. [평가 태그](DB_CHANGELOG.md)는 SQL 적용 대기 |
+| `c1be9b1d` | [8af463a](https://github.com/ryan041621/food-diary/commit/8af463a11ee5fa2806d2a22280dd991bd26648da) | UI-036–046 | 식당 상세에서 내 방문·지출·사진 조회, 지도와 자주 가는 식당에서 기록 시작 |
+| `a2e5e10b` | [8e6b9bb](https://github.com/ryan041621/food-diary/commit/8e6b9bba13c9e118af745fbd6fd3159752fd10d6) | UI-020·023–035 | 식당 자동완성·최근 선택, 방문 초안 복원, 지도 핀과 위치 검토 개선 |
+| `79950847` | [a9a6051](https://github.com/ryan041621/food-diary/commit/a9a6051bc5e67d07dcc1782fa2beb0eb49bce819) | UI-022 | Android에서 다른 앱에 다녀온 뒤 입력 화면과 하단 메뉴 복원 |
+| `6a53c13a` | [da05ec1](https://github.com/ryan041621/food-diary/commit/da05ec1b395114a63182fe2f8f42d6425dcaa5b0) | UI-021 | 식당 위치 검토 중 상호 검색·주소 대조와 지도 확대 지원 |
+| `a5d2b924` | [3400a85](https://github.com/ryan041621/food-diary/commit/3400a8512e9b969a9e183f0f2290c60ecf3b4a7f) | UI-019 | 지도에 핀을 찍어 식당 검토 좌표 선택 |
+
+## 2026-12-16
+
+| 배포 버전 | 코드 | 작업 | 사용자에게 달라진 점 |
+|---|---|---|---|
+| `ccf52148` | [da105e0](https://github.com/ryan041621/food-diary/commit/da105e0c81f3491df293ddd38d72c8ad379e25ca) | UI-018 | 네이버 검색 결과에서 새 식당 등록 양식으로 이동 |
+| `da7b6555` | [19bbca8](https://github.com/ryan041621/food-diary/commit/19bbca8f6f1433309e7f656ac9bcc0904db2e5fd) | UI-016·017 | 방문 저장 후 다른 식당 기록 또는 같은 식당 재방문 시작 |
+| `57a2b8f1` | [d84e691](https://github.com/ryan041621/food-diary/commit/d84e691bfd639db53a3b525907071967f353cbb1) | DEV-074·075 | 방문한 식당과 즐겨찾기를 지도에서 확인하고 상세로 이동 |
+| `73187ce2` | [39606fa](https://github.com/ryan041621/food-diary/commit/39606fad94e60df16d582173da29a1eef99a1e9b) | UI-015 | 한글 글꼴을 포함해 첫 입력 시 글자 깨짐 개선 |
+| `1dae70bb` | [85e8b04](https://github.com/ryan041621/food-diary/commit/85e8b043996dab4830fd656b090c1b1f00a459df) | UI-014 | 네이버 지역 검색 등 상세 화면에 공통 하단 메뉴와 작성 보호 적용 |
+| `dce20f5a` | [04e4ee0](https://github.com/ryan041621/food-diary/commit/04e4ee0ca05fb9a11575cf5f73d58399ede2c0fa) | DEV-072 | 식당 카드는 주소를 유지하고 네이버 지도에는 상호명만 전달 |
+| `8286bc7d` | [6bf1bd8](https://github.com/ryan041621/food-diary/commit/6bf1bd8385993aeed44c1357a46cd304f3543e2b) | DEV-073 | 기기에서 반경과 거리를 계산해 주변의 위치 확인 식당 찾기 |
+| `b8091cc9` | [0d41873](https://github.com/ryan041621/food-diary/commit/0d41873c4a2c4b77d93f9de13dea60fb63f48644) | DEV-072 | 가까운 식당의 지도 번호가 겹치는 현상 개선 |
+| `4b384910` | [8121c49](https://github.com/ryan041621/food-diary/commit/8121c49011c524168988e6541246843bbf300035) | DEV-072 | 네이버 지도에서 검색 결과 번호와 목록을 함께 표시 |
+| `5971221b` | [b891445](https://github.com/ryan041621/food-diary/commit/b89144584d238ace4e7a6e4495e23518e891b463) | DEV-071 | 자체 검색과 분리한 네이버 지역 검색 제공 |
+
+## 2026-12-14
+
+| 배포 버전 | 코드 | 작업 | 사용자에게 달라진 점 |
+|---|---|---|---|
+| `7ec53785` | [995b1c8](https://github.com/ryan041621/food-diary/commit/995b1c8ad58afd7f8dae86e4f051843c99e5fcbe) | UI-001–010 | 가입·방문·내 기록 화면 개편과 공통 기록하기 버튼 |
+| `0ea9e2ff` | [8a8d73c](https://github.com/ryan041621/food-diary/commit/8a8d73c529224141ea8595eb7d46b6812e12b7ac) | UI-013 | 홈에서 방문 ID 입력란 제거. 저장 직후와 최근 목록에서 상세 열기 |
+| `920aa3c4` | [3efa2f3](https://github.com/ryan041621/food-diary/commit/3efa2f3ae855505d09983303801dd49d2de1c375) | UI-012 | 하단 홈 이동과 리뷰 작성 후 복귀 개선 |
+
+## 2026-12-13
+
+| 배포 버전 | 코드 | 작업 | 사용자에게 달라진 점 |
+|---|---|---|---|
+| `c09eeeb3` | [297a7cc](https://github.com/ryan041621/food-diary/commit/297a7cc36472565c4d6dd7497fdb4654f05f0ae4) | 사진 시범 | 음식 사진을 포함한 리뷰 저장과 본인 리뷰 수정 지원 |
+
+## 갱신 기준
+
+[진행 현황](../PROGRESS.md)의 코드·배포 ID와 트래픽 전환 근거를 확인한 후 날짜, 버전, 커밋, 작업 번호와 체감 변화를 추가합니다. SQL·소셜 로그인 설정·실기기 확인이 남은 기능은 상태를 표시합니다. 복귀하면 이전 항목을 보존하고 복귀 버전과 영향을 새 항목으로 기록합니다.

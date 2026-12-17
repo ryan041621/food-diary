@@ -1,0 +1,67 @@
+# 푸드다이어리 시스템 구성
+
+[화면 흐름](ui-ux.md) · [API 목록](api.md#운영-worker-api-목록) · [DB 관계도](ERD.md) · [권한표](PERMISSIONS.md) · [변경 이력](CHANGELOG.md)
+
+## 운영 웹의 구성
+
+스마트폰과 PC가 같은 Flutter 웹 앱을 사용합니다. 브라우저는 로그인할 때 Supabase Auth와 직접 통신하고, 방문이나 리뷰를 저장할 때는 푸드다이어리의 Cloudflare Worker를 호출합니다.
+
+```mermaid
+flowchart TD
+    assets["Cloudflare 정적 파일"] -->|웹 앱 전달| app["브라우저의 Flutter Web"]
+    app -->|회원 가입과 로그인| auth["Supabase Auth"]
+    app -->|설정 조회와 /v1 요청| api["Cloudflare Worker"]
+    api -->|사진 업로드 사용자 확인| auth
+    api -->|PostgREST 함수 호출| rpc["Supabase의 PostgreSQL 함수"]
+    rpc --> data["회원 · 식당 · 방문 · 리뷰 · XP"]
+    rpc --> pilot["비공개 사진 시범 테이블"]
+    api -->|한도 예약 후 검색어 전송| search["네이버 지역 검색"]
+    app -->|지도 프레임| maps["네이버 지도 SDK"]
+```
+
+| 영역 | 코드와 책임 |
+|---|---|
+| 정적 파일과 경로 | [배포 설정](../wrangler.flutter.jsonc)이 `app/build/web`을 제공하고 `/v1/*`, `/visit-check`, `/visit-check/*`는 Worker에서 먼저 처리합니다. |
+| 로그인과 앱 | [DiaryApi](../app/lib/diary_api.dart)가 `GET /visit-check/config`로 공개 설정을 읽고 로그인합니다. [홈](../app/lib/hosted_visits.dart)이 방문 입력과 최근 기록을 연결합니다. |
+| 서비스 API | [운영 Worker](../worker/supabase.mjs)가 요청 형식·헤더를 검사하고 경로에 따라 DB 함수나 별도 서비스로 전달합니다. [오류 코드](ERROR_CODES.md)를 참고합니다. |
+| 인증과 데이터 | PostgREST가 토큰을 검증합니다. [인증 사용자 확인](../db/supabase-visits.sql)과 각 함수가 탈퇴, 소유권, 역할 및 중복 처리를 검사합니다. [실제 테이블](TABLE_SPEC.md)은 `food_diary` 스키마에 있습니다. |
+| 사진 | [사진 처리](../worker/food-photos.mjs)와 [사진 시범 SQL](../db/photo-pilot.sql)이 검증한 이미지 데이터를 비공개로 관리합니다. R2 전환과 간판 증거 제출은 [별도 조건](rollout.md#사진-리뷰-시범-적용--2026-12-13)이 있습니다. |
+| 외부 검색·지도 | [검색 Worker](../worker/naver.mjs)가 외부 검색을 중계합니다. [웹 지도 프레임](../app/web/naver-map.html)은 브라우저에서 지도를 그립니다. [비용과 한도](COST.md)를 별도로 관리합니다. |
+
+## 예시로 보는 방문 저장
+
+로그인한 회원이 한 식당에서 18,000원을 결제한 가상 사례입니다. 앱은 요청 본문의 `paidKrw`에 정수 `18000`을 넣고 Worker는 이를 DB 함수의 `paid_krw_input`으로 전달합니다. 앱이 보내는 HTTP 요청과 DB 함수 호출은 서로 다른 단계입니다.
+
+```mermaid
+sequenceDiagram
+    participant A as Flutter 앱
+    participant W as Worker
+    participant D as Supabase RPC
+    A->>W: POST /v1/visits + 인증 헤더 + Idempotency-Key
+    W->>W: 식당 ID, 기록일, 결제액과 요청 키 확인
+    W->>D: food_diary_create_visit
+    D->>D: 회원과 요청 키 확인 후 방문 저장 또는 기존 결과 조회
+    D-->>W: 방문 ID와 저장 결과
+    W-->>A: HTTP 201과 JSON
+    A->>W: GET /v1/visits
+    W->>D: food_diary_recent_visits
+    D-->>W: 최근 방문과 월 지출
+    W-->>A: HTTP 200과 JSON
+```
+
+- 응답이 끊기면 같은 입력과 같은 요청 키로 재시도합니다. 같은 키에 다른 입력을 보내면 충돌할 수 있습니다. [요청 예시](api.md#처음-읽는-예시--최근-방문-조회)
+- 메뉴 두 개에 리뷰를 각각 써도 결제액은 방문 한 건에 남습니다. [리뷰](../db/visit-reviews.sql)는 사진을 먼저 업로드한 뒤 별도 요청으로 저장합니다. [지출과 XP 집계](data.md#기록-저장과-집계)
+- [GPS 인증](../db/verification.sql)은 선택입니다. 리뷰 저장 후 인증만 실패하면 인증 단계만 다시 시도합니다. [평가 태그 SQL](DB_CHANGELOG.md)은 운영 적용 대기 중입니다.
+
+## 위치가 전달되는 경로
+
+| 사용자가 한 일 | 처리 위치와 전달 정보 |
+|---|---|
+| 내 주변 식당 찾기 | `GET /v1/search/map-stores`에서 검토된 식당 목록을 받아 기기에서 거리와 반경을 계산합니다. 이 요청에는 사용자 좌표를 넣지 않습니다. |
+| 네이버 지역 검색 | `GET /v1/search/naver`로 검색어를 보냅니다. 검색 결과는 별도 화면에서 대조하고 직접 확인한 정보를 등록합니다. [외부 자동 입력 검토](../BACKLOG.md#외부-검색-결과-자동-입력-검토) |
+| 식당 위치 검토 | [핀 선택](../app/lib/store_map_picker.dart)은 검토할 식당의 좌표를 정합니다. 권한을 가진 검토자가 확정하면 위치와 [검토 이력](../db/location-review.sql)이 기록됩니다. |
+| 현장 방문 인증 | 촬영 동의 후 좌표·정확도를 서버에 보내 판정합니다. [보안 문서](SECURITY.md)에서 위치와 로그의 취급 범위를 확인합니다. |
+
+## 개발과 운영의 차이
+
+`npm run dev`의 [로컬 API](../worker/local-api.mjs)와 [로컬 DB](../worker/local-db.mjs)는 개발용입니다. 자동 검사에서는 빈 PGlite, 모의 계정 및 Worker를 사용합니다. 운영 반영은 [배포 기록](../PROGRESS.md), [DB 적용 상태](DB_CHANGELOG.md), [실기기 검증](../BACKLOG.md#2-sql-및-휴대폰-확인-대기)을 따로 확인합니다.
