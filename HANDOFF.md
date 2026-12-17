@@ -4,6 +4,8 @@
 
 ## 현재 지점 · 2026-12-17
 
+- **공식 앱명: 밥깨비** — 기존 푸드다이어리 전체 앱의 사용자 확정 명칭. 카드 게임 전용 명칭이 아님. [기획 방향](docs/PRODUCT_VISION.md)·[결정 이력](DECISIONS.md)을 기준으로 한다. 앱 화면·코드·운영 배포의 실제 이름 변경은 아직 수행하지 않았다.
+
 - 저장소는 [ryan041621/food-diary](https://github.com/ryan041621/food-diary/tree/codex/local-worker), 작업 브랜치는 `codex/local-worker`입니다.
 - ⑤ 실제 개발과 ⑥ 검증을 병행합니다. [운영 웹](https://food-diary-visits.le850828.workers.dev/)에 UI-050·051 코드 `4a692a1`을 배포했습니다. [진행 현황](PROGRESS.md)에서 운영 버전과 검증 범위를 확인합니다.
 - **최근 개발일지** — [LOG-006 · 12월 17일](docs/reports/2026-12-17.md)에 5일차 이후 지도·방문 기록 개선과 출시 전 검증 결과를 정리했습니다. [원문·PNG·ZIP 보관함](docs/reports/README.md)
