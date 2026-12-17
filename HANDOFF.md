@@ -6,6 +6,7 @@
 
 - 저장소는 [ryan041621/food-diary](https://github.com/ryan041621/food-diary/tree/codex/local-worker), 작업 브랜치는 `codex/local-worker`입니다.
 - ⑤ 실제 개발과 ⑥ 검증을 병행합니다. [운영 웹](https://food-diary-visits.le850828.workers.dev/)에 QA-105 코드 `7e0f090`을 배포했습니다. [진행 현황](PROGRESS.md)에서 운영 버전과 검증 범위를 확인합니다.
+- **최근 개발일지** — [LOG-006 · 12월 17일](docs/reports/2026-12-17.md)에 5일차 이후 지도·방문 기록 개선과 출시 전 검증 결과를 정리했습니다. [원문·PNG·ZIP 보관함](docs/reports/README.md)
 - **최근 확인** — QA-104 [사진 복원 도구와 격리 실습](docs/photo-recovery.md#서로-다른-시점의-db와-사진-백업)을 `013a866`에 저장했습니다. 누락과 손상으로 첫 복사를 보류한 뒤 3개를 복원하고, 삭제·탈퇴 사진 2개를 제외했습니다. 실제 운영 백업과 복구 시간은 미확인입니다. [출시 판정](docs/mvp-audit.md#qa-109-출시-판정)은 보류 상태입니다.
 - **다음 작업** — [QA-105](BACKLOG.md)에서 격리 DB의 탈퇴 계정 잔여 권한과 신고 처리 감사 이력 누락을 검증합니다. 운영 계정이나 로그 원문을 사용하지 않습니다.
 - **확인 대기** — [평가 태그 SQL](db/review-tags.sql) 한 건과 휴대폰 QA-107·125·117·123·124를 [한 번에 확인](BACKLOG.md#2-sql-및-휴대폰-확인-대기)합니다. 소셜 로그인 3종은 설정 대기입니다.

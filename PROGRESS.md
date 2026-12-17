@@ -12,6 +12,11 @@
 
 [작업 번호 안내](docs/numbering.md) · [작업 번호 요약표](docs/numbering.csv) · 실제 개발은 ⑤, 기능은 DEV, 화면은 UI, 분석은 RPT, 검증은 QA, 기획은 STEP, 개발일지는 LOG로 기록합니다. 과거 기록의 숫자는 원래 의미를 유지합니다.
 
+### LOG-006 · 6일차 개발일지 · 2026-12-17
+
+- [5일차 보관함 이후 변경](https://github.com/ryan041621/food-diary/compare/b383d05...d85ca88)을 기준으로 [원문과 ZIP 3b1083d](https://github.com/ryan041621/food-diary/commit/3b1083dae4da54938ae55393f035f48240102233)과 [진척률 이미지 cc8d3f9](docs/reports/2026-12-17-progress.png)를 [보관함](docs/reports/README.md)에 추가했습니다. GitHub에서 세 파일을 내려받아 ZIP 내부의 원문·이미지와 각각 바이트 단위로 대조했습니다.
+- 직전 일지 76.05%에서 78.40%로 추정합니다. [6일차](docs/reports/2026-12-17.md)에 ③–⑥ 가중 변화와 실기기·모의·운영 검증 범위를 기록했습니다. 일지 작성분은 가산하지 않았습니다. 문서 전용 변경으로 재배포하지 않았습니다. 운영 코드 `7e0f090`, 다음 QA-105와 [대기 중인 SQL 및 휴대폰 점검](BACKLOG.md#2-sql-및-휴대폰-확인-대기)은 그대로입니다.
+
 ### QA-104 · 서로 다른 시점의 DB와 사진 백업 복원 실습 완료
 
 - 시작 시 원격과 로컬 모두 `638f49a`였으며 미커밋 변경이 없었습니다. 공통·개발 지침과 기획 원본을 대조해 PRIV-01·OPS-01을 적용했습니다. [검증 도구와 문서 013a866](https://github.com/ryan041621/food-diary/commit/013a866d2bba805bb052bd8f72c3d71c5e5ab4b9)를 GitHub에 반영했습니다.
