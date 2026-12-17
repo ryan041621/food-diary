@@ -20,14 +20,31 @@ void main() {
         ? Uri.base.origin
         : 'http://localhost:3000',
   );
-  final api = DiaryApi(origin, http.Client());
   if (_fixtureToken.isEmpty) {
-    runApp(MaterialApp(title: '푸드 다이어리',
-      debugShowCheckedModeBanner:false,
-      theme:diaryTheme(),home: HostedVisits(api: api, social: browserLogin())));
+    startHostedSession(origin);
   } else {
-    runApp(FoodDiaryApp(api: api));
+    runApp(FoodDiaryApp(api: DiaryApi(origin, http.Client())));
   }
+}
+
+// A remote sign-out must drop even nested routes and unsaved dialogs. A new
+// navigator and API client keep late responses out of the next session.
+void startHostedSession(Uri origin) {
+  final api = DiaryApi(origin, http.Client());
+  runApp(MaterialApp(
+    key: ObjectKey(api),
+    title: '푸드 다이어리',
+    debugShowCheckedModeBanner: false,
+    theme: diaryTheme(),
+    home: HostedVisits(
+      api: api,
+      social: browserLogin(),
+      onRemoteLogout: () {
+        api.client.close();
+        startHostedSession(origin);
+      },
+    ),
+  ));
 }
 
 String errorMessage(Object error) =>

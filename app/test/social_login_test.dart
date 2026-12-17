@@ -4,6 +4,8 @@ import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:food_diary/diary_api.dart';
 import 'package:food_diary/hosted_visits.dart';
+import 'package:food_diary/diary_hub.dart';
+import 'package:food_diary/visit_draft.dart';
 import 'package:food_diary/social_login.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -16,6 +18,8 @@ void main() {
   String? stored;
   int calls = 0, cleaned = 0;
   bool configOffline = false;
+  bool existingMember = false;
+  int withdrawals = 0;
   SocialLogin flow(String path) => SocialLogin(
     origin.resolve(path),
     (value) => stored = value,
@@ -28,7 +32,8 @@ void main() {
     () => cleaned++,
   );
   setUp(() {
-    calls = cleaned = 0;
+    calls = cleaned = withdrawals = 0;
+    existingMember = false;
     configOffline = false;
     stored = null;
     api = DiaryApi(
@@ -48,10 +53,20 @@ void main() {
           );
         if (r.url.path == '/v1/me') {
           expect(r.headers['Authorization'], 'Bearer fixture');
+          if (existingMember) {
+            return http.Response('{"id":"member","nickname":"me"}', 200);
+          }
           return http.Response(
             '{"code":"PROFILE_REQUIRED","message":"nickname"}',
             404,
           );
+        }
+        if (r.url.path == '/v1/me/withdrawal') {
+          expect(r.method, 'PUT');
+          expect(r.headers['Authorization'], 'Bearer fixture');
+          expect(jsonDecode(r.body), {'challenge': 'ticket', 'confirm': true});
+          withdrawals++;
+          return http.Response('{"status":"processing"}', 202);
         }
         calls++;
         expect(cleaned, 1);
@@ -183,4 +198,40 @@ void main() {
       expect(find.text('닉네임 (필수)'), findsOneWidget);
     },
   );
+  testWidgets('confirmed social withdrawal clears only the matching draft', (
+    t,
+  ) async {
+    existingMember = true;
+    final key = SavedStores('member').key;
+    final other = SavedStores('other').key;
+    final draft = VisitDraft(
+      {'id': 'store', 'name': 'Cafe'},
+      '2020-01-02',
+      '3200',
+    );
+    for (final account in [key, other]) {
+      VisitDraft.write(account, draft);
+      addTearDown(() {
+        VisitDraft.write(account, null);
+      });
+    }
+    await flow('/').start(api, 'google', withdrawal: 'ticket');
+    await t.pumpWidget(
+      MaterialApp(
+        home: HostedVisits(api: api, social: flow('/?code=abc')),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(withdrawals, 0);
+    expect(VisitDraft.read(key)?.amount, '3200');
+    await t.enterText(find.byType(TextField), '탈퇴');
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('회원 탈퇴 확정'));
+    await t.tap(find.text('회원 탈퇴 확정'));
+    await t.pumpAndSettle();
+    expect(withdrawals, 1);
+    expect(VisitDraft.read(key), isNull);
+    expect(VisitDraft.read(other)?.amount, '3200');
+    expect(find.text('로그인'), findsOneWidget);
+  });
 }

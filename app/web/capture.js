@@ -1,6 +1,7 @@
 // Called only from the optional GPS consent button.
 window.captureMeal = async function () {
   const modal = document.createElement('dialog');
+  modal.id = 'meal-capture';
   modal.style.cssText = 'max-width:90vw;border:none;border-radius:16px;text-align:center';
   modal.innerHTML = '<video autoplay muted playsinline style="display:block;max-width:80vw;max-height:60vh"></video>' +
     '<p aria-live="polite">카메라 연결 중…</p><button disabled>촬영</button> <button>취소</button>';

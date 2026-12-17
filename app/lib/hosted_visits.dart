@@ -3,6 +3,7 @@ import 'report_queue.dart' show SanctionsPage;
 import 'admin_tools.dart';
 import 'store_suggestions.dart';
 import 'visit_draft.dart';
+import 'tab_session_stub.dart' if (dart.library.js_interop) 'tab_session_web.dart';
 import 'dart:async';
 import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'keyboard_resume.dart';
@@ -39,7 +40,8 @@ import 'visit_reviews.dart';
 enum _VisitAction { edit, reviews }
 
 class HostedVisits extends StatefulWidget {
-  const HostedVisits({super.key, required this.api, this.social});
+  const HostedVisits({super.key, required this.api, this.social, this.onRemoteLogout});
+  final VoidCallback? onRemoteLogout;
   final SocialLogin? social;
   final DiaryApi api;
 
@@ -287,6 +289,7 @@ class _HostedVisitsState extends State<HostedVisits> {
 
   @override
   void dispose() {
+    tabs.dispose();
     draftStatus.dispose();
     keyboardResume?.cancel();
     for (final controller in [recentSearch, email, password, nickname, food, region, amount, query, name, address]) {
@@ -305,7 +308,7 @@ class _HostedVisitsState extends State<HostedVisits> {
     } on ApiFailure catch (error) {
       if (!mounted) return;
       message = error.message;
-      if (error.status == 401) logout();
+      if (error.status == 401) logout(notify: false);
     } catch (_) {
       if (mounted) message = '연결을 확인하고 다시 시도해 주세요.';
     } finally {
@@ -327,8 +330,27 @@ class _HostedVisitsState extends State<HostedVisits> {
     }
   }
 
-  void logout() {
-    if(draftAccount case final account?)VisitDraft.write(account,null);
+  late final TabSession tabs;
+  final endedDuringLogin = <String>{};
+
+  void endFromOtherTab(String account) {
+    if (!mounted) return;
+    // Another account may be active while this tab still holds an old draft.
+    if (account != draftAccount) {
+      VisitDraft.write(account, null);
+      if (busy && profile == null) endedDuringLogin.add(account);
+      return;
+    }
+    tabs.closeCapture();
+    setState(() => logout(notify: false));
+    widget.onRemoteLogout?.call();
+  }
+
+  void logout({bool notify = true}) {
+    if (draftAccount case final account?) {
+      VisitDraft.write(account, null);
+      if (notify) tabs.notify(account);
+    }
     draftStatus.value=null;
     suggesting=false;recentStores.clear();
     savedId=null;restoreDraft=null;recentSearch.clear();recentTerm='';recentOrder='최근순';
@@ -365,6 +387,7 @@ class _HostedVisitsState extends State<HostedVisits> {
   @override
   void initState() {
     super.initState();
+    tabs = TabSession(endFromOtherTab);
     amount.addListener(persistVisit);
     if (kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       keyboardResume = watchKeyboardResume(pageHidden, () {
@@ -387,7 +410,14 @@ class _HostedVisitsState extends State<HostedVisits> {
     final social = widget.social!;
     if (!await social.initialize(widget.api) || !mounted) return;
     if (social.withdrawalChallenge case final String token) {
+      // The OAuth return starts a new page. Identify the account before
+      // confirmation, without restoring the draft until the user cancels.
+      if (!await readProfile()) return;
       if (await withdraw(challenge: token)) return;
+      if (!mounted) return;
+      signedIn = true;
+      await showProfile();
+      return;
     }
     await finishLogin();
   }
@@ -398,9 +428,9 @@ class _HostedVisitsState extends State<HostedVisits> {
     if (mounted && done == true) {
       setState(() {
         if(profile!=null){try{favorites.clear();}catch(_){}}
-        logout();
         rememberEmail = false;
         saveEmail(null);
+        logout();
         email.clear();
         password.clear();
         message = '탈퇴 요청이 접수되어 계정 접근을 차단했어요. 인증 계정과 사진 삭제는 처리 중입니다.';
@@ -411,6 +441,7 @@ class _HostedVisitsState extends State<HostedVisits> {
 
   Future<void> login() async {
     visiblePassword = false;
+    endedDuringLogin.clear();
     final secret = password.text;
     password.clear();
     final address = email.text.trim();
@@ -429,17 +460,34 @@ class _HostedVisitsState extends State<HostedVisits> {
     await loadProfile();
   }
 
-  Future<void> loadProfile() async {
+  Future<bool> readProfile() async {
+    Json? data;
     try {
-      final data = await widget.api.get('/me');
-      if (!mounted) return;
-      profile = data;
-      recoverVisit();
+      data = await widget.api.get('/me');
     } on ApiFailure catch (error) {
       if (error.code != 'PROFILE_REQUIRED') rethrow;
-      if (mounted) editProfile();
+    }
+    if (!mounted) return false;
+    profile = data;
+    final account = draftAccount;
+    if (account != null && endedDuringLogin.contains(account)) {
+      endFromOtherTab(account);
+      return false;
+    }
+    endedDuringLogin.clear();
+    return true;
+  }
+
+  Future<void> loadProfile() async {
+    if (await readProfile() && mounted) await showProfile();
+  }
+
+  Future<void> showProfile() async {
+    if (profile == null) {
+      editProfile();
       return;
     }
+    recoverVisit();
     await loadRecent();
   }
 
