@@ -4,7 +4,7 @@
 
 ## 현재 지점 · 2026-12-17
 
-- **공식 앱명: 밥깨비** — 기존 푸드다이어리 전체 앱의 사용자 확정 명칭. 카드 게임 전용 명칭이 아님. [기획 방향](docs/PRODUCT_VISION.md)·[결정 이력](DECISIONS.md)을 기준으로 한다. 앱 화면·코드·운영 배포의 실제 이름 변경은 아직 수행하지 않았다.
+- **최신 제품 방향:** 기존 앱명·원안은 **푸드다이어리**로 유지한다. 카드 수집·대전 중심 게임 앱 **먹깨비**는 별도 제품 가설로 분리 기획한다. [기획 방향](docs/PRODUCT_VISION.md)·[결정 이력](DECISIONS.md)·[IDEA-003](docs/IDEAS.md#idea-003-인증-기반-음식-카드) 참조. 밥깨비 통합 명칭 결정은 철회했으며, 기존 앱 코드·운영 환경·백로그 순서는 변경하지 않았다. 먹깨비 신규 저장소·구현 및 연동은 미정.
 
 - 저장소는 [ryan041621/food-diary](https://github.com/ryan041621/food-diary/tree/codex/local-worker), 작업 브랜치는 `codex/local-worker`입니다.
 - ⑤ 실제 개발과 ⑥ 검증을 병행합니다. [운영 웹](https://food-diary-visits.le850828.workers.dev/)에 UI-050·051 코드 `4a692a1`을 배포했습니다. [진행 현황](PROGRESS.md)에서 운영 버전과 검증 범위를 확인합니다.
