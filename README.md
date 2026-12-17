@@ -11,7 +11,7 @@
 | [상세 요구사항](docs/requirements.md) | 확정 정책, MVP 요구사항과 인수 조건 |
 | [화면·사용자 흐름](docs/ui-ux.md) | 모바일 및 관리자 화면, 입력과 예외 상태 |
 | [핵심 화면 시안](prototype.html) | 브라우저에서 체험하는 홈 → 기록 → 다이어리 |
-| [데이터 설계](docs/data.md) · [핵심 SQL](db/core.sql) | 데이터 모델, 제약, 트랜잭션과 후속 마이그레이션 |
+| [데이터 설계](docs/data.md) · [핵심 SQL](db/core.sql) | [관계도](docs/ERD.md) · [테이블 명세](docs/TABLE_SPEC.md) · [데이터 사전](docs/DATA_DICTIONARY.md) · [DB 변경 이력](docs/DB_CHANGELOG.md) |
 | [API 계약](api/openapi.json) · [연동 규칙](docs/api.md) | 요청·응답, 권한, 주요 오류와 모듈 경계 |
 | [기술 검증 및 개발 순서](docs/development.md) | 공급사 검증, 착수 기준, QA와 비용 승인 지점 |
 

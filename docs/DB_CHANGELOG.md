@@ -1,0 +1,41 @@
+# 푸드다이어리 DB 변경 이력
+
+[설계 안내](data.md) · [관계도](ERD.md) · [테이블 명세](TABLE_SPEC.md) · [데이터 사전](DATA_DICTIONARY.md) · [운영 절차](rollout.md)
+
+## 현재 상태
+
+**2026-12-17 한국 시간 기준** · 저장소에는 DEV-092 평가 태그까지 포함합니다. 운영 반영 대기는 [review-tags.sql](../db/review-tags.sql) 한 건입니다. 운영 상태는 [진행 기록](../PROGRESS.md)과 [남은 확인](../BACKLOG.md#2-sql-및-휴대폰-확인-대기)을 기준으로 표시합니다. 이번 설계 문서 작성 때 운영 DB를 조회하거나 변경하지 않았습니다.
+
+| 작업 | 저장소 변경 | 운영 상태와 확인 근거 |
+|---|---|---|
+| STEP-027 · 12월 17일 | SQL에서 관계도·명세·사전을 생성하고 변경 이력을 정리 | 문서와 검증 도구만 변경. 배포·SQL 실행 불필요 |
+| DEV-092 · 12월 17일 | [평가 태그](../db/review-tags.sql) · 기존 `reviews.tags` 활용, `review_requests.initial_tags` 추가, 태그 검증·저장·편집·조회 함수 변경 | **운영 SQL 대기** · 앱 배포와 구분. [적용·복귀 절차](rollout.md#dev-092-평가-태그-적용) 및 [QA-125](acceptance.md#리뷰와-뒤로가기) |
+| DEV-073 · 12월 16일 | [주변 식당](../db/nearby.sql) · 확인된 식당 위치를 반올림해 읽는 RPC 추가 | 적용 완료 기록 · 비회원 요청 HTTP 200. 새 테이블 없음 |
+| DEV-071 · 12월 16일 | [네이버 검색 설정](../db/enable-naver-search.sql) · 공용 한도 일 1,000회 | 사용자 실행 완료 기록 · 설정 행 변경. 문서 생성 시 실행하지 않음 |
+| 12월 13일 · 사진·예산·즐겨찾기 | [2단계](../db/phase2.sql) → [사진 시범](../db/photo-pilot.sql) → [일괄 변경](../db/diary-update.sql) | 사진 시범 활성화와 일괄 SQL 실행 완료 기록. [이전 경로](rollout.md#gps예산맛집-관리-일괄-적용)와 중복 실행하지 않음 |
+| 12월 13일 · 초기 전환 | [통합 SQL](../db/rollout.sql)과 [비회원 검색](../db/guest-search.sql) | [운영 전환 완료 기록](rollout.md#운영-웹-지도-유지). 기존 운영 환경에 재실행하지 않음 |
+
+### DEV-092 적용 전후
+
+- 기존 리뷰와 XP는 유지합니다. 추가 열은 NULL을 허용합니다. 이전 생성 요청에 태그 정보가 없으면 빈 선택으로 해석합니다.
+- 태그 선택을 바꾼 뒤 최초 등록을 재시도해도 현재 태그가 되돌아가면 안 됩니다. 타인 수정 거부, 동시 수정 충돌, 비공개 리뷰 노출 차단도 확인합니다.
+- 장애 시 이전 앱·Worker로 복귀하고 추가 열과 함수는 유지합니다. 운영 적용 결과와 확인일은 실제 확인 후 이 표와 진행 기록에 반영합니다.
+
+## 변경 흐름과 SQL 원본
+
+아래는 Git에 들어온 날짜(한국 시간)를 기준으로 묶은 주요 변경입니다. 운영 실행 순서는 위의 운영 절차를 따릅니다. 같은 SQL을 묶음과 개별 파일로 반복 집계하지 않습니다.
+
+| 날짜 | 영역 | 변경과 근거 |
+|---|---|---|
+| 12월 11일 | 방문과 보상 | [핵심 구조](../db/core.sql)에서 회원·식당·메뉴·방문·음식 사진·리뷰·방문 XP와 월별 뷰 정의. [회원별 방문](../db/supabase-visits.sql)과 [식당 등록](../db/register-store.sql) 추가 |
+| 12월 11–12일 | 메뉴와 지출 조회 | [메뉴 후보·결정·가격·투표](../db/menu-candidates.sql), [방문 달력](../db/visit-calendar.sql). 가격은 승인된 제안과 결정 시각으로 조회 |
+| 12월 12일 | 프로필과 공개 활동 | [프로필·역할](../db/profile.sql), [사진 검증과 리뷰 재시도](../db/visit-reviews.sql), [피드·차단](../db/public-feed.sql), [팔로우·좋아요·댓글·신고](../db/social.sql) |
+| 12월 12–13일 | 신고 처리 | [버전별 감사 기록](../db/moderation.sql), [제재·이의·XP 보류와 회수](../db/sanctions.sql) |
+| 12월 12일 | 인증과 성장 | [촬영 인증·재방문](../db/verification.sql), [지역 계층과 랭킹](../db/rankings.sql), [미션 지급](../db/growth.sql), [메뉴판 사진](../db/menu-boards.sql), [영수증 교체](../db/receipts.sql) |
+| 12월 12–13일 | 식당 정보 관리 | [병합·이전·폐업](../db/store-history.sql), [위치 검토](../db/location-review.sql), [신규 등록·정정 제안](../db/store-submissions.sql) |
+| 12월 13일 | 복구·탈퇴·외부 검색 | [사진 정리와 복구](../db/photo-cleanup.sql), [탈퇴 확인과 정리](../db/withdrawal.sql), [기여 XP](../db/contributions.sql), [네이버 사용량 제어](../db/naver.sql) |
+| 12월 13일 | 통합과 후속 기능 | [통합 생성기](../scripts/pending_sql.mjs)로 만든 `rollout.sql`, 비회원 검색, 방문 수정·삭제 키·즐겨찾기, 사진 시범 저장소. [GPS](../db/gps-pilot.sql)와 [월 예산](../db/monthly-budget.sql)을 [두 기능 묶음](../db/gps-and-budget.sql)으로 통합한 뒤 [즐겨찾기 상세](../db/favorite-details.sql)까지 `diary-update.sql`에 포함 |
+
+## 이후 기록 방법
+
+같은 작업에서 변경일·작업 번호·SQL 링크·변경 목적·기존 행과 권한에 미치는 영향·로컬 검증·운영 적용 여부와 근거·복구 방법을 기록합니다. 적용 대기는 확인일과 결과가 생기면 갱신합니다. 운영자가 직접 수행하는 데이터 변경도 기록하되 실제 값과 인증 정보는 남기지 않습니다. [공통 규칙](../AGENTS.md#09-데이터베이스와-sql)
