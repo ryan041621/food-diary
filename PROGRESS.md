@@ -12,6 +12,13 @@
 
 [작업 번호 안내](docs/numbering.md) · [작업 번호 요약표](docs/numbering.csv) · 실제 개발은 ⑤, 기능은 DEV, 화면은 UI, 분석은 RPT, 검증은 QA, 기획은 STEP, 개발일지는 LOG로 기록합니다. 과거 기록의 숫자는 원래 의미를 유지합니다.
 
+### STEP-029 · 기능·화면·인수 문서 연결 · 2026-12-17
+
+- 시작 시 로컬과 원격 `4ea7d63` 일치. [a6b7814](https://github.com/ryan041621/food-diary/commit/a6b78141bac8ca00ba2d889c1986e08fad86e369)에서 [MVP 요구사항 17개](docs/requirements.md#기능과-화면-연결)를 [기능 52개](docs/FUNCTION_SPEC.md) 및 [메뉴와 진입 구조](docs/IA.md)에 연결했습니다. [화면 설계](docs/SCREEN_SPEC.md)는 독립 화면 35개, 상태 5개, 대화상자 12개입니다. [시스템 경계·연동 실패](docs/ARCHITECTURE.md#외부-연동과-실패-처리), [상태·삭제·이관 기준](docs/data.md#상태와-삭제-기준), [양쪽 채팅의 공통 관리 규칙](AGENTS.md#기획부터-인수까지-문서-관리)을 보완했습니다.
+- [판정표](docs/acceptance.md#케이스별-판정) 74건 중 자동 근거 59건, 실기기·SQL 확인 보류 15건입니다. 기존 QA 번호를 유지했으며 이전 Chromium 기록은 기존 실행 근거입니다. [QA-126 경계값](app/test/registration_help_test.dart)에서 식당명 120자·주소 240자 허용과 각각 1자 초과 시 기존 값 보호를 확인했습니다.
+- Flutter 정적 분석 이상 없음, 전체 240건 통과. Node 72건 통과, 실패 0건. API 계약·격리 DB 설계 검사와 [문서 검사 5건](verify/design-docs.test.mjs)을 포함합니다. 별도 임시 사본에서 요구사항 연결 오류, 화면 ID 중복, IA 역참조 불일치, 통과 근거 누락, 새 화면 파일 누락을 각각 탐지했습니다. 파일 수준 검사로 같은 파일 안의 모든 동작과 화면을 자동 판별할 수는 없습니다.
+- 설계 문서와 테스트만 변경했습니다. 운영 앱 `4a692a1`, 전체 추정 78.40% 유지. 운영 배포·SQL 실행·정책 변경은 없습니다. 다음은 [QA-105 관리자 권한과 감사 이력](BACKLOG.md)입니다. 평가 태그 SQL과 실제 휴대폰 확인은 일괄 대기합니다.
+
 ### STEP-028 · 설계와 운영 문서 6종 · 2026-12-17
 
 - 시작 시 로컬·원격 `5fb86ea` 일치. [713eb02](https://github.com/ryan041621/food-diary/commit/713eb02877ccebfecede9b412f0c1c35dec68fef)에 [구성도](docs/ARCHITECTURE.md)·[권한표](docs/PERMISSIONS.md)·[보안](docs/SECURITY.md)·[운영 변경 이력](docs/CHANGELOG.md)·[오류 대응](docs/ERROR_CODES.md)·[비용](docs/COST.md)과 [갱신 규칙](AGENTS.md#설계와-운영-문서-갱신)을 추가했습니다. AUTH-01·ADMIN-01·PRIV-01·OPS-01 및 검색·방문 흐름을 기존 구현과 대조했습니다.
