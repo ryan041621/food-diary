@@ -25,7 +25,7 @@
 | ABUSE-01 | sanctions.sql · 동일 사진 차단, 유사 사진 검토와 XP 보류·해제 | report_queue | similarity, rankings | 실사진 오탐 및 제재 이의 처리 절차 확인 |
 | ADMIN-01 | moderation.sql, menu_queue.dart · 신고·메뉴·식당 검토와 역할 제한 | admin_access, report_queue, store_requests | admin-access, menu-boards, store-submissions, verification | 운영 역할별 권한·감사 기록 및 임시 권한 회수 점검 |
 | PRIV-01 | meal_photo.dart, public-feed.sql · 사진 메타데이터 제거, 원본 위치·결제·영수증 비공개 | meal_photo, public_feed | hosted-worker, receipts, photo-pilot | 운영 로그에서 민감정보 수집 여부와 보관 기간 확인 |
-| OPS-01 | withdrawal.sql, photo-cleanup.mjs(Worker) · 탈퇴와 사진 정리·재처리 | withdrawal | withdrawal, photo-cleanup, photo-pilot, live-check | [로컬 복원](photo-recovery.md#사진-시범-db-복원-확인) 이후 운영 백업의 격리 복원 실습, 외부 인증 연결 해제 및 장애 대응 확인 |
+| OPS-01 | withdrawal.sql, photo-cleanup.mjs(Worker) · 탈퇴와 사진 정리·재처리 | withdrawal | withdrawal, withdrawal-cleanup, photo-cleanup, photo-pilot, live-check | [로컬 복원](photo-recovery.md#사진-시범-db-복원-확인) 이후 운영 백업의 격리 복원 실습, 외부 인증 연결 해제 및 장애 대응 확인 |
 
 ## 이번 보완과 출시 전 확인
 
@@ -34,4 +34,5 @@
 3. **QA-105·UI-048** · [권한 변경](acceptance.md#관리-권한-회수와-개인정보-보호) 후 재요청과 관리 화면의 표시 자료 제거를 검증합니다. QA-104는 [탈퇴 이후 백업 선택](photo-recovery.md#탈퇴-이후-백업-선택)을 로컬에서 대조합니다.
 4. **QA-107·108** · [모바일 웹 복구 검사](acceptance.md#모바일-웹-권한-거절과-저장-복구)에서 카메라와 위치 거절, 저장 응답 유실, 계정 전환과 저장소 예외를 재현합니다.
 5. **UI-049** · [다중 탭 점검](acceptance.md#여러-탭의-로그아웃과-탈퇴)에서 같은 계정의 화면과 초안 정리, 다른 계정의 입력 유지를 확인합니다.
-6. **출시 준비** · [남은 작업](../BACKLOG.md)에서 자동화, 폐쇄 테스트, 개인정보·권한, 복구, 스토어 제출을 별도로 추적합니다. 운영 검사 통과만으로 계정 설정, 실제 GPS, 개인정보 정책 승인, 복원 성공이나 스토어 심사를 완료로 표시하지 않습니다.
+6. **QA-108** · [테스트 종료](acceptance.md#비공개-테스트-계정-정리) 시 가상 계정 접근 차단, 사진 정리 재시도와 다른 회원 보호를 확인합니다.
+7. **출시 준비** · [남은 작업](../BACKLOG.md)에서 자동화, 폐쇄 테스트, 개인정보·권한, 복구, 스토어 제출을 별도로 추적합니다. 운영 검사 통과만으로 계정 설정, 실제 GPS, 개인정보 정책 승인, 복원 성공이나 스토어 심사를 완료로 표시하지 않습니다.
