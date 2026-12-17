@@ -31,3 +31,16 @@
 2. 로컬 수정이나 분기된 이력이 있으면 먼저 보존합니다. 원격만 앞서고 작업 트리가 깨끗하면 `git merge --ff-only FETCH_HEAD`로 맞춥니다.
 3. [진행 현황](PROGRESS.md)에서 마지막 코드 커밋과 운영 버전을 구분하고 [주요 결정](DECISIONS.md)과 [남은 일](BACKLOG.md)을 확인합니다. 사용자가 새로 지정한 작업이 우선입니다.
 4. [설치 안내](README.md)와 [검증·배포 규칙](AGENTS.md#11-테스트)을 따릅니다. 다른 컴퓨터의 임시 파일이나 로그인 세션에 의존하지 않습니다.
+
+### 새 작업 환경에서 원격 브랜치 추적 확인
+
+`git config --get-all remote.origin.fetch`에 `main`만 등록된 경우 아래 명령을 해당 저장소에서 한 번 실행합니다. 기존 `main` 추적은 유지됩니다.
+
+```sh
+git remote set-branches --add origin codex/local-worker
+git fetch origin
+git branch --set-upstream-to=origin/codex/local-worker codex/local-worker
+git status -sb
+```
+
+`codex/local-worker`에서 상태 첫 줄에 `codex/local-worker...origin/codex/local-worker`가 표시되면 이후 `git fetch origin`으로 두 브랜치의 원격 변경을 가져올 수 있습니다.
