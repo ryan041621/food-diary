@@ -40,7 +40,7 @@
 | ABUSE-01 | sanctions.sql · 동일 사진 차단, 유사 사진 검토와 XP 보류·해제 | report_queue | similarity, rankings | 격리 검사에서 사진 재사용 거절·심사 확인. 운영 제재 미실행 | 실사진 오탐 및 제재 이의 처리 절차 확인 |
 | ADMIN-01 | moderation.sql, menu_queue.dart · 신고·메뉴·식당 검토와 역할 제한 | admin_access, report_queue, store_requests | admin-access, menu-boards, store-submissions, verification | 비회원 신고 관리 차단. 역할 변경과 감사 이력은 격리 검증 | 운영 역할별 권한·감사 기록 및 임시 권한 회수 점검 |
 | PRIV-01 | meal_photo.dart, public-feed.sql · 사진 메타데이터 제거, 원본 위치·결제·영수증 비공개 | meal_photo, public_feed | hosted-worker, receipts, photo-pilot, worker-privacy | 이전 계정 분리 확인. Logpush 꺼짐, Tail Worker 0개. 자동 수집 범위 미확인 | [Worker 출력 검사](acceptance.md#worker-로그와-오류-응답) 이후 플랫폼 자동 수집 범위와 보관 기간 확인 |
-| OPS-01 | withdrawal.sql, photo-cleanup.mjs(Worker) · 탈퇴와 사진 정리·재처리 | withdrawal | withdrawal, withdrawal-cleanup, photo-cleanup, worker-privacy, photo-pilot, live-check | 배포 버전·웹 파일 일치. 탈퇴·복구는 격리 검증. 운영 정리 예약 없음 | [로컬 복원](photo-recovery.md#사진-시범-db-복원-확인) 이후 운영 백업의 격리 복원 실습, 외부 인증 연결 해제 및 장애 대응 확인 |
+| OPS-01 | withdrawal.sql, photo-cleanup.mjs(Worker) · 탈퇴와 사진 정리·재처리 | withdrawal | withdrawal, withdrawal-cleanup, photo-cleanup, photo-recovery, worker-privacy, photo-pilot, live-check | 배포 버전·웹 파일 일치. [백업 시점 차이와 누락·손상](photo-recovery.md#서로-다른-시점의-db와-사진-백업) 및 탈퇴는 격리 검증. 운영 정리 예약 없음 | [로컬 복원](photo-recovery.md#사진-시범-db-복원-확인) 이후 운영 백업의 격리 복원 실습, 외부 인증 연결 해제 및 장애 대응 확인 |
 
 ## 출시 전 우선순위
 
