@@ -9,6 +9,8 @@
 | [작업 번호 안내](docs/numbering.md) · [기존 번호 대조표](docs/numbering.csv) | 기획·개발·화면·분석·검증 구분 |
 | [진행 현황](PROGRESS.md) | 이전 보고와 비교, 완료 근거, 남은 검증 |
 | [상세 요구사항](docs/requirements.md) | 확정 정책, MVP 요구사항과 인수 조건 |
+| [기능정의서](docs/FUNCTION_SPEC.md) · [메뉴구조도와 목록](docs/IA.md) · [화면 상세설계](docs/SCREEN_SPEC.md) | 요구사항별 기능, 사용자별 진입 경로, 입력·예외·데이터 출처 |
+| [케이스별 판정](docs/acceptance.md#케이스별-판정) · [관리 기준](AGENTS.md#기획부터-인수까지-문서-관리) | 시나리오별 근거, 실기기 확인 대기, 변경 시 갱신 방법 |
 | [화면·사용자 흐름](docs/ui-ux.md) | 모바일 및 관리자 화면, 입력과 예외 상태 |
 | [핵심 화면 시안](prototype.html) | 브라우저에서 체험하는 홈 → 기록 → 다이어리 |
 | [시스템 구성도](docs/ARCHITECTURE.md) · [권한표](docs/PERMISSIONS.md) | 로그인·방문 저장·지도 연동 경로와 사용자별 접근 범위 |

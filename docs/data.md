@@ -42,3 +42,19 @@ node scripts/db-docs.mjs --check
 ## 리뷰 평가 태그
 
 [운영 적용 상태](DB_CHANGELOG.md) · [DEV-092](../db/review-tags.sql)는 기존 `reviews.tags`에 선택값을 쓰고 `review_requests.initial_tags`에 최초 요청의 태그를 보관합니다. 이전 요청의 NULL은 빈 선택으로 처리합니다. 본인 방문 잠금과 기존 사진 검증·XP 지급을 같은 트랜잭션에서 실행합니다. 최초 등록 재시도는 수정한 태그를 덮어쓰지 않습니다. 수정 시 이전 별점·본문·태그를 비교하며 태그만 바꿔도 타인 접근과 충돌을 검사합니다. 공개 리뷰에만 태그를 노출하며 개인 즐겨찾기 태그와 별개입니다.
+
+## 상태와 삭제 기준
+
+[기능정의서](FUNCTION_SPEC.md#주요-상태-전이)에서 처리 권한과 선행 조건을 확인하고, 열의 타입·기본값은 [데이터 사전](DATA_DICTIONARY.md)에서 확인합니다.
+
+| 기능·값 | 의미와 변경 시점 | 보존·이력 및 검증 |
+|---|---|---|
+| F-047 · [stores.state](DATA_DICTIONARY.md#stores) | `active` 영업 중에서 `merged` 대표 식당으로 병합, `moved` 새 주소로 이전, `closed` 폐업 중 하나로 변경 | [변경 SQL](../db/store-history.sql)이 기존 위치를 제거하고 [store_events](TABLE_SPEC.md#store_events)에 사유와 대상을 기록합니다. 이전 시 새 좌표를 추정하지 않습니다. |
+| F-048 · [store_locations](TABLE_SPEC.md#store_locations) | 지도 참고점과 핀은 폼 입력입니다. 검토 확정 시 버전과 지역·좌표를 반영합니다. | [location_history](TABLE_SPEC.md#location_history)에서 근거를 확인합니다. 과거 방문의 지역을 일괄 변경하지 않습니다. |
+| F-025 · [visits](TABLE_SPEC.md#visits) | 허용되는 일반 방문 삭제 시 행을 실제 제거합니다. | [삭제 SQL](../db/phase2.sql)은 기존 요청 키가 있으면 [deleted_keys](TABLE_SPEC.md#deleted_keys)에 남겨 재전송으로 인한 재생성을 막습니다. |
+| F-031·032 · [reviews](DATA_DICTIONARY.md#reviews) | `private` 본인 전용, `public` 공개 대상. 삭제 처리 시 `deleted_at`을 기록합니다. | 숨김·차단도 별도 확인합니다. 접근 차단, 사진 파일 정리, 백업 제외를 구분합니다. [직접 URL 검사](../verify/photo-access.test.mjs) |
+| F-004·052 · [withdrawals](DATA_DICTIONARY.md#withdrawals) | 접근 차단 후 외부 인증과 사진 정리의 완료 여부를 각각 확인합니다. | [복구 목록](TABLE_SPEC.md#recovery_manifest)과 [파기·복구 절차](photo-recovery.md)를 대조합니다. [보관 정책](SECURITY.md)은 승인 대기입니다. |
+
+### 이관이 있을 때
+
+필드마다 원본 열 → 목적 열, 변환·코드 대응, 필수·중복·길이 위반 건수, 정리 담당과 제외 사유를 기록합니다. 격리 환경에서 전후 행 수·합계·참조 누락과 복구를 검증하고 [변경 이력](DB_CHANGELOG.md)에 결과를 남깁니다. 기존 CSV 내보내기는 사진·메모가 제외돼 전체 백업이 될 수 없습니다. 이 기준으로 새 이관을 시작하거나 실제 회원 데이터를 문서에 첨부하지 않습니다.

@@ -7,6 +7,8 @@
 - 화면은 [app/lib](../app/lib), DB는 [db](../db) 기준입니다. 검사 열의 Flutter 파일은 [app/test](../app/test)의 `이름_test.dart`, Node 파일은 [verify](../verify)의 `이름.test.mjs`입니다.
 - 로컬에서 루트의 `npm test`, app 디렉터리의 `flutter analyze --no-pub`와 `flutter test --no-pub`로 재현합니다. 운영 결과와 버전은 [진행 현황](../PROGRESS.md)을 따릅니다.
 
+[요구사항별 기능과 화면](requirements.md#기능과-화면-연결) · [단계별 검사와 실기기 판정](acceptance.md#케이스별-판정)
+
 ## QA-109 출시 판정
 
 **현재 운영 웹은 유지하고 정식 출시와 스토어 제출은 보류합니다.** 2026-12-17에 [운영 코드 7e0f090](https://github.com/ryan041621/food-diary/commit/7e0f09036857153a98d669699819d641c2df7a20)을 기준으로 재점검했습니다. GitHub `890df70`과 운영 코드의 차이는 인수인계 문서 3개입니다. Cloudflare `e8c3d886-04e9-4c62-bd5e-1443f55bf1d8`이 당시 트래픽 100%를 처리했습니다. 이후 [UI-050·051 배포](../PROGRESS.md)에서 같은 출시 검사를 다시 실행해 아래와 동일한 결과를 확인했습니다.

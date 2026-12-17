@@ -11,6 +11,7 @@
 - **모바일 개선** — [식당 등록 대조·두 줄 입력과 홈 이탈 확인](docs/acceptance.md#모바일-등록과-홈-뒤로가기)을 운영 웹에 반영했습니다. 네이버 결과 자동 입력은 [이용 조건 확인 대기](BACKLOG.md#외부-검색-결과-자동-입력-검토)입니다. PWA는 미적용입니다.
 - **DB 설계** — STEP-027 [관계도·테이블 명세·데이터 사전·변경 이력](docs/data.md)을 추가했습니다. DB 변경 시 [최신화 규칙](AGENTS.md#09-데이터베이스와-sql)을 따릅니다. 문서 생성은 격리 DB에서만 실행합니다.
 - **설계·운영 문서** — STEP-028 [구성도](docs/ARCHITECTURE.md), [권한표](docs/PERMISSIONS.md), [보안](docs/SECURITY.md), [배포 이력](docs/CHANGELOG.md), [오류](docs/ERROR_CODES.md), [비용](docs/COST.md)을 [변경 범위별로 갱신](AGENTS.md#설계와-운영-문서-갱신)합니다. QA-105는 권한표의 운영 기능과 보안 문서부터 대조합니다.
+- **설계 문서** — STEP-029 [요구사항별 연결](docs/requirements.md#기능과-화면-연결)에서 [기능](docs/FUNCTION_SPEC.md), [메뉴](docs/IA.md), [화면](docs/SCREEN_SPEC.md), [케이스별 판정](docs/acceptance.md#케이스별-판정)을 확인합니다. 변경 시 [공통 갱신 기준](AGENTS.md#기획부터-인수까지-문서-관리)을 따릅니다.
 - **다음 작업** — [QA-105](BACKLOG.md)에서 격리 DB의 탈퇴 계정 잔여 권한과 신고 처리 감사 이력 누락을 검증합니다. 운영 계정이나 로그 원문을 사용하지 않습니다.
 - **확인 대기** — [평가 태그 SQL](db/review-tags.sql) 한 건과 휴대폰 [QA-126 식당 등록](docs/acceptance.md#qa-126)·[QA-127 뒤로가기](docs/acceptance.md#qa-127) 및 QA-107·125·117·123·124를 [한 번에 확인](BACKLOG.md#2-sql-및-휴대폰-확인-대기)합니다. 소셜 로그인 3종은 설정 대기입니다.
 
