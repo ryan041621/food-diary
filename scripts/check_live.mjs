@@ -8,7 +8,43 @@ const privateFields = ['privateNote','private_note','receiptUploadId','paidKrw',
 const project = 'https://hyvhpdhwvqxlkifgpxnk.supabase.co';
 const providers = ['google','kakao','custom:naver'];
 
-export async function checkLive(request = fetch, compareBuild = false) {
+const reviewFields = new Set(['id','memberId','nickname','storeId','storeName','menuId','menuName',
+  'stars','tags','body','liked','likeCount','following','visibility','createdAt','photoUrl']);
+const onlyFields = (item,fields) => item && typeof item==='object' && !Array.isArray(item) &&
+  Object.keys(item).every(k=>fields.has(k));
+const noSample = Symbol('no public rows');
+function validPublicReview(item) {
+  return onlyFields(item,reviewFields) && item.visibility==='public' &&
+    ['id','memberId','nickname','storeId','storeName','menuId','menuName'].every(k=>typeof item[k]==='string') &&
+    (item.tags==null || (Array.isArray(item.tags) && item.tags.every(t=>typeof t==='string'))) &&
+    (item.body==null || typeof item.body==='string') &&
+    Number.isInteger(item.stars) && item.stars>=1 && item.stars<=5 &&
+    item.photoUrl===origin+'/v1/reviews/'+encodeURIComponent(item.id)+'/photo';
+}
+
+const rankFields = new Set(['memberId','nickname','rank','xp']);
+function validStandings(data,past) {
+  if (!onlyFields(data,new Set(['entries','updatedAt','settlement']))) return false;
+  const {entries,updatedAt,settlement}=data;
+  if (!Array.isArray(entries) || typeof updatedAt!=='string' || !Number.isFinite(Date.parse(updatedAt)) ||
+      settlement!==(past?'final':'open')) return false;
+  // Anonymous national rankings have no per-viewer gaps. Equal scores share rank.
+  const seen = new Set();
+  let score=Infinity, place=0;
+  for (const [index,row] of entries.entries()) {
+    if (!onlyFields(row,rankFields) || typeof row.nickname!=='string' ||
+        typeof row.memberId!=='string' || seen.has(row.memberId) ||
+        !Number.isSafeInteger(row.xp) || row.xp<=0 || row.xp>score) return false;
+    seen.add(row.memberId);
+    if (row.xp!==score) place=index+1;
+    if (row.rank!==place) return false;
+    score=row.xp;
+  }
+  // A past period is used only to check settlement, not as a sample of scores.
+  return past || entries.length>0 ? true : noSample;
+}
+
+export async function checkLive(request = fetch, compareBuild = false, {release=false}={}) {
   const results = [];
   async function check(label, path, verify) {
     try {
@@ -17,6 +53,10 @@ export async function checkLive(request = fetch, compareBuild = false) {
         headers:{'cache-control':'no-cache'},
       });
       const state = await verify(response);
+      if(state===noSample) {
+        results.push({label,state:'pending',reason:'sample'});
+        return;
+      }
       results.push({label, state:state === 'pending' ? state : state === true ? 'pass' : 'fail'});
     } catch {
       results.push({label,state:'fail'});
@@ -24,7 +64,9 @@ export async function checkLive(request = fetch, compareBuild = false) {
   }
 
   if (compareBuild) {
-    for (const name of ['index.html','main.dart.js']) {
+    const files=['index.html','main.dart.js'];
+    if(release) files.push('flutter_bootstrap.js','capture.js','naver-map.html');
+    for (const name of files) {
       await check(name,name==='index.html'?'/':'/'+name,async response =>
         response.status===200 && Buffer.from(await response.arrayBuffer()).equals(
           await readFile(new URL('../app/build/web/'+name,import.meta.url))));
@@ -63,9 +105,14 @@ export async function checkLive(request = fetch, compareBuild = false) {
       results.push({label:name+' 로그인 설정',state});
     }
   }
-  await check('비회원 전체 검색','/v1/search?q=카페',async response=>{
+  if(release && config) {
+    results.push({label:'간판 사진 심사 저장소',state:config.reviewsEnabled && config.photoPilot===false?'pass':'pending'});
+  }
+  await check('비회원 전체 검색',release?'/v1/search?q=집':'/v1/search?q=카페',async response=>{
     const data=await response.json();
     if(response.status===503 && data.code==='GUEST_SEARCH_PENDING') return 'pending';
+    if(release && !onlyFields(data,new Set(['stores']))) return false;
+    if(release && response.status===200 && Array.isArray(data.stores) && !data.stores.length) return noSample;
     return response.status===200 && Array.isArray(data.stores) && data.stores.length<=20 &&
       data.stores.every(s=>typeof s.id==='string' && typeof s.name==='string' &&
         typeof s.address==='string' && Object.keys(s).every(k=>publicFields.has(k)));
@@ -73,6 +120,9 @@ export async function checkLive(request = fetch, compareBuild = false) {
   await check('주변 식당 공개 목록','/v1/search/map-stores',async response=>{
     const data=await response.json();
     if(response.status===503 && data.code==='MAP_STORES_PENDING') return 'pending';
+    if(release && !onlyFields(data,new Set(['stores','truncated']))) return false;
+    if(release && response.status===200 && typeof data.truncated==='boolean' &&
+       Array.isArray(data.stores) && !data.stores.length) return noSample;
     const allowed=new Set(['id','name','address','lat','lon']);
     return response.status===200 && typeof data.truncated==='boolean' &&
       Array.isArray(data.stores) && data.stores.length<=1000 &&
@@ -87,10 +137,21 @@ export async function checkLive(request = fetch, compareBuild = false) {
     return items.length ? true : 'pending';
   });
   await check('공개 피드 응답','/v1/feed',async response=>{
-    const {items}=await response.json();
-    return response.status===200 && Array.isArray(items) &&
-      items.every(item=>item.visibility==='public' && !privateFields.some(k=>k in item));
+    const data=await response.json();
+    if(response.status!==200 || !Array.isArray(data.items)) return false;
+    if(!release) return data.items.every(item=>item.visibility==='public' && !privateFields.some(k=>k in item));
+    if(!onlyFields(data,new Set(['items','nextCursor'])) || !data.items.every(validPublicReview)) return false;
+    return data.items.length ? true : noSample;
   });
+  if(release) {
+    for(const [label,period] of [['주간','week'],['월간','month'],['전체','all']]) {
+      await check(label+' 랭킹','/v1/rankings?period='+period,async response=>
+        response.status===200 && validStandings(await response.json(),false));
+    }
+    // A fixed closed period avoids races around the KST week boundary.
+    await check('과거 주간 정산 상태','/v1/rankings?period=week&asOf=2020-01-01',async response=>
+      response.status===200 && validStandings(await response.json(),true));
+  }
   for(const [label,path] of [['프로필','me'],['즐겨찾기','me/favorites'],['성장 기록','me/progress'],['방문','visits'],
     ['영수증','receipts/12345678-1234-4234-8234-123456789abc'],['신고 관리','admin/reports']]) {
     await check(label+' 비회원 차단','/v1/'+path,async response=>
@@ -104,7 +165,9 @@ export function status(results) {
 }
 
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
-  const results=await checkLive(fetch,process.argv.includes('--compare-build'));
-  for(const {state,label} of results) console.log({fail:'실패',pending:'대기',pass:'통과'}[state],label);
+  const results=await checkLive(fetch,process.argv.includes('--compare-build'),{release:process.argv.includes('--release')});
+  for(const {state,label,reason} of results) {
+    console.log(reason==='sample'?'표본 대기':{fail:'실패',pending:'대기',pass:'통과'}[state],label);
+  }
   process.exitCode=status(results);
 }

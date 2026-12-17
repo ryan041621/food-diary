@@ -20,7 +20,7 @@ function fixture(overrides={}) {
     assert.equal(init.method,'GET');
     assert.equal(init.redirect,'error');
     assert.deepEqual(init.headers,{'cache-control':'no-cache'});
-    if(Object.hasOwn(overrides,pathname))return overrides[pathname]();
+    if(Object.hasOwn(overrides,pathname))return overrides[pathname](new URL(url));
     if(pathname==='/visit-check/config')return Response.json(config);
     if(pathname==='/v1/search/map-stores')return Response.json({stores:[],truncated:false});
     if(pathname==='/v1/search')return Response.json({stores:[{id:'s',name:'Cafe',address:'City'}]});
@@ -79,4 +79,63 @@ test('private notes and anonymous favorites must never appear in live results',a
   }));
   assert.deepEqual(results.filter(r=>r.state==='fail').map(r=>r.label),['공개 피드 응답','즐겨찾기 비회원 차단']);
   assert.doesNotMatch(JSON.stringify(results),/sensitive/);
+});
+
+const publicReview = {
+  id:'r', memberId:'m', nickname:'Fixture', storeId:'s', storeName:'Cafe', menuId:'a',
+  menuName:'Tea', stars:5, visibility:'public', photoUrl:'https://food-diary-visits.le850828.workers.dev/v1/reviews/r/photo',
+};
+const standings = [20,20,10].map((xp,i)=>({memberId:'m'+i,nickname:'User'+i,xp,rank:[1,1,3][i]}));
+function releaseFixture(changes={},entries=standings) {
+  return fixture({
+    '/visit-check/config':()=>Response.json({...config,photoPilot:false}),
+    '/v1/search/map-stores':()=>Response.json({stores:[{id:'s',name:'Cafe',address:'City',lat:37,lon:127}],truncated:false}),
+    '/v1/feed':()=>Response.json({items:[publicReview],nextCursor:null}),
+    '/v1/rankings':url=>Response.json({
+      settlement:url.searchParams.has('asOf')?'final':'open',
+      updatedAt:'2026-12-17T00:00:00Z',entries,
+    }),
+    ...changes,
+  });
+}
+const release = request => checkLive(request,false,{release:true});
+test('QA-109 distinguishes no samples and pilot storage from failed checks',async()=>{
+  assert.equal(status(await release(releaseFixture())),0);
+  const results=await release(releaseFixture({
+    '/visit-check/config':()=>Response.json({...config,photoPilot:true}),
+    '/v1/search':()=>Response.json({stores:[]}),
+    '/v1/search/map-stores':()=>Response.json({stores:[],truncated:false}),
+    '/v1/feed':()=>Response.json({items:[]}),
+  },[]));
+  assert.equal(status(results),1);
+  assert.equal(results.filter(r=>r.reason==='sample').length,6);
+  assert.deepEqual(results.filter(r=>r.state==='pending').map(r=>r.label),[
+    '간판 사진 심사 저장소','비회원 전체 검색','주변 식당 공개 목록','공개 피드 응답',
+    '주간 랭킹','월간 랭킹','전체 랭킹',
+  ]);
+});
+test('QA-109 rejects private additions, unsafe photo links and invalid standings',async()=>{
+  for(const extra of [{memo:'sensitive'},{photoUrl:publicReview.photoUrl+'?token=sensitive'}]){
+    const results=await release(releaseFixture({
+      '/v1/feed':()=>Response.json({items:[{...publicReview,...extra}]}),
+    },[{...standings[0],paidKrw:123456}]));
+    assert.equal(status(results),2);
+    assert.equal(results.filter(r=>r.state==='fail').length,5);
+    assert.doesNotMatch(JSON.stringify(results),/sensitive|123456/);
+  }
+  for(const extra of [{rank:2},{xp:25},{memberId:'m0'}]){
+    const results=await release(releaseFixture({},[standings[0],{...standings[1],...extra}]));
+    assert.equal(status(results),2);
+  }
+});
+test('QA-109 checks all current periods and settlement of a past week',async()=>{
+  const periods=[];
+  const results=await release(releaseFixture({
+    '/v1/rankings':url=>{
+      periods.push(url.searchParams.get('period'));
+      return Response.json({entries:standings,updatedAt:'2026-12-17T00:00:00Z',settlement:'open'});
+    },
+  }));
+  assert.deepEqual(periods,['week','month','all','week']);
+  assert.deepEqual(results.filter(r=>r.state==='fail').map(r=>r.label),['과거 주간 정산 상태']);
 });
