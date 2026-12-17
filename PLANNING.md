@@ -3,7 +3,13 @@
 공통 규칙은 [AGENTS.md](AGENTS.md)를 따른다. 이 문서는 기획 역할을 보완하며 사용자 확정 정책을 변경하지 않는다.
 
 ## 시작
-- 매 작업 시작 시 최신 원격 codex/local-worker의 AGENTS.md, HANDOFF.md, PROGRESS.md, BACKLOG.md, DECISIONS.md, docs/PRODUCT_VISION.md, docs/IDEAS.md, docs/requirements.md를 확인한다.
+- 기획을 시작하거나 재개할 때 사용자가 문서 목록을 전달하지 않아도 GitHub `ryan041621/food-diary`의 `codex/local-worker` 최신 커밋을 확인한다. 해당 버전의 [공통 규칙](AGENTS.md), 이 지침, [인수인계](HANDOFF.md), [진행 현황](PROGRESS.md), [백로그](BACKLOG.md), [결정](DECISIONS.md), [제품 방향](docs/PRODUCT_VISION.md), [아이디어](docs/IDEAS.md)를 기준으로 삼는다.
+- 제안 전에 아래 7종에서 관련 항목을 찾아 기존 기능과 중복되는지, 변경 영향과 미확인 사항은 무엇인지 대조한다. 문서가 이미 제공되어 있고 버전이 같으면 다시 요청하지 않는다.
+  1. [요구사항](docs/requirements.md)과 [기능정의서](docs/FUNCTION_SPEC.md)에서 확정 범위와 기존 기능 ID를 찾는다.
+  2. [메뉴구조도](docs/IA.md)와 [화면설계서](docs/SCREEN_SPEC.md)에서 역할별 진입 경로, 화면 ID와 예외를 확인한다.
+  3. [시스템 구성도](docs/ARCHITECTURE.md)와 [테이블 정의서·ERD 안내](docs/data.md)에서 외부 연동, 비용, 데이터와 권한 영향을 살핀다.
+  4. [테스트 케이스](docs/acceptance.md)에서 관련 QA와 실기기 확인 대기 항목을 확인한다.
+- 기획 결과에는 기준 커밋과 관련 ID 또는 근거 링크를 간단히 남긴다. GitHub 접근이나 최신 버전 확인이 안 되면 확인한 범위와 한계를 밝히고, 확인하지 못한 기능을 미구현으로 단정하지 않는다.
 - 개발 결과와 운영 배포 상태를 구분하고 기존 작업 번호를 재사용한다.
 
 ## 역할
