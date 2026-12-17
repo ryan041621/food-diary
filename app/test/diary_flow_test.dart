@@ -275,7 +275,12 @@ void main() {
       expect(value('식당 이름'), mode == 'nearby' ? '' : 'Cafe');
       expect(value('식당 주소'), isEmpty);
       expect(writes, isEmpty);
+      expect(find.text('네이버 지역 검색 · 선택한 식당'), findsOneWidget);
+      expect(find.text('External'), findsOneWidget);
+      expect(find.text('Road'), findsOneWidget);
       if (mode == 'review') {
+        await t.ensureVisible(field('식당 주소'));
+        await t.pumpAndSettle();
         expect(value('식당 위도'), isEmpty);
         expect(value('식당 경도'), isEmpty);
         await t.pageBack();
@@ -285,15 +290,47 @@ void main() {
         expect(field('식당 이름').hitTestable(), findsOneWidget);
         await tap(t, '등록하고 선택');
         expect(writes, isEmpty);
-        await t.enterText(field('식당 이름'), 'My Cafe');
-        await t.enterText(field('식당 주소'), 'City');
+        if (mode == 'nearby') {
+          await t.enterText(field('식당 이름'), 'My Cafe');
+          await t.enterText(field('식당 주소'), 'City');
+        } else {
+          await tap(t, '이름과 주소 한 번에 입력');
+          final pair = find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.byType(TextField),
+          );
+          await t.enterText(pair, 'My Cafe');
+          await tap(t, '입력란에 적용');
+          expect(find.textContaining('두 줄을 입력'), findsOneWidget);
+          await t.enterText(pair, 'My Cafe\r\nCity');
+          await tap(t, '입력란에 적용');
+          expect(value('식당 이름'), 'My Cafe');
+          expect(value('식당 주소'), 'City');
+          await t.binding.handlePopRoute();
+          await t.pumpAndSettle();
+          expect(find.text('식당 등록을 취소할까요?'), findsOneWidget);
+          await tap(t, '계속 작성');
+          expect(value('식당 주소'), 'City');
+          await tap(t, '네이버 지역 검색에서 따로 보기');
+          await tap(t, '새 식당 등록');
+          expect(value('식당 이름'), 'My Cafe');
+          expect(value('식당 주소'), 'City');
+          expect(writes, isEmpty);
+        }
         await tap(t, '등록하고 선택');
         expect(writes, [
           {'name': 'My Cafe', 'address': 'City'},
         ]);
         expect(find.textContaining('선택한 식당 · My Cafe'), findsOneWidget);
       }
-      expect(searches, 1);
+      expect(searches, mode == 'direct' ? 2 : 1);
+      if (mode == 'direct') {
+        await t.binding.handlePopRoute();
+        await t.pumpAndSettle();
+        expect(find.text('푸드다이어리를 나갈까요?'), findsOneWidget);
+        await tap(t, '계속 작성');
+        expect(find.textContaining('선택한 식당 · My Cafe'), findsOneWidget);
+      }
     });
   }
 }

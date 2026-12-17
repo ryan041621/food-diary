@@ -129,7 +129,7 @@ Authorization: Bearer <사용자 액세스 토큰>
 - POST 기록·방문·기여·신고의 멱등 키는 회원·경로·키를 기준으로 저장합니다. 같은 키와 같은 정규화된 요청의 재전송은 이전 결과를 반환하며, 다른 요청이면 409를 반환합니다. XP와 지출은 방문 단위로 처리합니다.
 - 운영용 사진 전송은 종류별 PNG PUT 경로를 사용합니다. 업로드 예약과 서명 URL 방식은 별도 설계이며 아래 운영용 사진 전송과 구분합니다.
 - 음식 사진은 단일 `foodUploadId`를 받으며 `stars`의 소수·범위 초과를 요청 검증에서 거절합니다. 메뉴판 사진과 영수증은 별도 유형입니다. 방문 GPS 인증은 서버 발행의 짧은 수명 촬영 토큰을 사용합니다. 제시된 위치가 검증되지 않아도 일반 기록 전환이 가능합니다.
-- 자체 검색과 네이버 지역 검색은 별도 경로입니다. 네이버 검색 응답은 출처·원본 링크와 반환 순서·내용을 유지하여 표기합니다. 외부 결과를 DB, 검색 인덱스, 관리 대기열, 캐시 또는 로그에 저장하지 않는 것을 기본값으로 구현합니다. 직접 등록 양식은 네이버 결과에서 값이나 좌표를 복사하지 않습니다. [네이버 검색 API 약관](https://developers.naver.com/products/terms/) · [저장·재가공 FAQ](https://developers.naver.com/products/intro/faq/faq.md)
+- 자체 검색과 네이버 지역 검색은 별도 경로입니다. 네이버 검색 응답은 출처·원본 링크와 반환 순서·내용을 유지하여 표기합니다. 외부 결과를 DB, 검색 인덱스, 관리 대기열, 캐시 또는 로그에 저장하지 않는 것을 기본값으로 구현합니다. UI-050은 선택한 상호·주소·원본 링크를 입력란 위에서 대조할 때만 사용합니다. 직접 등록과 검토 신청의 입력값·좌표에 복사하지 않으며, 두 줄 입력은 사용자가 직접 제공한 텍스트만 분리합니다. 서버 계약과 호출 횟수는 동일합니다. [네이버 검색 API 약관](https://developers.naver.com/products/terms/) · [저장·재가공 FAQ](https://developers.naver.com/products/intro/faq/faq.md)
 - API 오류는 `code`, 사용자용 `message`, 추적용 `requestId` 및 해당 시 `field`를 반환합니다. 대표 오류 코드는 `VALIDATION_ERROR`, `UPLOAD_NOT_READY`, `PHOTO_DUPLICATE`, `VISIT_MISMATCH`, `IDEMPOTENCY_CONFLICT`, `RATE_LIMITED`, `PROVIDER_UNAVAILABLE`입니다. XP 일일 한도는 성공 응답의 `daily_limit`으로 표시합니다. 조회 권한이 없는 비공개 리소스는 404입니다.
 
 ### 비공개 음식 사진

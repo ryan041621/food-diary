@@ -69,16 +69,16 @@ void main() {
         Uri.parse('https://worker.example'),
         MockClient((r) async => http.Response('{"items":[]}', status)),
       );
-      bool? result;
+      RegistrationRequest? result;
       await t.pumpWidget(
         MaterialApp(
           home: Scaffold(
             body: Builder(
               builder: (context) => TextButton(
                 onPressed: () async {
-                  result = await Navigator.push<bool>(
+                  result = await Navigator.push<RegistrationRequest>(
                     context,
-                    MaterialPageRoute<bool>(
+                    MaterialPageRoute<RegistrationRequest>(
                       builder: (_) => NaverSearch(
                         api: api,
                         query: 'Cafe',
@@ -97,7 +97,8 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.text('새 식당 등록'));
       await t.pumpAndSettle();
-      expect(result, isTrue);
+      expect(result, isNotNull);
+      expect(result!.reference, isNull);
     });
   }
 }

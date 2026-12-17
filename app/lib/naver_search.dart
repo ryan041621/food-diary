@@ -1,4 +1,5 @@
 import 'diary_navigation.dart';
+import 'registration_help.dart';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
@@ -12,6 +13,11 @@ import 'store_requests.dart';
 import 'store_position_stub.dart'
     if (dart.library.js_interop) 'store_position_web.dart';
 import 'naver_result.dart';
+
+class RegistrationRequest {
+  const RegistrationRequest(this.reference);
+  final StoreReference? reference;
+}
 
 class NaverSearch extends StatefulWidget {
   const NaverSearch({
@@ -66,7 +72,7 @@ class _NaverSearchState extends State<NaverSearch> {
   }
 
   // Only the user's own search term can seed a form, never a provider item.
-  Widget registerButton() => OutlinedButton.icon(
+  Widget registerButton([StoreReference? reference]) => OutlinedButton.icon(
     icon: const Icon(Icons.add),
     label: const Text('새 식당 등록'),
     onPressed: () {
@@ -76,12 +82,13 @@ class _NaverSearchState extends State<NaverSearch> {
           MaterialPageRoute<void>(
             builder: (_) => StoreRequests(
               api: widget.api,
+              reference: reference,
               initialName: widget.useQueryAsName ? widget.query : '',
             ),
           ),
         );
       } else {
-        Navigator.pop(context, true);
+        Navigator.pop(context, RegistrationRequest(reference));
       }
     },
   );
@@ -111,7 +118,14 @@ class _NaverSearchState extends State<NaverSearch> {
               Text('직선거리 ${distanceLabel(current!, point)}'),
             naverSourceLink('원본 링크', plain('link')),
             NaverMapButton(plain('title')),
-            if (widget.canRegister) registerButton(),
+            if (widget.canRegister)
+              registerButton((
+                title: plain('title'),
+                address: plain('roadAddress').trim().isEmpty
+                    ? plain('address')
+                    : plain('roadAddress'),
+                link: plain('link'),
+              )),
           ],
         ),
       ),

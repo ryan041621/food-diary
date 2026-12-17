@@ -20,7 +20,7 @@ class NearbyButton extends StatelessWidget {
     this.onRegister,
   });
   final DiaryApi api;
-  final VoidCallback? onRegister;
+  final ValueChanged<RegistrationRequest>? onRegister;
   final bool guest;
   final ValueChanged<Json>? onPick;
   @override
@@ -51,7 +51,7 @@ class Nearby extends StatefulWidget {
     this.locate,
   });
   final DiaryApi api;
-  final VoidCallback? onRegister;
+  final ValueChanged<RegistrationRequest>? onRegister;
   final bool guest;
   final Future<StorePosition?> Function()? locate;
   @override
@@ -131,9 +131,9 @@ class _NearbyState extends State<Nearby> {
   Future<void> keyword() async {
     final term = query.text.trim();
     if (term.isEmpty) return;
-    final register = await Navigator.push<bool>(
+    final register = await Navigator.push<RegistrationRequest>(
       context,
-      MaterialPageRoute<bool>(
+      MaterialPageRoute<RegistrationRequest>(
         builder: (_) => NaverSearch(
           api: widget.api,
           query: term,
@@ -141,10 +141,10 @@ class _NearbyState extends State<Nearby> {
         ),
       ),
     );
-    if (mounted && register == true) {
+    if (mounted && register != null) {
       final openForm = widget.onRegister;
       Navigator.pop(context);
-      openForm?.call();
+      openForm?.call(register);
     }
   }
 

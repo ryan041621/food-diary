@@ -1,4 +1,5 @@
 import 'diary_navigation.dart';
+import 'registration_help.dart';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -13,12 +14,14 @@ class StoreRequests extends StatefulWidget {
     required this.api,
     this.admin = false,
     this.initialName,
+    this.reference,
     this.correctionOf,
     this.pick = pickMealPhoto,
   });
   final DiaryApi api;
   final bool admin;
   final String? initialName;
+  final StoreReference? reference;
   final Json? correctionOf;
   final Future<MealPhoto?> Function() pick;
   @override
@@ -211,8 +214,17 @@ class _StoreRequestsState extends State<StoreRequests> {
                 Text("기존 정보 · ${original['name']} · ${original['address']}"),
                 const Text('같은 장소의 상호나 주소 오기만 수정해 주세요. 실제 이전·폐업은 별도 관리 대상입니다.'),
               ],
-              const Text(
-                '직접 확인한 식당 정보와 식당 위치를 입력하세요. 지도 검색 결과를 복사하거나 내 현재 위치를 입력하지 마세요.',
+              if (widget.correctionOf == null)
+                RegistrationHelp(
+                  reference: widget.reference,
+                  name: fields[0],
+                  address: fields[1],
+                  enabled: !busy,
+                  onChanged: () => key = requestKey(),
+                ),
+              const Padding(
+                padding: EdgeInsets.only(bottom: 12),
+                child: Text('지도 검색 결과를 복사하지 말고 식당의 실제 위치를 지정해 주세요.'),
               ),
               for (int i = 0; i < 4; i++) ...[
                 if (i == 2)

@@ -5,10 +5,12 @@ import 'store_suggestions.dart';
 import 'visit_draft.dart';
 import 'tab_session_stub.dart' if (dart.library.js_interop) 'tab_session_web.dart';
 import 'dart:async';
+import 'package:flutter/services.dart' show SystemNavigator;
 import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'keyboard_resume.dart';
 import 'viewport_stub.dart' if (dart.library.js_interop) 'viewport_web.dart';
 import 'diary_navigation.dart';
+import 'registration_help.dart';
 import 'signup.dart';
 import 'diary_panels.dart';
 import 'entry_tools.dart';
@@ -262,7 +264,13 @@ class _HostedVisitsState extends State<HostedVisits> {
   final amount = TextEditingController();
   final name = TextEditingController();
   final address = TextEditingController();
-  bool registering = false;
+  StoreReference? registrationReference;
+  bool _registering = false;
+  bool get registering => _registering;
+  set registering(bool value) {
+    _registering = value;
+    if (!value) registrationReference = null;
+  }
   final query = TextEditingController();
   List<Json>? stores;
   Json? selected;
@@ -536,30 +544,34 @@ class _HostedVisitsState extends State<HostedVisits> {
   }
 
   final registrationName = GlobalKey();
+  final registrationHelp = GlobalKey();
 
-  void openRegistration(String initialName) {
+  void openRegistration(String initialName, [StoreReference? reference]) {
     if (!mounted || busy) return;
-    if (!registering) {
+    if (registering) {
+      setState(() => registrationReference = reference);
+    } else {
       setState(() {
         registering = true;
+        registrationReference = reference;
         name.text = initialName;
         address.clear();
         message = '';
       });
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final field = registrationName.currentContext;
-      if (mounted && field != null) Scrollable.ensureVisible(field, alignment: .15);
+      final field = registrationHelp.currentContext ?? registrationName.currentContext;
+      if (mounted && field != null) Scrollable.ensureVisible(field, alignment: .04);
     });
   }
 
   Future<void> openNaverSearch() async {
     final term = query.text.trim();
-    final requested = await Navigator.push<bool>(context, MaterialPageRoute<bool>(
+    final requested = await Navigator.push<RegistrationRequest>(context, MaterialPageRoute<RegistrationRequest>(
       builder: (_) => NaverSearch(api: widget.api, query: term,
         canRegister: true, useQueryAsName: true),
     ));
-    if (requested == true) openRegistration(term);
+    if (requested != null) openRegistration(term, requested.reference);
   }
 
   Future<void> register() async {
@@ -882,8 +894,62 @@ class _HostedVisitsState extends State<HostedVisits> {
     }
   }
 
+  Future<void> backFromHome(bool didPop, Object? result) async {
+    if (didPop || ModalRoute.of(context)?.isCurrent != true) return;
+    if (busy) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(content: Text('처리가 끝나면 다시 눌러 주세요.')));
+      return;
+    }
+    final closeForm = registering && !editing;
+    final draft = closeForm || editing ||
+        (savedId == null && (selected != null || amount.text.isNotEmpty));
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        scrollable: true,
+        title: Text(closeForm ? '식당 등록을 취소할까요?' : '푸드다이어리를 나갈까요?'),
+        content: Text(closeForm
+            ? '입력 중인 이름과 주소를 지우고 검색 결과로 돌아가요.'
+            : draft
+                ? '저장하지 않은 내용이 사라질 수 있어요.'
+                : '브라우저의 이전 페이지로 돌아가요.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(draft ? '계속 작성' : '계속 사용'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(closeForm ? '등록 취소' : '나가기'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || leave != true || busy || ModalRoute.of(context)?.isCurrent != true) return;
+    if (closeForm) {
+      setState(cancelRegistration);
+    } else {
+      await SystemNavigator.pop();
+    }
+  }
+
+  void cancelRegistration() {
+    registering = false;
+    name.clear();
+    address.clear();
+    message = '';
+  }
+
   @override
-  Widget build(BuildContext context) => Scaffold(
+  Widget build(BuildContext context) => PopScope<Object?>(
+    canPop: !signedIn,
+    onPopInvokedWithResult: backFromHome,
+    child: homePage(),
+  );
+
+  Widget homePage() => Scaffold(
     bottomNavigationBar: signedIn && profile!=null && !editing
         ? DiaryNavigation(current:DiarySection.home,record:jumpToRecord,
             onSelect:busy?null:(section)=>openSection(section))
@@ -992,7 +1058,7 @@ class _HostedVisitsState extends State<HostedVisits> {
           storeSearch(),
           if(!suggesting&&stores==null&&recent?.isNotEmpty==true&&!busy)
             FrequentStores(key:ValueKey(growthVersion),api:widget.api,months:historyMonths()),
-          NearbyButton(api:widget.api,onPick:busy?null:pickStore,onRegister:()=>openRegistration('')),
+          NearbyButton(api:widget.api,onPick:busy?null:pickStore,onRegister:(request)=>openRegistration('',request.reference)),
           if(stores!=null || selected!=null)const SizedBox(height:10),
           if (stores?.isEmpty == true) const Text('검색된 식당이 없어요. 이름을 줄여 검색하거나 새 식당을 등록해 보세요.'),
           if (!busy && stores != null && query.text.trim().isNotEmpty)
@@ -1010,13 +1076,14 @@ class _HostedVisitsState extends State<HostedVisits> {
             TextButton(onPressed: busy ? null : () => openRegistration(query.text.trim()),
               child: const Text('새 식당 등록')),
           if (registering) ...[
-            const Text('직접 확인한 식당 이름과 주소를 입력해 주세요.'),
-            TextField(key: registrationName, controller: name, enabled: !busy, maxLength: 120,
+            RegistrationHelp(key: registrationHelp, reference: registrationReference,
+              name: name, address: address, enabled: !busy),
+            TextField(key: registrationName, controller: name, enabled: !busy, maxLength: 120, textInputAction: TextInputAction.next,
               decoration: const InputDecoration(labelText: '식당 이름')),
             TextField(controller: address, enabled: !busy, maxLength: 240,
               decoration: const InputDecoration(labelText: '식당 주소')),
             FilledButton(onPressed: busy ? null : () => run(register), child: const Text('등록하고 선택')),
-            TextButton(onPressed: busy ? null : () => setState(() {registering=false; message='';}), child: const Text('등록 취소')),
+            TextButton(onPressed: busy ? null : () => setState(cancelRegistration), child: const Text('등록 취소')),
           ],
           if (stores?.isNotEmpty == true) Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Text('검색 결과 ${stores!.length}곳 · 방문한 식당을 눌러 선택하세요.')),
           for (final store in stores ?? <Json>[])
