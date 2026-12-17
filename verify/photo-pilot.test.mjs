@@ -50,8 +50,20 @@ test('photo trial through Worker and database with separate members and public r
   await one("select set_config('test.subject',$1,false)",[a]);
   const store=await one("select public.food_diary_register_store('Cafe','Seoul')");
   const menu=await one("insert into menus(store_id,name) values($1,'Soup') returning id",[store.id]);
-  const visit=await one("select public.food_diary_create_visit($1,(now() at time zone 'Asia/Seoul')::date,15000,$2)",[store.id,crypto.randomUUID()]);
   const {worker,call}=await hostedFixture(t,()=>db,a,token);
+  // QA-107: a missing response after commit must not double a visit or its spend.
+  const recordedDate=await one("select (now() at time zone 'Asia/Seoul')::date::text");
+  const visitKey={'idempotency-key':crypto.randomUUID()};
+  const submitVisit=paidKrw=>call('visits','POST',{storeId:store.id,recordedDate,paidKrw},a,visitKey);
+  const first=await submitVisit(15000);
+  assert.equal(first.status,201);
+  const visit=await first.json();
+  const repeated=await submitVisit(15000);
+  assert.equal(repeated.status,201);
+  assert.equal((await repeated.json()).id,visit.id);
+  assert.equal((await submitVisit(17000)).status,409);
+  assert.deepEqual((await db.query(
+    'select paid_krw from visits where member_id=$1',[a])).rows,[{paid_krw:15000}]);
   const month='2024-02';
   const calendar=async user=>(await call('visits?month='+month,'GET',undefined,user)).json();
   assert.equal((await calendar(a)).budget,undefined);
@@ -173,7 +185,14 @@ test('photo trial through Worker and database with separate members and public r
   const saved=await call('reviews','POST',payload,a,key);
   assert.equal(saved.status,201);
   const review=(await saved.json()).id;
+  // Flutter retries the same upload before replaying the private review.
+  assert.equal((await call(path,'PUT',image)).status,200);
   assert.equal((await (await call('reviews','POST',payload,a,key)).json()).id,review);
+  assert.equal(await one("select count(*)::int from pilot_objects where photo_id=$1",[photo]),1);
+  assert.equal(await one("select count(*)::int from reviews where visit_id=$1",[visit.id]),1);
+  assert.deepEqual((await db.query(
+    "select event_type,delta from visit_xp_ledger where visit_id=$1",[visit.id])).rows,
+    [{event_type:'base',delta:40}]);
   assert.equal((await call(path,'GET',undefined,b)).status,404);
   assert.deepEqual((await availability()).items[0].tags,payload.tags);
   assert.equal((await call('reviews','POST',{...payload,tags:['친절해요']},a,key)).status,409);

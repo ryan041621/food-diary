@@ -16,7 +16,7 @@
 | SEARCH-01 | naver_search.dart, public_store.dart · 자체 검색과 네이버 결과 분리, 지도·목록 전환 | naver_search, naver_map, public_store | hosted-worker, naver-map | 안드로이드 검색·지도 표시 확인. 지도에서 출발하는 경로 QA-117·123·124 대기 |
 | MENU-01 | store_menus.dart, menu-boards.sql · 복수 사진, 수동 입력, 독립 검토와 기여 보상 | menu_boards, store_menus | menu-boards | OCR 운영 호출 보류. 오인식 샘플과 가격 수정 검증 필요 |
 | GPS-01 | visit_reviews.dart, verification.sql · 동의·오차·일반 기록, 인증만 재시도, 재방문 심사 | visit_reviews, location_review | verification, photo-pilot | 현장 촬영 권한·실내 오차와 독립 재방문 실기기 확인 |
-| XP-01 | core.sql · 같은 방문 재시도·삭제 후 중복 차단, 여섯 번째 저장, 인증 차액 | growth_card, visit_reviews | core, verification | [별도 동시성 검사](../scripts/check_concurrency.mjs)는 독립 PostgreSQL 필요. 여러 기기 표시 동기화 대기 |
+| XP-01 | core.sql · 같은 방문 재시도·삭제 후 중복 차단, 여섯 번째 저장, 인증 차액 | growth_card, visit_reviews | core, verification, photo-pilot | [로컬 동시성 검사](acceptance.md#모바일-웹-권한-거절과-저장-복구) 통과. 여러 기기 표시 동기화 대기 |
 | RANK-01 | rankings.sql · 활동 지역·기간·공동 순위와 공개 조건 | rankings | rankings | 운영 5분 갱신 목표와 종료 48시간 후 정산 시각 실측 |
 | BADGE-01 | growth.sql · 서로 다른 식당 탐방·전문 칭호와 배지 | growth_card | achievements | 실제 계정에서 달성 전후 칭호와 배지 대조 |
 | MISSION-01 | growth.sql, contributions.sql · 일·주·월 보상, 중복 지급 방지 및 순위 제외 | growth_card | achievements, rankings | 운영 기간 경계에서 개인 XP와 순위 분리 확인 |
@@ -32,4 +32,5 @@
 1. **DEV-092** · 기존 리뷰 등록과 선택 태그 등록을 함께 지원합니다. SQL 적용 전후, 제3자 수정 거절, 편집 충돌, 공개 응답에 섞인 개인 필드 제외를 검증합니다.
 2. **UI-047** · 인증 재시도에 원래 요청 키를 유지합니다. 저장 후 응답이 끊겨도 재조회가 인증 완료라면 재시도를 중지합니다. 작성 중 뒤로가기는 [QA-125](acceptance.md#리뷰와-뒤로가기)로 확인합니다.
 3. **QA-105·UI-048** · [권한 변경](acceptance.md#관리-권한-회수와-개인정보-보호) 후 재요청과 관리 화면의 표시 자료 제거를 검증합니다. QA-104는 [탈퇴 이후 백업 선택](photo-recovery.md#탈퇴-이후-백업-선택)을 로컬에서 대조합니다.
-4. **출시 준비** · [남은 작업](../BACKLOG.md)에서 자동화, 폐쇄 테스트, 개인정보·권한, 복구, 스토어 제출을 별도로 추적합니다. 운영 검사 통과만으로 계정 설정, 실제 GPS, 개인정보 정책 승인, 복원 성공이나 스토어 심사를 완료로 표시하지 않습니다.
+4. **QA-107·108** · [모바일 웹 복구 검사](acceptance.md#모바일-웹-권한-거절과-저장-복구)에서 카메라와 위치 거절, 저장 응답 유실, 계정 전환과 저장소 예외를 재현합니다.
+5. **출시 준비** · [남은 작업](../BACKLOG.md)에서 자동화, 폐쇄 테스트, 개인정보·권한, 복구, 스토어 제출을 별도로 추적합니다. 운영 검사 통과만으로 계정 설정, 실제 GPS, 개인정보 정책 승인, 복원 성공이나 스토어 심사를 완료로 표시하지 않습니다.
