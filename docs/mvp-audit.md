@@ -24,8 +24,8 @@
 | SOCIAL-01 | public_feed.dart, public-feed.sql · 차단·신고, 공개 전환과 직접 사진 URL 차단 | public_feed | photo-access, hosted-worker | 운영 두 계정에서 공개 철회 후 기존 URL과 캐시 확인 |
 | ABUSE-01 | sanctions.sql · 동일 사진 차단, 유사 사진 검토와 XP 보류·해제 | report_queue | similarity, rankings | 실사진 오탐 및 제재 이의 처리 절차 확인 |
 | ADMIN-01 | moderation.sql, menu_queue.dart · 신고·메뉴·식당 검토와 역할 제한 | admin_access, report_queue, store_requests | admin-access, menu-boards, store-submissions, verification | 운영 역할별 권한·감사 기록 및 임시 권한 회수 점검 |
-| PRIV-01 | meal_photo.dart, public-feed.sql · 사진 메타데이터 제거, 원본 위치·결제·영수증 비공개 | meal_photo, public_feed | hosted-worker, receipts, photo-pilot | 운영 로그에서 민감정보 수집 여부와 보관 기간 확인 |
-| OPS-01 | withdrawal.sql, photo-cleanup.mjs(Worker) · 탈퇴와 사진 정리·재처리 | withdrawal | withdrawal, withdrawal-cleanup, photo-cleanup, photo-pilot, live-check | [로컬 복원](photo-recovery.md#사진-시범-db-복원-확인) 이후 운영 백업의 격리 복원 실습, 외부 인증 연결 해제 및 장애 대응 확인 |
+| PRIV-01 | meal_photo.dart, public-feed.sql · 사진 메타데이터 제거, 원본 위치·결제·영수증 비공개 | meal_photo, public_feed | hosted-worker, receipts, photo-pilot, worker-privacy | [Worker 출력 검사](acceptance.md#worker-로그와-오류-응답) 이후 플랫폼 자동 수집 범위와 보관 기간 확인 |
+| OPS-01 | withdrawal.sql, photo-cleanup.mjs(Worker) · 탈퇴와 사진 정리·재처리 | withdrawal | withdrawal, withdrawal-cleanup, photo-cleanup, worker-privacy, photo-pilot, live-check | [로컬 복원](photo-recovery.md#사진-시범-db-복원-확인) 이후 운영 백업의 격리 복원 실습, 외부 인증 연결 해제 및 장애 대응 확인 |
 
 ## 이번 보완과 출시 전 확인
 

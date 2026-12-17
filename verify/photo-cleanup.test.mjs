@@ -34,6 +34,12 @@ test('cleanup defaults off and never advances on untrusted results or a storage 
   await assert.rejects(cleanPhotos({...env,PHOTO_CLEANUP_DAYS:''},now),/configuration/);
   await assert.rejects(cleanPhotos(env,now,async()=>Response.json(['other'])),/Invalid cleanup batch/);
   await assert.rejects(cleanPhotos(env,now,async()=>new Response(null,{status:503})),/authorization/);
+  await assert.rejects(cleanPhotos(env,now,async(_,init)=>{
+    assert.equal(init.redirect,'manual');
+    return Response.redirect('https://redirect.invalid/blocked',307);
+  }),/authorization/);
+  assert.equal(attempts,0);
+  assert.equal(cursor,undefined);
   const run=()=>cleanPhotos(env,now,async()=>Response.json([key]));
   await assert.rejects(run(),/offline/);
   assert.equal(cursor,undefined);

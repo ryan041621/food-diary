@@ -23,8 +23,9 @@ export async function cleanPhotos(env, now=Date.now(), send=fetch) {
     const key=await crypto.subtle.importKey('raw',encode(env.PHOTO_SIGNING_KEY),{name:'HMAC',hash:'SHA-256'},false,['sign']);
     const sig=await crypto.subtle.sign('HMAC',key,encode('cleanup:v1:'+batch_input));
     const proof_input=Array.from(new Uint8Array(sig),b=>b.toString(16).padStart(2,'0')).join('');
+    // Workers supports manual redirects. Reject 3xx below without forwarding the signed batch.
     const response=await send(new URL('/rest/v1/rpc/food_diary_cleanup_batch',project.origin),{
-      method:'POST',redirect:'error',headers:{apikey:env.SUPABASE_PUBLISHABLE_KEY,'content-type':'application/json'},
+      method:'POST',redirect:'manual',headers:{apikey:env.SUPABASE_PUBLISHABLE_KEY,'content-type':'application/json'},
       body:JSON.stringify({batch_input,proof_input}),
     });
     if(!response.ok) throw Error('Cleanup authorization unavailable');
