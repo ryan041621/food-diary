@@ -12,6 +12,14 @@
 
 [작업 번호 안내](docs/numbering.md) · [작업 번호 요약표](docs/numbering.csv) · 실제 개발은 ⑤, 기능은 DEV, 화면은 UI, 분석은 RPT, 검증은 QA, 기획은 STEP, 개발일지는 LOG로 기록합니다. 과거 기록의 숫자는 원래 의미를 유지합니다.
 
+### QA-125 · QA-127 · 지출 수정 중 뒤로가기 점검 · 2026-12-18
+
+- 시작 시 로컬과 GitHub `e24ec5e` 일치. 중단 전에 남긴 검사 코드를 보강한 [5ce62b1](https://github.com/ryan041621/food-diary/commit/5ce62b107a3a2d13c7a497d750dcafe8f4a3392d)과 [설계·인수 근거 5e1f01f](https://github.com/ryan041621/food-diary/commit/5e1f01fe9d003341e529ac22d5dd58216302552a)를 연결했습니다. DIARY-01 · PRIV-01 · [F-026](docs/FUNCTION_SPEC.md#f-026) · [S-021](docs/SCREEN_SPEC.md#s-021).
+- **운영 웹** — [QA-125-TC26](docs/acceptance.md#운영-웹-추가-점검)에서 결제액 입력 시도 후 Alt+←를 누르자 확인창을 거치지 않고 로그인 화면이 나타났습니다. 저장을 누르지 않았으며 재로그인 후 월 방문 수와 지출 합계가 유지됐습니다. 세션 종료나 데이터 소실 여부는 확정할 수 없습니다. 리뷰 태그 선택지만 확인한 뒤 사용자 요청으로 중단했습니다. 실제 태그 저장·수정은 미확인입니다.
+- **격리 검사** — [브라우저 기록 이동](scripts/check_navigation_web.py)에서 계속 작성, 취소 후 원래 금액 재표시와 방문 변경 요청 0건을 확인했습니다. 홈 이탈과 식당 등록 경로, [저장 복구·권한 거부 등 8개 확인](scripts/check_recovery_web.py)도 통과했습니다. Flutter 정적 분석 이상 없음, 전체 240건 통과. Node.js 72건 통과. 최종 설계·출시 근거 검사 6건은 Node.js 결과에 포함되며 중복 합산하지 않았습니다.
+- **다음 작업** — [지출 수정 이탈 조사](BACKLOG.md#1-다음-독립-작업)를 먼저 진행합니다. 운영 단축키와 앱 화살표·브라우저 버튼을 각각 비교한 뒤 QA-105를 이어갑니다. [판정표](docs/acceptance.md#케이스별-판정) 76건 중 60건 통과, 운영 웹 1건 실패, 휴대폰 7개 시나리오의 15건 보류. DEV-092 실행 완료 보고 기준 SQL 대기 0건입니다.
+- **LOG-007** — [7일차 개발일지](docs/reports/2026-12-18.md)와 [진척률 비교](docs/reports/2026-12-18-progress.png)에서 6일차 이후의 배포와 검증을 구분했습니다. 전체 추정 78.40% 유지. 마지막 [운영 배포 기록](docs/CHANGELOG.md)은 코드 `4a692a1`, Cloudflare `4b7817b9-3eba-42d9-ac34-cd88d857e3fe`입니다. 이번에는 테스트와 문서만 변경했으며 앱 미배포 변경, SQL 재실행, 운영 재배포는 없습니다.
+
 ### DEV-092 · 평가 태그 SQL 실행 완료 보고 · 2026-12-18
 
 - 사용자가 Supabase에서 [평가 태그 SQL](db/review-tags.sql) 실행을 완료했다고 알렸습니다. [DB 변경 이력](docs/DB_CHANGELOG.md) 기준 대기 SQL은 0건입니다. 운영 DB를 직접 조회하거나 SQL을 재실행하지 않았으며 앱 재배포는 없습니다.

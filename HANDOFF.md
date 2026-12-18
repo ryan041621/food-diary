@@ -8,13 +8,14 @@
 
 - 저장소는 [ryan041621/food-diary](https://github.com/ryan041621/food-diary/tree/codex/local-worker), 작업 브랜치는 `codex/local-worker`입니다.
 - ⑤ 실제 개발과 ⑥ 검증을 병행합니다. [운영 웹](https://food-diary-visits.le850828.workers.dev/)에 UI-050·051 코드 `4a692a1`을 배포했습니다. [진행 현황](PROGRESS.md)에서 운영 버전과 검증 범위를 확인합니다.
-- **최근 개발일지** — [LOG-006 · 12월 17일](docs/reports/2026-12-17.md)에 5일차 이후 지도·방문 기록 개선과 출시 전 검증 결과를 정리했습니다. [원문·PNG·ZIP 보관함](docs/reports/README.md)
+- **최근 개발일지** — [LOG-007 · 12월 18일](docs/reports/2026-12-18.md)에 6일차 이후 식당 등록과 뒤로가기 개선, 태그 SQL 보고와 운영 웹 점검을 정리했습니다. [원문·PNG·ZIP 보관함](docs/reports/README.md)
 - **최근 확인** — QA-104 [사진 복원 도구와 격리 실습](docs/photo-recovery.md#서로-다른-시점의-db와-사진-백업)을 `013a866`에 저장했습니다. 누락과 손상으로 첫 복사를 보류한 뒤 3개를 복원하고, 삭제·탈퇴 사진 2개를 제외했습니다. 실제 운영 백업과 복구 시간은 미확인입니다. [출시 판정](docs/mvp-audit.md#qa-109-출시-판정)은 보류 상태입니다.
 - **모바일 개선** — [식당 등록 대조·두 줄 입력과 홈 이탈 확인](docs/acceptance.md#모바일-등록과-홈-뒤로가기)을 운영 웹에 반영했습니다. 네이버 결과 자동 입력은 [이용 조건 확인 대기](BACKLOG.md#외부-검색-결과-자동-입력-검토)입니다. PWA는 미적용입니다.
 - **DB 설계** — STEP-027 [관계도·테이블 명세·데이터 사전·변경 이력](docs/data.md)을 추가했습니다. DB 변경 시 [최신화 규칙](AGENTS.md#09-데이터베이스와-sql)을 따릅니다. 문서 생성은 격리 DB에서만 실행합니다.
 - **설계·운영 문서** — STEP-028 [구성도](docs/ARCHITECTURE.md), [권한표](docs/PERMISSIONS.md), [보안](docs/SECURITY.md), [배포 이력](docs/CHANGELOG.md), [오류](docs/ERROR_CODES.md), [비용](docs/COST.md)을 [변경 범위별로 갱신](AGENTS.md#설계와-운영-문서-갱신)합니다. QA-105는 권한표의 운영 기능과 보안 문서부터 대조합니다.
 - **설계 문서** — STEP-029 [요구사항별 연결](docs/requirements.md#기능과-화면-연결)에서 [기능](docs/FUNCTION_SPEC.md), [메뉴](docs/IA.md), [화면](docs/SCREEN_SPEC.md), [케이스별 판정](docs/acceptance.md#케이스별-판정)을 확인합니다. 변경 시 [공통 갱신 기준](AGENTS.md#기획부터-인수까지-문서-관리)을 따릅니다.
-- **다음 작업** — [QA-105](BACKLOG.md)에서 격리 DB의 탈퇴 계정 잔여 권한과 신고 처리 감사 이력 누락을 검증합니다. 운영 계정이나 로그 원문을 사용하지 않습니다.
+- **중단 지점** — [QA-125·127 운영 웹 점검](docs/acceptance.md#운영-웹-추가-점검) 중 지출 편집에서 Alt+←를 누르자 로그인 화면이 나타났습니다. 재로그인 후 태그 입력 화면까지 확인하고 저장 전에 중단했습니다. 운영 기록 변경은 없습니다.
+- **다음 작업** — 먼저 브라우저 뒤로가기와 앱 내부 복귀를 분리해 원인을 조사합니다. 이후 [QA-105](BACKLOG.md)에서 격리 DB의 탈퇴 계정 잔여 권한과 신고 처리 감사 이력 누락을 검증합니다. 운영 계정이나 로그 원문을 사용하지 않습니다.
 - **확인 대기** — [평가 태그 SQL](docs/DB_CHANGELOG.md)은 12월 18일 사용자 실행 완료 보고를 받았습니다. 재실행 없이 휴대폰 [QA-126 식당 등록](docs/acceptance.md#qa-126)·[QA-127 뒤로가기](docs/acceptance.md#qa-127) 및 QA-107·125·117·123·124를 [한 번에 확인](BACKLOG.md#2-sql-및-휴대폰-확인-대기)합니다. 소셜 로그인 3종은 설정 대기입니다.
 
 - **기획 시작** — 별도 전달 없이 [기획 시작 절차](PLANNING.md#시작)에서 최신 설계 문서 7종의 관련 항목을 대조합니다. [서비스 기획 방향](docs/PRODUCT_VISION.md)과 [아이디어 관리대장](docs/IDEAS.md)을 확인합니다. 검토·보류 아이디어는 개발 승인으로 보지 않습니다. 확정 요구사항과 기존 백로그가 개발 기준입니다.
