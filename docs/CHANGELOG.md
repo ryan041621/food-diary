@@ -16,7 +16,7 @@
 | `e8c3d886` | [7e0f090](https://github.com/ryan041621/food-diary/commit/7e0f09036857153a98d669699819d641c2df7a20) | QA-105 | 사진 정리 미리보기의 리디렉션 처리 수정. 예약 삭제는 비활성 유지 |
 | `f0a9f619` | [90d2093](https://github.com/ryan041621/food-diary/commit/90d20930b5b2d5bd176806483839535d5c01a401) | UI-049 | 로그아웃·탈퇴 시 같은 계정의 다른 탭 화면과 초안 정리 |
 | `c2ccd50d` | [90836c7](https://github.com/ryan041621/food-diary/commit/90836c7e2148ad819e297ad1fe9a019b19f93191) | UI-048 | 관리 권한 거부 시 이전 화면의 관리 자료 제거 |
-| `49529e45` | [0220536](https://github.com/ryan041621/food-diary/commit/0220536c25b437622c2fc3970fececd62630adbf) | DEV-092·UI-047 | 리뷰 작성 중 이탈 방지와 인증만 재시도. [평가 태그](DB_CHANGELOG.md)는 SQL 적용 대기 |
+| `49529e45` | [0220536](https://github.com/ryan041621/food-diary/commit/0220536c25b437622c2fc3970fececd62630adbf) | DEV-092·UI-047 | 리뷰 작성 중 이탈 방지와 인증만 재시도. [평가 태그 SQL](DB_CHANGELOG.md)은 배포 당시 대기, 12월 18일 실행 완료 보고 |
 | `c1be9b1d` | [8af463a](https://github.com/ryan041621/food-diary/commit/8af463a11ee5fa2806d2a22280dd991bd26648da) | UI-036–046 | 식당 상세에서 내 방문·지출·사진 조회, 지도와 자주 가는 식당에서 기록 시작 |
 | `a2e5e10b` | [8e6b9bb](https://github.com/ryan041621/food-diary/commit/8e6b9bba13c9e118af745fbd6fd3159752fd10d6) | UI-020·023–035 | 식당 자동완성·최근 선택, 방문 초안 복원, 지도 핀과 위치 검토 개선 |
 | `79950847` | [a9a6051](https://github.com/ryan041621/food-diary/commit/a9a6051bc5e67d07dcc1782fa2beb0eb49bce819) | UI-022 | Android에서 다른 앱에 다녀온 뒤 입력 화면과 하단 메뉴 복원 |

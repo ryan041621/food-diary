@@ -8,9 +8,15 @@
 
 사용량은 사용자가 직접 확인합니다. 비용 발생 작업은 보류합니다. 운영 SQL 실행과 사용자 화면 확인은 독립 작업을 진행한 뒤 일괄 안내합니다.
 
-## 재개 지점 · 2026-12-17
+## 재개 지점 · 2026-12-18
 
 [작업 번호 안내](docs/numbering.md) · [작업 번호 요약표](docs/numbering.csv) · 실제 개발은 ⑤, 기능은 DEV, 화면은 UI, 분석은 RPT, 검증은 QA, 기획은 STEP, 개발일지는 LOG로 기록합니다. 과거 기록의 숫자는 원래 의미를 유지합니다.
+
+### DEV-092 · 평가 태그 SQL 실행 완료 보고 · 2026-12-18
+
+- 사용자가 Supabase에서 [평가 태그 SQL](db/review-tags.sql) 실행을 완료했다고 알렸습니다. [DB 변경 이력](docs/DB_CHANGELOG.md) 기준 대기 SQL은 0건입니다. 운영 DB를 직접 조회하거나 SQL을 재실행하지 않았으며 앱 재배포는 없습니다.
+- REV-01 · F-028·030 · [QA-125-TC04](docs/acceptance.md#qa-125-tc04)는 실기기 확인 대기입니다. 새로고침 후 비공개 리뷰에 태그 두 개를 저장하고 하나로 수정해 다시 열었을 때 선택값과 방문 횟수·기본 XP를 확인합니다.
+- 격리 DB에서 리뷰 태그 수정과 재시도 시 XP 중복 방지, DB 설계·문서 연결을 검사했습니다. `node --test verify/design-docs.test.mjs verify/release-audit.test.mjs verify/db-docs.test.mjs verify/photo-pilot.test.mjs` 9건 통과. 운영 실기기 결과는 포함하지 않습니다.
 
 ### STEP-029 · 기능·화면·인수 문서 연결 · 2026-12-17
 

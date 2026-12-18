@@ -28,7 +28,7 @@
 |---|---|---|---|---|---|
 | AUTH-01 | social_login.dart, profile.sql · 로그인 취소·프로필, 비회원 탐색 | social_login, profile, guest_search | hosted-worker, live-check | 이메일 설정·비회원 검색 통과. 소셜 3종 설정 대기 | 구글·카카오·네이버 설정 후 동일 사용자 재로그인과 중복 방지. iOS 출시에 애플 확인 |
 | HOME-01 | growth_card.dart, hosted_visits.dart · 레벨·미션·방문 입력 진입 | growth_card, hosted_visits | achievements | 이전 홈 요약·방문 진입 확인. 이번에는 성장 정보 비회원 차단 확인 | 위치 차단 기기에서 작성과 순위 갱신을 함께 확인 |
-| REV-01 | visit_reviews.dart, review-tags.sql · 필수 사진 한 장, 별점·메뉴 검증, 선택 태그, 편집·삭제·중복 요청 | visit_reviews | core, photo-pilot | 이전 비공개 등록·수정·삭제 확인. 현재 시범 사진 저장 사용 | REV-P01 태그는 [별도 SQL](rollout.md#dev-092-평가-태그-적용) 적용 후 QA-125 |
+| REV-01 | visit_reviews.dart, review-tags.sql · 필수 사진 한 장, 별점·메뉴 검증, 선택 태그, 편집·삭제·중복 요청 | visit_reviews | core, photo-pilot | 이전 비공개 등록·수정·삭제 확인. 현재 시범 사진 저장 사용 | REV-P01 [태그 SQL 실행 완료 보고](DB_CHANGELOG.md) · QA-125 실기기 대기 |
 | STORE-01 | store_management.dart, store-history.sql · 검토·병합·이전 및 이전 기록 보존 | store_management, store_requests | store-history, store-submissions, live-check | 기존 식당 등록 확인. 현재 시범 저장소에서 간판 심사 접수 비활성 | 운영 간판 증거 제출은 비공개 저장소 경로와 담당자 심사 점검 필요 |
 | SEARCH-01 | naver_search.dart, public_store.dart · 자체 검색과 네이버 결과 분리, 지도·목록 전환 | naver_search, naver_map, public_store | hosted-worker, naver-map, live-check | 식당 검색·지도 목록 응답 확인. 이전 Android 네이버 앱 이동 확인 | 공개 피드의 작성자 검색, 지도에서 출발하는 경로 QA-117·123·124 확인 |
 | MENU-01 | store_menus.dart, menu-boards.sql · 복수 사진, 수동 입력, 독립 검토와 기여 보상 | menu_boards, store_menus | menu-boards | 이전 제안·검토 계정의 메뉴판 조회·승인 확인. OCR 미연동 | OCR 운영 호출 보류. 오인식 샘플과 가격 수정 검증 필요 |
@@ -48,7 +48,7 @@
 
 1. **개인정보와 데이터 보호** · [QA-105](rollout.md#로그-수집-설정-확인)의 로그 수집 범위·권한과 실제 관리자 권한 회수, [QA-104](photo-recovery.md#탈퇴-이후-백업-선택)의 백업 가용성·격리 복구, [QA-108](acceptance.md#비공개-테스트-전-개인정보-대조)의 외부 인증 해제·사진 정리와 약관·보관 기간을 확인합니다. 타인 정보 노출, 기록 유실, 중복 보상이 발견되면 해당 검증을 중단하고 수정 후 같은 조건으로 재검사합니다.
 2. **운영에서 사용할 수 없는 경로** · 로그인 공급자 3종은 설정 후 취소·재시도와 계정 중복 방지를 점검합니다. [시범 저장소](../db/photo-pilot.sql)는 음식·영수증·메뉴판을 지원합니다. 간판 증거는 [화면](../app/lib/hosted_visits.dart)과 [Worker](../worker/supabase.mjs)에서 차단합니다. 비용·보관 방식을 결정하기 전 유료 저장소와 OCR을 활성화하지 않습니다.
-3. **검증 데이터와 실기기** · [SQL 및 휴대폰 묶음](../BACKLOG.md#2-sql-및-휴대폰-확인-대기)의 태그 SQL과 QA-125·107·117·123·124를 대조합니다. 공개 피드에는 공개 리뷰가, 순위에는 공개되고 위치 인증된 유효 활동이 필요합니다. 검증용 기록을 임의 공개하지 않습니다. 실제 데이터가 준비되면 출시 검사를 다시 실행하고 비공개 전환 후 캐시와 기존 사진 URL도 확인합니다.
+3. **검증 데이터와 실기기** · [휴대폰 확인 목록](../BACKLOG.md#2-sql-및-휴대폰-확인-대기)의 QA-126·127·107·125·117·123·124를 대조합니다. 공개 피드에는 공개 리뷰가, 순위에는 공개되고 위치 인증된 유효 활동이 필요합니다. 검증용 기록을 임의 공개하지 않습니다. 실제 데이터가 준비되면 출시 검사를 다시 실행하고 비공개 전환 후 캐시와 기존 사진 URL도 확인합니다.
 4. **스토어 제출 전** · [QA-106](acceptance.md#모바일-웹과-비공개-테스트-준비)의 Android 프로젝트와 SDK, 촬영·위치·지도·인증 복귀 경로를 확인합니다. 비공개 테스트 대상·담당자와 장애 대응을 확정한 뒤 수집한 증거로 다시 판정합니다. 모바일 웹 점검은 설치형 앱의 동작을 보증하지 않습니다.
 
 ## 이번 보완과 출시 전 확인
