@@ -37,7 +37,7 @@
 | RANK-01 | rankings.sql · 활동 지역·기간·공동 순위와 공개 조건 | rankings | rankings, live-check | 지역 목록·과거 주간 정산 상태 통과. 현재 3개 기간 모두 공개 순위 표본 대기 | 실제 동점·지역 집계, 5분 갱신 목표와 종료 48시간 후 정산 시각 실측 |
 | BADGE-01 | growth.sql · 서로 다른 식당 탐방·전문 칭호와 배지 | growth_card | achievements | 격리 검사에서 달성 조건 확인. 운영 달성 전후는 미확인 | 실제 계정에서 달성 전후 칭호와 배지 대조 |
 | MISSION-01 | growth.sql, contributions.sql · 일·주·월 보상, 중복 지급 방지 및 순위 제외 | growth_card | achievements, rankings | 격리 검사에서 한도·재시도 확인. 운영 경계 시각은 미확인 | 운영 기간 경계에서 개인 XP와 순위 분리 확인 |
-| DIARY-01 | visit_calendar.dart, receipts.sql · 복수 리뷰의 결제액 1회 집계, 미입력과 0원, 개인 영수증 | visit_calendar, expense_editor | core, receipts | 이전 달력·합계·영수증 추가와 제거 확인. 현재 방문·영수증 비회원 차단 | QA-125 지출 수정 취소, 운영 영수증 교체와 폐기 확인 |
+| DIARY-01 | visit_calendar.dart, receipts.sql · 복수 리뷰의 결제액 1회 집계, 미입력과 0원, 개인 영수증 | visit_calendar, expense_editor | core, receipts | 이전 달력·합계·영수증 추가와 제거 확인. 현재 방문·영수증 비회원 차단 | [QA-125 운영 웹 뒤로가기 이상](acceptance.md#운영-웹-추가-점검) 재검증, Android 지출 수정 취소, 운영 영수증 교체와 폐기 확인 |
 | SOCIAL-01 | public_feed.dart, public-feed.sql · 차단·신고, 공개 전환과 직접 사진 URL 차단 | public_feed | photo-access, hosted-worker, live-check | 이전 두 계정 공개 전환 확인. 이번 공개 피드는 표본 대기 | 운영 두 계정에서 공개 철회 후 기존 URL과 캐시 확인 |
 | ABUSE-01 | sanctions.sql · 동일 사진 차단, 유사 사진 검토와 XP 보류·해제 | report_queue | similarity, rankings | 격리 검사에서 사진 재사용 거절·심사 확인. 운영 제재 미실행 | 실사진 오탐 및 제재 이의 처리 절차 확인 |
 | ADMIN-01 | moderation.sql, menu_queue.dart · 신고·메뉴·식당 검토와 역할 제한 | admin_access, report_queue, store_requests | admin-access, menu-boards, store-submissions, verification | 비회원 신고 관리 차단. 역할 변경과 감사 이력은 격리 검증 | 운영 역할별 권한·감사 기록 및 임시 권한 회수 점검 |

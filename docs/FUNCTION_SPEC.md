@@ -2,7 +2,7 @@
 
 [요구사항](requirements.md#mvp-인수-조건) → [기능](FUNCTION_SPEC.md) → [메뉴와 화면 목록](IA.md) → [화면 상세](SCREEN_SPEC.md) → [케이스별 판정](acceptance.md#케이스별-판정)
 
-2026-12-17 · STEP-029 · [정책과 우선순위](requirements.md) · [권한](PERMISSIONS.md) · [인수 근거와 미확인 범위](mvp-audit.md)
+2026-12-18 · STEP-029 · [정책과 우선순위](requirements.md) · [권한](PERMISSIONS.md) · [인수 근거와 미확인 범위](mvp-audit.md)
 
 F 번호는 사용자가 수행하거나 시스템이 처리하는 업무를 식별합니다. UI·DEV는 변경 작업, QA는 검증 시나리오입니다. 이름이나 진입점이 바뀌어도 기존 기능 번호를 유지합니다. 우선순위는 해당 요구사항과 [현재 작업 순서](../BACKLOG.md)를 따릅니다. 관련 검사 링크는 재현 단서입니다. 실제 통과·배포·사용자 확인은 [검증 기록](acceptance.md)에 따릅니다.
 
@@ -59,7 +59,7 @@ F 번호는 사용자가 수행하거나 시스템이 처리하는 업무를 식
 | <a id="f-023"></a>F-023 | 달력·검색·CSV | DIARY-01 · PRIV-01 | [S-018](SCREEN_SPEC.md#s-018) · [S-019](SCREEN_SPEC.md#s-019) | 본인 월 기록 → 날짜·금액·검색어로 필터 후 일치 행 내보내기 | 금액 조건 적용 시 미입력 제외, 0원 포함 여부는 범위에 따름 | [Flutter](../app/test/visit_calendar_test.dart)<br>[QA-086-TC01](acceptance.md#qa-086-tc01) |
 | <a id="f-024"></a>F-024 | 방문 정보 변경 | DIARY-01 | [S-022](SCREEN_SPEC.md#s-022) | 대상 버전·식당·일자·메모 → PUT /v1/visits/{visitId} | 잠금·충돌이면 재조회 | [Flutter](../app/test/phase2_test.dart)<br>[QA-125-TC12](acceptance.md#qa-125-tc12) |
 | <a id="f-025"></a>F-025 | 방문 삭제 | DIARY-01 | [S-022](SCREEN_SPEC.md#s-022) | 연결 이력 없는 일반 방문만 확인 후 삭제 | 타인 또는 연결 기록이 있으면 거절 | [Node](../verify/phase2.test.mjs)<br>[QA-125-TC13](acceptance.md#qa-125-tc13) |
-| <a id="f-026"></a>F-026 | 지출 변경 | DIARY-01 · PRIV-01 | [S-021](SCREEN_SPEC.md#s-021) | 버전과 금액 → PATCH /v1/visits/{visitId}. 미입력과 0원 분리 | 취소는 기존 값 유지. 오래된 버전 덮어쓰기 금지 | [Flutter](../app/test/expense_editor_test.dart)<br>[QA-105-TC02](acceptance.md#qa-105-tc02)<br>[QA-125-TC05](acceptance.md#qa-125-tc05) |
+| <a id="f-026"></a>F-026 | 지출 변경 | DIARY-01 · PRIV-01 | [S-021](SCREEN_SPEC.md#s-021) | 버전과 금액 → PATCH /v1/visits/{visitId}. 미입력과 0원 분리 | 미저장 변경 시 계속 작성은 입력 유지, 취소는 저장 요청 없이 기존 값 유지. 오래된 버전 덮어쓰기 금지 | [Flutter](../app/test/expense_editor_test.dart)<br>[QA-105-TC02](acceptance.md#qa-105-tc02)<br>[QA-125-TC05](acceptance.md#qa-125-tc05)<br>[QA-125-TC25](acceptance.md#qa-125-tc25)<br>[QA-125-TC26](acceptance.md#qa-125-tc26) |
 | <a id="f-027"></a>F-027 | 영수증 관리 | DIARY-01 · PRIV-01 | [S-021](SCREEN_SPEC.md#s-021) | 비공개 업로드 후 내 방문에 연결·교체·제거 | 타인·연결 해제 사진 접근 불가 | [Node](../verify/receipts.test.mjs)<br>[QA-125-TC14](acceptance.md#qa-125-tc14) |
 | <a id="f-028"></a>F-028 | 리뷰 작성 | REV-01 · PRIV-01 · ABUSE-01 | [S-023](SCREEN_SPEC.md#s-023) | 내 방문·메뉴·사진 한 장·정수 별점 → 비공개 저장 | 동일 사진 재사용·다른 매장 메뉴 거절. 태그 목록이 없어도 저장 가능 | [Flutter](../app/test/visit_reviews_test.dart)<br>[QA-125-TC01](acceptance.md#qa-125-tc01)<br>[QA-124-TC03](acceptance.md#qa-124-tc03) |
 | <a id="f-029"></a>F-029 | 방문 인증 | GPS-01 | [S-023](SCREEN_SPEC.md#s-023) | 촬영 동의·증거 → 거리·오차·시각 검사 후 인증 상태 | 동의 거절은 일반 기록. 응답 유실은 인증만 재시도 | [Node](../verify/verification.test.mjs)<br>[QA-100-TC01](acceptance.md#qa-100-tc01) |
