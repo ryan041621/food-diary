@@ -1,15 +1,65 @@
-"""UI-050/051: verify a real browser history stack with local fixtures only."""
+"""QA-125/126/127: verify browser history with local fixtures only."""
 
 from shutil import which
 
 from playwright.sync_api import sync_playwright
 
-from check_recovery_web import Diary, click, login, see
+from check_recovery_web import TODAY, Diary, click, login, see
 
 
 def back(page):
     page.go_back(wait_until="commit", timeout=5000)
     page.wait_for_timeout(650)
+
+
+def check_expense_back(browser):
+    # QA-125-TC25: a history traversal is not an OS shortcut or Android gesture.
+    page = browser.new_page(viewport={"width": 390, "height": 844}, locale="ko-KR",
+                            service_workers="block")
+    diary = Diary()
+    visit = {"id": "v1", "storeName": "FixtureCafe", "storeId": "cafe",
+             "recordedDate": TODAY, "paidKrw": 8000, "expenseVersion": 1, "reviews": []}
+    diary.visits.append(("fixture-visit", visit))
+    diary.responses["/v1/visits/v1"] = visit
+    writes = []
+
+    def serve(route):
+        request = route.request
+        if "/v1/visits" in request.url and request.method not in ("GET", "OPTIONS"):
+            writes.append(request.method)
+        return diary.serve(route)
+
+    page.route("**/*", serve)
+    login(page)
+    click(page, "방문 달력")
+    see(page, "내 지출 수정")
+    click(page, "내 지출 수정")
+    see(page, "지출 저장")
+    # Flutter can retain a detached editor in the accessibility tree.
+    # Focus and check the labelled field on each entry, not any numeric text.
+    amount = page.get_by_role("textbox", name="결제액 (원)", exact=True)
+    amount.click(force=True, timeout=5000)
+    see(page, 'textbox "결제액 (원)": "8000"')
+    page.keyboard.press("Control+a")
+    page.keyboard.type("8123")
+    see(page, 'textbox "결제액 (원)": "8123"')
+    back(page)
+    see(page, "작성 중인 내용을 지울까요?")
+    click(page, "계속 작성")
+    see(page, "지출 저장")
+    amount.click(force=True, timeout=5000)
+    see(page, 'textbox "결제액 (원)": "8123"')
+    back(page)
+    see(page, "작성 중인 내용을 지울까요?")
+    click(page, "작성 취소 후 뒤로가기")
+    see(page, "내 지출 수정")
+    see(page, "8,000원")
+    click(page, "내 지출 수정")
+    see(page, "지출 저장")
+    amount.click(force=True, timeout=5000)
+    see(page, 'textbox "결제액 (원)": "8000"')
+    assert not writes and not diary.errors, (writes, diary.errors)
+    page.close()
 
 
 def check(browser):
@@ -96,5 +146,6 @@ if __name__ == "__main__":
         browser = play.chromium.launch(executable_path=which("chromium"),
                                       args=["--no-sandbox", "--enable-unsafe-swiftshader"])
         check(browser)
+        check_expense_back(browser)
         browser.close()
-    print("UI-050/051 mobile registration and browser history passed")
+    print("QA-125/126/127 expense, mobile registration and browser history passed")
