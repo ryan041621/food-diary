@@ -8,9 +8,17 @@
 
 사용량은 사용자가 직접 확인합니다. 비용 발생 작업은 보류합니다. 운영 SQL 실행과 사용자 화면 확인은 독립 작업을 진행한 뒤 일괄 안내합니다.
 
-## 재개 지점 · 2026-12-18
+## 재개 지점 · 2026-12-19
 
 [작업 번호 안내](docs/numbering.md) · [작업 번호 요약표](docs/numbering.csv) · 실제 개발은 ⑤, 기능은 DEV, 화면은 UI, 분석은 RPT, 검증은 QA, 기획은 STEP, 개발일지는 LOG로 기록합니다. 과거 기록의 숫자는 원래 의미를 유지합니다.
+
+### STEP-030 · LOG-008 · 개발 도구 전환과 작업 환경 구성 · 2026-12-19
+
+- 시작 시 원격 `codex/local-worker` `15d53b3` 기준. 1–7일차는 Codex로 개발했고 8일차부터 Claude Code로 진행합니다. [결정 이력](DECISIONS.md)에 `claude/` 브랜치 → `codex/local-worker` PR 작업 방식을 기록했습니다.
+- **인수인계** — `main`·`codex/local-worker`·`codex/first-visit-flow`의 문서·SQL·Worker·Flutter·테스트를 읽었습니다. 작업 브랜치 이름과 번호 체계는 유지합니다.
+- **작업 환경** — 클라우드 환경 변수에 Cloudflare·Supabase 토큰 등록(값 미기록). 읽기 전용으로 Cloudflare 토큰 정상·Worker `food-diary-visits`, Supabase 관리 API `select 1` 성공을 확인했습니다. DB 5432 포트 직접 접속은 차단되어 관리 API로 대체합니다.
+- **검증** — `node --test verify/design-docs.test.mjs verify/release-audit.test.mjs` 실행. 앱·서버 코드 변경이 없어 Flutter·Node 전체 검사는 생략했습니다.
+- **LOG-008** — [8일차 개발일지](docs/reports/2026-12-19.md)와 [진척률 비교](docs/reports/2026-12-19-progress.png). 전체 추정 78.40% 유지. 운영 코드 `4a692a1`, Cloudflare `4b7817b9-3eba-42d9-ac34-cd88d857e3fe` 유지. 문서 작업이라 운영 배포·SQL 실행·DB 변경 없음. 다음 작업은 그대로 [지출 수정 이탈 조사](BACKLOG.md#1-다음-독립-작업)입니다.
 
 ### QA-125 · QA-127 · 지출 수정 중 뒤로가기 점검 · 2026-12-18
 
