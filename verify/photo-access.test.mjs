@@ -24,7 +24,7 @@ test('direct review and photo URLs recheck current SQL policy even with files st
   // Replace only the HTTP transport to PostgREST. Use the real SQL grants and feed.
   const worker=new Miniflare({
     compatibilityDate:'2026-07-30',r2Buckets:['FOOD_PHOTOS'],
-    modules:await Promise.all(['supabase.mjs','food-photos.mjs','naver.mjs','photo-cleanup.mjs','visit-check.html'].map(async path=>({
+    modules:await Promise.all(['supabase.mjs','food-photos.mjs','naver.mjs','public-restaurants.mjs','photo-cleanup.mjs','visit-check.html'].map(async path=>({
       path,type:path.endsWith('.html')?'Text':'ESModule',contents:await readFile(new URL('../worker/'+path,import.meta.url),'utf8')
     }))),
     bindings:{SUPABASE_URL:'https://project.example',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test'},

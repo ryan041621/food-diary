@@ -2557,6 +2557,161 @@
         }
       }
     },
+    "/search/public-restaurants": {
+      "get": {
+        "operationId": "searchPublicRestaurants",
+        "summary": "공공데이터 일반음식점 검색(등록 양식 미리 채우기)",
+        "description": "행정안전부 일반음식점 인허가 정보에서 영업 중인 업소를 상호로 찾는다. 결과는 저장 가능한 공공데이터이며 좌표는 EPSG:5174에서 WGS84로 변환한 값이다. 회원 전용.",
+        "security": [
+          {
+            "SupabaseBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 60
+            },
+            "description": "상호 일부"
+          },
+          {
+            "name": "area",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "description": "도로명 주소 일부(구·동·도로명)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "source": {
+                      "type": "string",
+                      "enum": [
+                        "mois_general_restaurants"
+                      ]
+                    },
+                    "attribution": {
+                      "type": "string"
+                    },
+                    "total": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "items": {
+                      "type": "array",
+                      "maxItems": 10,
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string",
+                            "maxLength": 120
+                          },
+                          "roadAddress": {
+                            "type": "string",
+                            "maxLength": 240
+                          },
+                          "lotAddress": {
+                            "type": "string",
+                            "maxLength": 240
+                          },
+                          "category": {
+                            "type": "string",
+                            "maxLength": 40
+                          },
+                          "permitDate": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date"
+                          },
+                          "lat": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "minimum": 32,
+                            "maximum": 39.5
+                          },
+                          "lng": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "minimum": 124,
+                            "maximum": 132.5
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "roadAddress",
+                          "lotAddress",
+                          "category",
+                          "permitDate",
+                          "lat",
+                          "lng"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "source",
+                    "attribution",
+                    "total",
+                    "items"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "입력 또는 요청 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "인증 필요",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "공공데이터 키 미설정 또는 제공처 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/store-locations/{storeId}": {
       "get": {
         "operationId": "getStoreLocation",

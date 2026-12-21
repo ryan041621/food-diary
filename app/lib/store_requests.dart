@@ -6,6 +6,10 @@ import 'package:material_ui/material_ui.dart';
 import 'diary_api.dart';
 import 'meal_photo.dart';
 import 'menu_queue.dart';
+import 'naver_frame_stub.dart'
+    if (dart.library.js_interop) 'naver_frame_web.dart';
+import 'naver_map.dart';
+import 'public_restaurant_search.dart';
 import 'store_map_picker.dart';
 
 class StoreRequests extends StatefulWidget {
@@ -17,6 +21,7 @@ class StoreRequests extends StatefulWidget {
     this.reference,
     this.correctionOf,
     this.pick = pickMealPhoto,
+    this.mapBuilder,
   });
   final DiaryApi api;
   final bool admin;
@@ -24,6 +29,7 @@ class StoreRequests extends StatefulWidget {
   final StoreReference? reference;
   final Json? correctionOf;
   final Future<MealPhoto?> Function() pick;
+  final PickerMap? mapBuilder;
   @override
   State<StoreRequests> createState() => _StoreRequestsState();
 }
@@ -38,6 +44,10 @@ class _StoreRequestsState extends State<StoreRequests> {
   String key = requestKey(), photoId = photoIdKey(), message = '';
   MealPhoto? photo;
   List<Json> items = [];
+  // 공공데이터 좌표를 채운 경우 지도에서 한 번 확인해야 제출할 수 있다.
+  MapPoint? publicPoint;
+  bool mapCheckNeeded = false;
+  bool get canCheckMap => hasNaverMap || widget.mapBuilder != null;
   String get path =>
       widget.admin ? '/admin/store-submissions' : '/store-submissions';
   @override
@@ -111,6 +121,10 @@ class _StoreRequestsState extends State<StoreRequests> {
       message = '식당 이름, 주소, 좌표와 사진을 확인해 주세요.';
       return;
     }
+    if (mapCheckNeeded && canCheckMap) {
+      message = '‘지도에서 위치 선택’으로 실제 식당 위치를 한 번 확인해 주세요.';
+      return;
+    }
     await widget.api.putStoreEvidence(photoId, photo!);
     if (!mounted) return;
     await widget.api.post(path, {
@@ -127,6 +141,8 @@ class _StoreRequestsState extends State<StoreRequests> {
     if (!mounted) return;
     form = false;
     photo = null;
+    publicPoint = null;
+    mapCheckNeeded = false;
     message = '접수 내역을 확인해 주세요. 승인 후 검색에서 식당을 선택할 수 있어요. ';
     await load();
   }
@@ -214,6 +230,25 @@ class _StoreRequestsState extends State<StoreRequests> {
                 Text("기존 정보 · ${original['name']} · ${original['address']}"),
                 const Text('같은 장소의 상호나 주소 오기만 수정해 주세요. 실제 이전·폐업은 별도 관리 대상입니다.'),
               ],
+              if (widget.correctionOf == null &&
+                  widget.api.publicRestaurantsEnabled)
+                PublicRestaurantSearch(
+                  api: widget.api,
+                  name: () => fields.first.text,
+                  enabled: !busy,
+                  onPick: (row) => setState(() {
+                    fields[0].text = row.name;
+                    fields[1].text = row.address;
+                    fields[2].text = row.point?.lat.toStringAsFixed(6) ?? '';
+                    fields[3].text = row.point?.lon.toStringAsFixed(6) ?? '';
+                    publicPoint = row.point;
+                    mapCheckNeeded = true;
+                    key = requestKey();
+                    message = row.point == null
+                        ? '이름과 주소를 채웠어요. 지도에서 위치를 지정해 주세요.'
+                        : '이름·주소·위치를 채웠어요. 지도에서 위치를 한 번 확인해 주세요.';
+                  }),
+                ),
               if (widget.correctionOf == null)
                 RegistrationHelp(
                   reference: widget.reference,
@@ -224,7 +259,7 @@ class _StoreRequestsState extends State<StoreRequests> {
                 ),
               const Padding(
                 padding: EdgeInsets.only(bottom: 12),
-                child: Text('지도 검색 결과를 복사하지 말고 식당의 실제 위치를 지정해 주세요.'),
+                child: Text('네이버 검색 결과를 복사하지 말고 식당의 실제 위치를 지정해 주세요.'),
               ),
               for (int i = 0; i < 4; i++) ...[
                 if (i == 2)
@@ -232,11 +267,14 @@ class _StoreRequestsState extends State<StoreRequests> {
                     api: widget.api,
                     storeName: () => fields.first.text,
                     address: () => fields[1].text,
+                    mapBuilder: widget.mapBuilder,
+                    initial: () => publicPoint,
                     onApply: busy
                         ? null
                         : (point) => setState(() {
                             fields[2].text = point.lat.toStringAsFixed(6);
                             fields[3].text = point.lon.toStringAsFixed(6);
+                            mapCheckNeeded = false;
                             key = requestKey();
                             message = '';
                           }),
@@ -251,7 +289,11 @@ class _StoreRequestsState extends State<StoreRequests> {
                           decimal: true,
                           signed: true,
                         ),
-                  onChanged: (_) => key = requestKey(),
+                  onChanged: (_) {
+                    key = requestKey();
+                    // 좌표를 직접 고치면 사용자가 제공한 값으로 본다.
+                    if (i >= 2) mapCheckNeeded = false;
+                  },
                   decoration: InputDecoration(
                     labelText: ['식당 이름', '식당 주소', '식당 위도', '식당 경도'][i],
                   ),

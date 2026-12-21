@@ -55,9 +55,12 @@ class StoreMapButton extends StatelessWidget {
     required this.address,
     required this.onApply,
     this.mapBuilder,
+    this.initial,
   });
   final DiaryApi api;
   final bool autoSearch;
+  // A stored public-data position to open on. The user still places the pin.
+  final MapPoint? Function()? initial;
   final String Function() storeName;
   final String Function() address;
   final ValueChanged<MapPoint>? onApply;
@@ -86,6 +89,7 @@ class StoreMapButton extends StatelessWidget {
                     autoSearch: autoSearch,
                     address: label,
                     mapBuilder: mapBuilder,
+                    initial: initial?.call(),
                   ),
                 ),
               );
@@ -102,12 +106,14 @@ class _Picker extends StatefulWidget {
     required this.autoSearch,
     required this.address,
     required this.mapBuilder,
+    this.initial,
   });
   final DiaryApi api;
   final String storeName;
   final bool autoSearch;
   final String address;
   final PickerMap? mapBuilder;
+  final MapPoint? initial;
   @override
   State<_Picker> createState() => _PickerState();
 }
@@ -282,8 +288,9 @@ class _PickerState extends State<_Picker> {
   @override
   Widget build(BuildContext context) {
     final center = reference == null
-        ? regionCenter(widget.address)
+        ? widget.initial ?? regionCenter(widget.address)
         : naverPoint(reference!);
+    final marked = reference != null || widget.initial != null;
     final selected = point;
     return Scaffold(
       bottomNavigationBar: SafeArea(
@@ -328,9 +335,15 @@ class _PickerState extends State<_Picker> {
                   if (widget.api.naverEnabled) ...searchControls(),
                   if (!searching && !expanded) ...[
                     const SizedBox(height: 8),
-                    if (reference == null)
+                    if (!marked)
                       const Text(
                         '동네를 눌러 확대하고 식당 입구를 눌러 핀을 놓으세요. 다른 곳을 누르면 핀이 이동해요.',
+                      )
+                    else if (reference == null)
+                      Text(
+                        selected == null
+                            ? '파란 점은 공공데이터에 등록된 위치예요. 실제 식당 입구를 눌러 핀을 놓으세요.'
+                            : '식당 입구를 다시 누르면 핀이 이동해요.',
                       )
                     else
                       Text(
@@ -343,7 +356,7 @@ class _PickerState extends State<_Picker> {
                         naverFrame(
                           [if (center != null) center],
                           onPick: change,
-                          reference: reference != null,
+                          reference: marked,
                         ),
                     const SizedBox(height: 12),
                     Semantics(

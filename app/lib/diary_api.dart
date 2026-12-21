@@ -31,6 +31,7 @@ class DiaryApi {
   bool reviewsEnabled = false;
   bool photoPilot = false;
   bool naverEnabled = false;
+  bool publicRestaurantsEnabled = false;
 
   Future<AuthConfig> authConfig() async {
     final response = await _request('GET', origin.resolve('/visit-check/config'));
@@ -38,6 +39,7 @@ class DiaryApi {
     reviewsEnabled = config['reviewsEnabled'] == true;
     photoPilot = reviewsEnabled && config['photoPilot'] == true;
     naverEnabled = config['naverEnabled'] == true;
+    publicRestaurantsEnabled = config['publicRestaurantsEnabled'] == true;
     final project = Uri.parse(config['project'] as String);
     final key = config['key'] as String;
     if (project.scheme != 'https' || !project.host.endsWith('.supabase.co') ||

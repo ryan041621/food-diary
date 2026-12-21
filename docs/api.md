@@ -46,7 +46,7 @@ Authorization: Bearer <사용자 액세스 토큰>
 <!-- api-index:start -->
 ## 운영 Worker API 목록
 
-경로 52개 · HTTP 메서드별 요청 71개
+경로 53개 · HTTP 메서드별 요청 72개
 
 | 요청 | 기능 | 접근 | 성공 코드 |
 |---|---|---|---|
@@ -103,6 +103,7 @@ Authorization: Bearer <사용자 액세스 토큰>
 | `GET /v1/search` | 자체 DB 통합 검색 | 공개 | 200 |
 | `GET /v1/search/map-stores` | 위치 검토가 완료된 영업 중 식당 조회 | 공개 | 200 |
 | `GET /v1/search/naver` | 네이버 지역 검색 일시 조회 | 공개 | 200 |
+| `GET /v1/search/public-restaurants` | 공공데이터 일반음식점 검색(등록 양식 미리 채우기) | 회원 | 200 |
 | `GET /v1/store-evidence/{photoId}` | 간판 사진 조회 | 회원 | 200 |
 | `PUT /v1/store-evidence/{photoId}` | 간판 사진 저장 | 회원 | 200, 201 |
 | `GET /v1/store-submissions` | 내 식당 신청 내역 | 회원 | 200 |
@@ -321,6 +322,15 @@ Worker는 음식 사진에만 보조 비교값을 계산합니다. 화면을 가
 | 심사 결과와 일치한 다른 회원의 투표 | 5 | 5 |
 
 지급일은 심사일입니다. 작성자는 메뉴판, 신규 메뉴, 가격 순으로 한 항목만 인정하며 상한에 도달해도 다른 항목으로 지급하지 않습니다. 승인·반려와 일치한 표 중 심사자 본인의 표는 제외합니다. 심사 시 회원 기록이 있는 참여자만 대상입니다. 과거 심사 건에 소급 지급하지 않습니다. 운영자 직접 수정에는 기여 XP가 없습니다.
+
+## 공공데이터 일반음식점 검색
+
+`GET /v1/search/public-restaurants?q=상호&area=동네`는 회원이 새 식당 등록 신청을 채울 때 호출합니다(DEV-094). Worker가 Supabase `/auth/v1/user`로 세션을 확인한 뒤 [행정안전부_식품_일반음식점 조회서비스](https://www.data.go.kr/data/15154916/openapi.do) `apis.data.go.kr/1741000/general_restaurants/info`를 `cond[BPLC_NM::LIKE]`, 선택 `cond[ROAD_NM_ADDR::LIKE]`, `cond[SALS_STTS_CD::EQ]=01`(영업)로 한 번 호출합니다. 8초 제한, 재시도 없음.
+
+- 검색어 2–60자, 동네 40자 이내, 제어문자·`%`·`_` 거절(400). 세션 없음·만료 401. 키 미설정·제공처 오류 503 `PROVIDER_UNAVAILABLE`.
+- 응답은 `source`, `attribution`, `total`, 최대 10개 `items`(name, roadAddress, lotAddress, category, permitDate, lat, lng)입니다. 좌표는 EPSG:5174를 PROJ의 Korean 1985 → WGS 84 Molodensky-Badekas 변환과 같은 식으로 [Worker](../worker/public-restaurants.mjs)에서 바꿉니다. 한국 범위를 벗어나거나 없으면 null입니다.
+- 공공데이터포털 “이용허락범위 제한 없음” 자료라 신청 양식에 채우고 저장할 수 있습니다. [이용 조건 비교](naver-search-terms.md#다른-지도데이터-출처-비교-2026-12-21-추가-조사). 결과는 서버에 캐시·기록하지 않습니다.
+- 운영 Worker 비밀 변수 `DATA_GO_KR_KEY`(공공데이터포털 일반 인증키 Decoding). 설정 응답 `publicRestaurantsEnabled`로 앱 버튼을 켭니다.
 
 ## 네이버 지역 검색
 

@@ -8,6 +8,7 @@ web=root/'app/build/web'
 assert '"useLocalCanvasKit":true' not in (web/'flutter_bootstrap.js').read_text()
 shutil.copyfile(root/'worker/supabase.mjs',out/'api.mjs')
 shutil.copyfile(root/'worker/naver.mjs',out/'naver.mjs')
+shutil.copyfile(root/'worker/public-restaurants.mjs',out/'public-restaurants.mjs')
 shutil.copyfile(root/'worker/photo-cleanup.mjs',out/'photo-cleanup.mjs')
 shutil.copyfile(root/'worker/food-photos.mjs',out/'food-photos.mjs')
 shutil.copyfile(root/'worker/visit-check.html',out/'visit-check.html')

@@ -37,7 +37,7 @@ test('hosted /v1 routes, verbs and anonymous access match OpenAPI', async t => {
   const code = await source('supabase.mjs');
   const worker = new Miniflare({
     compatibilityDate:'2026-07-30',
-    modules: await Promise.all(['supabase.mjs','food-photos.mjs','naver.mjs','photo-cleanup.mjs','visit-check.html']
+    modules: await Promise.all(['supabase.mjs','food-photos.mjs','naver.mjs','public-restaurants.mjs','photo-cleanup.mjs','visit-check.html']
       .map(async path => ({path, type:path.endsWith('.html') ? 'Text' : 'ESModule', contents:await source(path)}))),
     // No credentials, storage, or external calls, including for public GETs.
     outboundService: () => new Response(null,{status:503}),
