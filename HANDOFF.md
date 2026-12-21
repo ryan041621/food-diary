@@ -19,7 +19,7 @@
 - **최근 조치 (2026-12-21)** — [QA-125-TC26](docs/acceptance.md#운영-웹-추가-점검)의 로그인 화면 이동은 아주 빠른 연속 뒤로가기가 문서를 벗어나 메모리 세션이 사라진 것으로 확인했습니다. UI-052로 저장하지 않은 입력이 있을 때만 브라우저 페이지 나가기 확인을 표시합니다. 운영 기록 변경은 없습니다.
 - **최근 확인 (2026-12-21) · QA-104** — Supabase 자동 백업이 없어 [무료 논리 백업과 격리 복원](docs/photo-recovery.md#운영-db-논리-백업과-격리-복원)을 만들고 운영 DB로 실측했습니다. 54행 전부 일치, 백업 6.2초·복원 2.1초. DB·코드 배포 변경 없음.
 - **최근 확인 (2026-12-21) · QA-108** — [운영 저장소·인증 확인](docs/acceptance.md#비공개-테스트-전-운영-저장소와-인증-확인): 잔여 파일·탈퇴 잔여 0건. 가입 인증 링크가 localhost로 가는 Site URL 설정을 발견해 Ryan 승인 대기. 메일 발송·로그인 유지·보관 기간 결정은 [BACKLOG](BACKLOG.md#1-다음-독립-작업)에 선택지로 정리. 코드·DB·배포 변경 없음.
-- **다음 작업** — 사용자가 [food-diary-backups](https://github.com/ryan041621/food-diary-backups) 시크릿 2개를 등록하면 Actions의 daily-db-backup을 실행해 첫 백업·복원 성공을 확인합니다. 이어서 [QA-108](BACKLOG.md#1-다음-독립-작업). 운영 QA는 사용자가 Chrome에서 로그인해 주면 Claude in Chrome으로 진행할 수 있습니다.
+- **다음 작업** — [QA-108](BACKLOG.md#1-다음-독립-작업). 매일 백업은 [food-diary-backups](https://github.com/ryan041621/food-diary-backups) Actions에서 돌고 12-21 첫 실행 성공. 운영 QA는 사용자가 Chrome에서 로그인해 주면 Claude in Chrome으로 진행할 수 있습니다.
 - **확인 대기** — [평가 태그 SQL](docs/DB_CHANGELOG.md)은 12월 18일 사용자 실행 완료 보고를 받았습니다. 재실행 없이 휴대폰 [QA-126 식당 등록](docs/acceptance.md#qa-126)·[QA-127 뒤로가기](docs/acceptance.md#qa-127) 및 QA-107·125·117·123·124를 [한 번에 확인](BACKLOG.md#2-sql-및-휴대폰-확인-대기)합니다. 소셜 로그인 3종은 설정 대기입니다.
 
 - **기획 시작** — 별도 전달 없이 [기획 시작 절차](PLANNING.md#시작)에서 최신 설계 문서 7종의 관련 항목을 대조합니다. [서비스 기획 방향](docs/PRODUCT_VISION.md)과 [아이디어 관리대장](docs/IDEAS.md)을 확인합니다. 검토·보류 아이디어는 개발 승인으로 보지 않습니다. 확정 요구사항과 기존 백로그가 개발 기준입니다.
