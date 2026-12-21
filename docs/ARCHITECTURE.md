@@ -75,7 +75,7 @@ sequenceDiagram
 | 인증·영속 저장 | Supabase의 Auth와 PostgREST·PostgreSQL. 시범 사진도 DB에 저장 | [접근 권한](PERMISSIONS.md), [운영 SQL](DB_CHANGELOG.md), [백업 검증](photo-recovery.md)을 구분합니다. |
 | 외부 제공자 | NAVER API HUB는 Worker 경유, Dynamic Map은 기기에서 직접 로드 | 공개 지도 식별자와 서버 검색 인증을 분리합니다. [비용·제한](COST.md)을 확인합니다. |
 
-관리형 서비스의 실제 서버 수·리전별 이중화·백업 보관 기간·복구 시간은 저장소만으로 확정할 수 없습니다. 화면 요청과 별도로 수행하는 [사진 정리](../worker/photo-cleanup.mjs)는 운영 예약을 확인하기 전까지 자동 완료로 간주하지 않습니다.
+관리형 서비스의 실제 서버 수·리전별 이중화는 저장소만으로 확정할 수 없습니다. Supabase 자동 백업은 Free 플랜이라 없으며, [논리 백업과 격리 복원](photo-recovery.md#운영-db-논리-백업과-격리-복원)으로 대신합니다. 화면 요청과 별도로 수행하는 [사진 정리](../worker/photo-cleanup.mjs)는 운영 예약을 확인하기 전까지 자동 완료로 간주하지 않습니다.
 
 ## 외부 연동과 실패 처리
 
