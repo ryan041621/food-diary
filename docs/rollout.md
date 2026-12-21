@@ -81,7 +81,8 @@ QA-105 · [Worker 로그와 오류 응답 검사](acceptance.md#worker-로그와
 
 1. Cloudflare Workers의 대상 스크립트 설정에서 Logpush, 연결된 Tail Worker 수, Observability의 요청 로그·추적 설정을 확인합니다. 값이 없거나 조회 권한이 없는 항목은 미확인으로 기록합니다. 운영 로그 원문, 비밀 값과 설정 응답 전문을 저장하지 않습니다.
 2. 경로와 검색어가 있는 요청 URL, 인증 헤더, 요청 본문, DB 인자와 오류 내용은 플랫폼에서 별도로 수집할 수 있습니다. Supabase의 API·인증·DB 로그와 외부 전달 설정도 구분하여 수집 항목, 마스킹, 접근 권한, 보관 기간을 확인합니다. Worker 출력 검사만으로 플랫폼 검증을 완료 처리하지 않습니다.
-   - **2026-12-21 확인** — Cloudflare 설정 API(읽기)로 `food-diary-visits`의 Logpush 꺼짐, Tail Worker 0개, Observability 설정 없음(요청 로그·추적 미수집)을 확인했습니다. 응답 전문은 저장하지 않았습니다. Supabase의 API·인증·DB 로그 수집 항목과 보관 기간은 대시보드 확인이 필요해 미확인입니다.
+   - **2026-12-21 확인** — Cloudflare 설정 API(읽기)로 `food-diary-visits`의 Logpush 꺼짐, Tail Worker 0개, Observability 설정 없음(요청 로그·추적 미수집)을 확인했습니다. 응답 전문은 저장하지 않았습니다.
+   - **Supabase · 2026-12-21** — 대시보드(사용자 로그인, 읽기만)와 관리 API 읽기 전용 조회로 확인했습니다. 조직은 Free 플랜, 지출 한도 켜짐, 팀 구성원은 소유자 1명입니다. [요금표](https://supabase.com/pricing) 기준 API·DB 로그 보관 1일, 인증 감사 로그 24시간이며 Free 플랜은 외부 로그 전달(Log Drain)을 쓸 수 없습니다. DB 설정은 `log_statement=ddl`, `log_min_duration_statement=-1`, `log_connections=off`, `log_min_error_statement=error`, `log_parameter_max_length_on_error=0`입니다. 일반 RPC 문장은 기록하지 않고, 실패한 문장은 남지만 바인딩 인자(요청 본문)는 남지 않습니다. pgaudit 확장은 설치돼 있지 않습니다. API 로그는 요청 경로·상태 등 메타데이터를 1일 보관하며, 마스킹 세부 항목은 Supabase가 정하므로 별도 설정할 수 없습니다. 유료 전환 시 보관 기간이 7일 이상으로 늘어나므로 그때 다시 확인합니다.
 3. 현재 [사진 정리](photo-recovery.md#적용-범위)는 비활성 상태를 유지합니다. 검증을 위해 운영 예약 작업이나 로그 수집을 새로 켜지 않습니다.
 
 ## 홈페이지에서 함께 확인할 항목
