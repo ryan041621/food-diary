@@ -23,10 +23,12 @@
 
 ### QA-105 · 탈퇴 잔여 역할과 감사 이력 집계 · 2026-12-21
 
+- **Supabase 로그 설정 (추가 확인)** — 사용자가 로그인한 대시보드를 읽기만 하고, DB 로그 설정은 관리 API 읽기 전용으로 조회했습니다. Free 플랜·지출 한도 켜짐·소유자 1명, API·DB 로그 1일·인증 감사 로그 24시간 보관, Log Drain 없음. DB는 DDL만 문장 기록, 실패 문장의 인자는 기록 안 함, pgaudit 없음. [상세](docs/rollout.md#로그-수집-설정-확인). 설정 변경 없음. 이로써 QA-105 남은 항목 없음.
+
 - 시작 시 원격 `codex/local-worker` `eef629c` 기준. [관리 권한 검사](docs/acceptance.md#관리-권한-회수와-개인정보-보호) 후속입니다.
 - **집계 SQL** — [읽기 전용 집계](scripts/check_admin_audit.sql)를 추가했습니다. 탈퇴 회원의 남은 운영자 역할, 신고 버전별 감사 기록 누락(신고 수·버전 수), 현재 버전을 넘는 감사 기록을 따로 셉니다. 탈퇴한 처리자의 기록 수, 역할 수, 감사 기록이 있는 신고 수는 참고값입니다. 회원·신고 ID, 사유, 시각은 출력하지 않습니다. 설치 SQL이 아니며 DB 변경 없음.
 - **격리 검사** — [admin-audit-check](verify/admin-audit-check.test.mjs) 5건 통과. 실제 처리 함수로 숨김·복원·기각을 만든 뒤 탈퇴가 역할을 지우고 처리자 기록 3건을 남기는지, 역할 재삽입·감사 행 삭제·버전만 증가·버전 되돌림이 각 항목으로 구분되는지, 회원 역할로 실행이 막히는지 확인했습니다. [QA-105-TC06–TC08](docs/acceptance.md#탈퇴-잔여-역할과-감사-이력-집계).
-- **운영 확인** — Supabase 관리 API 읽기 전용으로 운영 DB에서 실행: 잔여 역할 0, 감사 누락 0, 초과 기록 0, 운영자 역할 1, 처리된 신고 0. Cloudflare 설정 API로 Logpush 꺼짐, Tail Worker 0개, Observability 설정 없음 확인. Supabase 로그 설정은 [미확인](BACKLOG.md#1-다음-독립-작업).
+- **운영 확인** — Supabase 관리 API 읽기 전용으로 운영 DB에서 실행: 잔여 역할 0, 감사 누락 0, 초과 기록 0, 운영자 역할 1, 처리된 신고 0. Cloudflare 설정 API로 Logpush 꺼짐, Tail Worker 0개, Observability 설정 없음 확인. Supabase 로그 설정은 위 추가 확인 참조.
 - **검증** — Node.js 전체 및 설계·출시 근거 검사 통과. 앱·Worker 코드 변경이 없어 Flutter 검사와 운영 배포는 생략했습니다. 운영 코드 `aa30f2d`, Cloudflare `099a7427` 유지. SQL 대기 0건.
 
 ### UI-052 · QA-125-TC26 · 작성 중 페이지 이탈 확인 · 2026-12-21
