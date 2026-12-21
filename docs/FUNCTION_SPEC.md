@@ -47,7 +47,7 @@ F 번호는 사용자가 수행하거나 시스템이 처리하는 업무를 식
 | <a id="f-016"></a>F-016 | 식당 직접 등록 | STORE-01 | [S-012](SCREEN_SPEC.md#s-012) · [S-006](SCREEN_SPEC.md#s-006) | POST /v1/stores → 같은 정규화 이름·주소 재사용 또는 새 식당 선택 | 공백·폐업 거절. 방문은 별도 저장 | [Flutter](../app/test/diary_flow_test.dart)<br>[QA-126-TC04](acceptance.md#qa-126-tc04)<br>[QA-126-TC06](acceptance.md#qa-126-tc06) |
 | <a id="f-017"></a>F-017 | 식당 신청·정정 | STORE-01 | [S-016](SCREEN_SPEC.md#s-016) | 직접 확인한 정보·증거 → 신청 이력. 기존 식당 정정은 대상 지정 | 시범 모드 증거 접수 비활성 | [Flutter](../app/test/store_requests_test.dart)<br>[QA-125-TC09](acceptance.md#qa-125-tc09) |
 | <a id="f-018"></a>F-018 | 지도 핀 선택 | STORE-01 · GPS-01 | [S-017](SCREEN_SPEC.md#s-017) | 주소 대조·직접 핀 → 양식 좌표만 갱신 | 참고점 자동 확정 금지. 후보 재검색은 이전 핀 해제 | [Flutter](../app/test/store_map_picker_test.dart)<br>[QA-120-TC01](acceptance.md#qa-120-tc01) |
-| <a id="f-019"></a>F-019 | 메뉴·가격 조회 및 제안 | MENU-01 | [S-015](SCREEN_SPEC.md#s-015) | 식당 메뉴와 승인 가격 이력 조회. 이름·가격·메뉴판 → 후보 | OCR 미연동. 승인 전 확정 가격에 미반영 | [Flutter](../app/test/store_menus_test.dart)<br>[QA-125-TC10](acceptance.md#qa-125-tc10) |
+| <a id="f-019"></a>F-019 | 메뉴·가격 조회 및 제안 | MENU-01 | [S-015](SCREEN_SPEC.md#s-015) | 식당 메뉴와 승인 가격 이력 조회. 이름·가격·메뉴판 → 후보. 메뉴판 글자 인식(DEV-093)은 브라우저에서 메뉴·가격 목록을 만들고 사용자가 고른 줄만 입력칸에 채움 | 인식 결과만으로 제안·확정하지 않음. 승인 전 확정 가격에 미반영 | [Flutter](../app/test/store_menus_test.dart)<br>[글자 인식](../app/test/menu_ocr_test.dart)<br>[QA-125-TC10](acceptance.md#qa-125-tc10)<br>[QA-129](acceptance.md#qa-129) |
 | <a id="f-020"></a>F-020 | 메뉴 검증 투표 | MENU-01 | [S-015](SCREEN_SPEC.md#s-015) | 타인 제안 버전과 의견 → 검증 내역 | 본인 및 같은 버전 중복 투표 차단 | [Node](../verify/menu-boards.test.mjs)<br>[QA-125-TC11](acceptance.md#qa-125-tc11) |
 
 ## 방문과 사진 리뷰

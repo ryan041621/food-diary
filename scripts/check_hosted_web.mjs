@@ -5,6 +5,7 @@ import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
+import {MODELS,RUNTIME} from './fetch_ocr_assets.mjs';
 
 const root=fileURLToPath(new URL('../',import.meta.url));
 const web=join(root,'app/build/web');
@@ -33,7 +34,12 @@ try{
   const paths=(await readdir(web,{recursive:true,withFileTypes:true}))
     .filter(entry=>entry.isFile()).map(entry=>join(entry.parentPath,entry.name).slice(web.length))
     .filter(path=>!path.startsWith('/canvaskit/'));
-  for(const path of ['/index.html','/capture.js','/naver-map.html','/flutter_bootstrap.js','/main.dart.js'])assert.ok(paths.includes(path),path);
+  for(const path of ['/index.html','/capture.js','/menu-ocr.js','/ocr/menu-ocr-worker.mjs','/ocr/menu-ocr-core.mjs','/ocr/korean_dict.txt','/naver-map.html','/flutter_bootstrap.js','/main.dart.js'])assert.ok(paths.includes(path),path);
+  // 글자 인식 모델·실행기는 정적 자산으로 올라가야 한다(Worker 스크립트에 넣지 않음)
+  assert.deepEqual(JSON.parse(await readFile(join(dir,'wrangler.json'),'utf8')).assets,{directory:'assets'});
+  for(const model of MODELS) assert.equal(hash(await readFile(join(dir,'assets/ocr',model.file))),model.sha256,model.file);
+  for(const name of RUNTIME) assert.ok((await readFile(join(dir,'assets/ocr/ort',name))).length>0,name);
+  for(const path of ['/ocr/models/det.onnx','/ocr/ort/ort.wasm.min.mjs']) assert.ok(!paths.includes(path),path+' must stay out of the script');
   const fonts=await (await get('/assets/FontManifest.json')).json();
   const icons=fonts.find(font=>font.family==='MaterialIcons');
   assert.ok(icons?.fonts.some(font=>paths.includes('/assets/'+font.asset)), 'Missing MaterialIcons font');
@@ -44,7 +50,7 @@ try{
     const response=await get(path);
     assert.equal(response.status,200,path);
     assert.equal(hash(Buffer.from(await response.arrayBuffer())),hash(await readFile(web+path)),path);
-    if(path.endsWith('.js')) assert.match(response.headers.get('content-type'),/javascript/);
+    if(/\.m?js$/.test(path)) assert.match(response.headers.get('content-type'),/javascript/);
   }
   assert.equal(await (await get('/?code=placeholder')).text(),await readFile(join(web,'index.html'),'utf8'));
   assert.equal((await (await get('/main.dart.js','HEAD')).arrayBuffer()).byteLength,0);
@@ -56,5 +62,5 @@ try{
   assert.equal((await get('/v1/search/naver?q=test')).status,503);
   assert.equal((await get('/not-a-file')).status,404);
   assert.equal(outbound,0);
-  console.log('PASS · '+paths.length+' packaged files · callback · HEAD · configuration · access control · no external calls');
+  console.log('PASS · '+paths.length+' packaged files · OCR assets · callback · HEAD · configuration · access control · no external calls');
 }finally{await worker.dispose();}

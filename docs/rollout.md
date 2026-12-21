@@ -18,6 +18,8 @@ cd ..
 
 패키지 검사와 배포 후 [QA-113](acceptance.md#네이버-검색과-지도)에서 지도 표시와 목록 복귀를 확인합니다.
 
+`python3 scripts/package_hosted_web.py`는 메뉴판 글자 인식 자산을 [준비 스크립트](../scripts/fetch_ocr_assets.mjs)로 모읍니다. 처음에는 modelscope.cn에서 모델 2개를 받아 해시를 확인하므로 네트워크가 필요하고, 이후에는 `.ocr-assets/`를 다시 씁니다. 패키지의 `assets/`가 Worker 정적 자산으로 함께 배포됩니다.
+
 **2026-12-13 운영 전환 완료** · [통합 SQL](../db/rollout.sql) 적용 확인 완료. [비회원 검색 SQL](../db/guest-search.sql)도 적용됐으며 두 파일 모두 재실행할 필요가 없습니다.
 
 ## GPS·예산·맛집 관리 일괄 적용

@@ -13,7 +13,7 @@
 | 네이버 API HUB 지역 검색 | 검색어당 외부 요청, 결과 최대 5개 | 당시 검색 API 무료 월 775,000건, 일 최대 25,000건 표시. 앱 공용 한도는 한국 시간 일 1,000회 | [검색 설정](../db/enable-naver-search.sql) · [공식 요금표](https://www.ncloud.com/product/applicationService/naverApiHub#pricing) |
 | 네이버 Dynamic Map | 웹 지도 표시 | 당시 대표 계정 1개 월 6,000,000건까지 무료, 초과 1건당 0.1원 표시. 등록 화면의 입력값과 실제 저장된 설정을 구분 | [지도 설정](api.md#지도-표시와-운영-설정) · [공식 요금표](https://www.ncloud.com/product/applicationService/maps#pricing) |
 | Cloudflare R2 | 사진 저장소 전환 후보 | 용량·작업 종류별 요청 수와 요금 확인 필요. 현재 사진 시범 저장소는 Supabase | [전환 조건](rollout.md#사진-리뷰-시범-적용--2026-12-13) · [공식 요금표](https://developers.cloudflare.com/r2/pricing/) |
-| 소셜 로그인·메뉴판 문자 인식 | 로그인 3종 설정 대기, 문자 인식 비용 검토 대기. 무료 PaddleOCR 한국어 모델 평가 완료([STEP-031](ocr-evaluation.md), 브라우저 실행 시 서버 비용 0) | 공급자별 사용 조건과 유료 호출 여부 확인. 실제 유료 호출은 승인 전 보류 | [남은 작업](../BACKLOG.md#3-소셜-로그인-설정-대기) |
+| 소셜 로그인·메뉴판 문자 인식 | 로그인 3종 설정 대기, 문자 인식 비용 검토 대기. 무료 PaddleOCR 한국어 모델을 브라우저에서 실행(DEV-093, [평가](ocr-evaluation.md)). 서버 호출·요금 없음. 모델·실행기 약 33MB는 Workers 정적 자산(무료 플랜 파일당 25MiB 한도 안)으로 제공 | 공급자별 사용 조건과 유료 호출 여부 확인. 실제 유료 호출은 승인 전 보류 | [남은 작업](../BACKLOG.md#3-소셜-로그인-설정-대기) |
 
 ## 네이버 지역 검색
 
