@@ -14,6 +14,7 @@
 
 | 배포 버전 | 코드 | 작업 | 사용자에게 달라진 점 |
 |---|---|---|---|
+| `4018f6fc` | [e3ae6e3](https://github.com/ryan041621/food-diary/commit/e3ae6e3ba3867c7f4dd2adf0ed31e89d8348664a) | DEV-093 | 식당 메뉴에서 ‘메뉴판 글자 읽기’로 메뉴·가격 목록을 보고 눌러서 제안 입력칸 채우기. 인식은 기기 브라우저에서만, 처음 약 33MB 내려받기 |
 | `994ac527` | [a46f60a](https://github.com/ryan041621/food-diary/commit/a46f60a038be0a450d9bf5a81fcaa60181a7047a) | UI-053·054 | 비회원 검색 결과가 없으면 네이버 결과 바로 표시, 사진첩 ‘넘겨보기’ 칩 |
 | `099a7427` | [aa30f2d](https://github.com/ryan041621/food-diary/commit/aa30f2d7787d101dea44f496b6a43d1406d4ebdf) | UI-052 | 작성 중 빠른 연속 뒤로가기·탭 닫기·새로고침 전 페이지 나가기 확인 |
 

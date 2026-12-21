@@ -12,6 +12,14 @@
 
 [작업 번호 안내](docs/numbering.md) · [작업 번호 요약표](docs/numbering.csv) · 실제 개발은 ⑤, 기능은 DEV, 화면은 UI, 분석은 RPT, 검증은 QA, 기획은 STEP, 개발일지는 LOG로 기록합니다. 과거 기록의 숫자는 원래 의미를 유지합니다.
 
+### DEV-093 · QA-129 · 메뉴판 글자 인식 앱 적용 · 2026-12-21
+
+- Ryan 결정으로 [STEP-031 평가](docs/ocr-evaluation.md#앱-적용-dev-093--2026-12-21)의 추천안을 [식당 메뉴 화면](app/lib/store_menus.dart)에 붙였습니다. 메뉴판 사진 추가 → ‘메뉴판 글자 읽기’ → 읽은 목록에서 누른 줄만 입력칸에 채움 → 사용자가 확인 후 제안. 인식 결과만으로는 아무것도 보내지 않습니다.
+- PaddleOCR PP-OCRv5(검출+한국어 인식)를 onnxruntime-web 1.31.1로 브라우저 Web Worker에서 실행합니다. 사진은 서버로 가지 않습니다. 실행기·모델 약 33MB는 [자산 준비](scripts/fetch_ocr_assets.mjs) 후 Workers 정적 자산 `/ocr/*`로 배포합니다(스크립트 본체 2.2MB).
+- **검증** — Flutter 분석 이상 없음·246건 통과([글자 인식 화면](app/test/menu_ocr_test.dart) 5건 추가). Node 85건([후처리](verify/menu-ocr.test.mjs) 5건 추가), 설계·출시 근거 6건, 패키지 검사 통과. 합성 메뉴판 56장에서 JavaScript 구현 짝 정확도 88.3%(Python 평가 88.5%). 운영 웹에서 Chromium으로 실제 인식 2장 통과(첫 4.0초, 이후 1.3초).
+- **운영** — 코드 `e3ae6e3`(PR #16), Cloudflare `4018f6fc-3216-433e-87ec-0d92aa3e735e` 배포. 직전 `994ac527`. 운영 검사에서 index·main.dart.js·글자 인식 실행기·검출 모델 일치, 소셜 로그인 3종 대기 외 통과. DB·API 변경 없음.
+- **남은 확인** — [QA-129-TC06](docs/acceptance.md#qa-129) 휴대폰 실제 메뉴판 촬영·속도.
+
 ### STEP-031 · 메뉴판 문자 인식 무료 도구 평가 · 2026-12-21
 
 - 원격 `codex/local-worker` `0e3b47f` 기준. 유료 API 없이 메뉴판 사진에서 메뉴명·가격을 읽는 무료 도구 3종을 비교했습니다. [평가 문서](docs/ocr-evaluation.md)
