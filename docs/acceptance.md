@@ -81,6 +81,9 @@ QA는 업무 흐름, TC는 독립 판정 단위입니다. 자동 검증과 실�
 | <a id="qa-123-tc06"></a>QA-123-TC06 | F-048 | 가상 담당자 | 오래된 위치 버전 제출 | 충돌 안내 | 통과 | [버전 충돌 처리](../app/test/location_review_test.dart) |
 | <a id="qa-105-tc04"></a>QA-105-TC04 | F-049 | 신청자와 검토자 구분 | 본인이 정정 승인 시도 | 권한 거절 | 통과 | [PT403 확인](../verify/store-submissions.test.mjs) |
 | <a id="qa-105-tc05"></a>QA-105-TC05 | F-050 | 이미 승인한 메뉴 | 같은 후보 반려 시도 | 결정 덮어쓰기 차단 | 통과 | [PT409 확인](../verify/menu-boards.test.mjs) |
+| <a id="qa-105-tc06"></a>QA-105-TC06 | F-045 | 격리 DB의 가상 담당자 | 탈퇴 후 역할 행을 다시 넣고 처리 시도 | 잔여 역할 1건 집계, 처리는 PT401 | 통과 | [잔여 역할 집계](../verify/admin-audit-check.test.mjs) |
+| <a id="qa-105-tc07"></a>QA-105-TC07 | F-045 | 숨김·복원·기각 처리한 가상 신고 | 감사 행 삭제, 버전만 증가, 버전 되돌림 | 누락 신고 수·누락 버전 수·초과 기록을 따로 집계 | 통과 | [버전별 집계](../verify/admin-audit-check.test.mjs) |
+| <a id="qa-105-tc08"></a>QA-105-TC08 | F-045 | 운영 DB, 관리 API 읽기 전용 | [집계 SQL](../scripts/check_admin_audit.sql) 실행 | 식별자 없이 이상 0건 | 통과 | [2026-12-21 이상 0건](../PROGRESS.md#qa-105--탈퇴-잔여-역할과-감사-이력-집계--2026-12-21) · 역할 1건, 처리된 신고 0건 |
 | <a id="qa-125-tc24"></a>QA-125-TC24 | F-051 | 재방문 심사 | 같은 결정을 재전송 | 결정 중복 없음 | 통과 | [기록 1행](../verify/verification.test.mjs) |
 
 ### 지출 수정 중 뒤로가기 · 2026-12-18
@@ -584,7 +587,21 @@ QA-105 · UI-048 · ADMIN-01 / ABUSE-01 / PRIV-01
 - [화면 검사](../app/test/admin_access_test.dart)에서 이전 목록을 표시한 뒤 다음 요청을 거절합니다. 메뉴·재방문·식당 신청·식당 변경 이력이 사라지고 실제 조회가 성공해야 다시 표시됩니다. [위치 검토](../app/test/location_review_test.dart)는 버전 충돌 시 입력을 보존하되 접근 거절 후에는 좌표와 근거를 제거합니다. 서버가 거절 응답을 보내기 전에 열린 화면으로 권한 변경을 실시간 전파하지는 않습니다.
 - [개발 서버 오류 검사](../verify/worker.test.mjs)는 예외에 포함된 가상 DB 입력값을 응답과 로그에서 배제합니다. 운영 수집기의 로그 설정과 실제 운영 계정 검증은 별도입니다.
 
-재현은 루트에서 `node --test verify/admin-access.test.mjs verify/worker.test.mjs`, app에서 `flutter test --no-pub test/admin_access_test.dart test/location_review_test.dart`를 실행합니다.
+### 탈퇴 잔여 역할과 감사 이력 집계
+
+QA-105 · 2026-12-21 · [읽기 전용 집계](../scripts/check_admin_audit.sql)는 회원·신고 ID, 사유, 시각 없이 항목별 건수만 반환합니다. 신고 처리는 버전을 1씩 올리고 같은 트랜잭션에서 `admin_audit`에 그 버전을 기록하므로, 버전 N인 신고에는 2–N 버전 기록이 하나씩 있어야 합니다.
+
+| 항목 | 의미 | 정상 |
+|---|---|---|
+| `withdrawn_staff` | 탈퇴 기록이 있는데 남아 있는 운영자 역할 | 0 |
+| `reports_missing_audit` · `missing_audit_versions` | 감사 기록이 빠진 신고 수와 빠진 버전 수 | 0 |
+| `audit_beyond_report` | 신고의 현재 버전보다 높거나 신고가 없는 감사 기록 | 0 |
+| `withdrawn_actor_audit` | 탈퇴한 처리자의 감사 기록. 이력 보존용이며 오류가 아님 | 참고 |
+| `staff` · `audited_reports` | 현재 역할 수와 감사 기록이 있는 신고 수. 결과가 비었는지 구분용 | 참고 |
+
+[격리 검사](../verify/admin-audit-check.test.mjs)는 실제 처리 함수로 숨김·복원·기각을 만든 뒤 탈퇴로 역할이 지워지고 처리자 기록은 남는지 확인합니다. 역할 재삽입, 감사 행 삭제, 버전만 증가, 버전 되돌림을 각각 롤백 트랜잭션에서 재현해 항목별로 구분합니다. 일반 회원 역할로는 실행할 수 없습니다. 운영 DB 결과는 [TC08](#qa-105-tc08)입니다.
+
+재현은 루트에서 `node --test verify/admin-access.test.mjs verify/admin-audit-check.test.mjs verify/worker.test.mjs`, app에서 `flutter test --no-pub test/admin_access_test.dart test/location_review_test.dart`를 실행합니다.
 
 ### Worker 로그와 오류 응답
 
