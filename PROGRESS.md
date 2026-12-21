@@ -12,6 +12,13 @@
 
 [작업 번호 안내](docs/numbering.md) · [작업 번호 요약표](docs/numbering.csv) · 실제 개발은 ⑤, 기능은 DEV, 화면은 UI, 분석은 RPT, 검증은 QA, 기획은 STEP, 개발일지는 LOG로 기록합니다. 과거 기록의 숫자는 원래 의미를 유지합니다.
 
+### STEP-020·021 · 개인정보 처리방침과 이용약관 초안 · 2026-12-21
+
+- 시작 시 원격 `codex/local-worker` `0e3b47f` 기준. [처리방침 초안](docs/privacy-policy.md)과 [약관 초안](docs/terms.md)을 추가했습니다.
+- **근거** — [개인정보 대조표](docs/acceptance.md#비공개-테스트-전-개인정보-대조)·[운영 저장소·인증 확인](docs/acceptance.md#비공개-테스트-전-운영-저장소와-인증-확인)(QA-108), 로그 수집 확인(QA-105: Cloudflare 꺼짐·Supabase 1일), 매일 백업 30일(QA-104), [데이터 사전](docs/DATA_DICTIONARY.md), 탈퇴 처리 SQL(`withdrawal.sql`·`phase2.sql`), 제재·이의 SQL(`sanctions.sql`), 네이버 검색 Worker(검색어만 전달).
+- **결정 대기** — 처리방침 D1–D7, 약관 T1–T5를 각 문서 첫 표에 선택지로 정리했습니다(운영자 연락처, 로그인 유지, 탈퇴 잔여 참조·신고 기록·백업 보관, 만 14세 미만, 테스트 데이터, 영구 정지, 시행일). 앱 게시·정책 확정 없음.
+- **검증** — 문서만 변경(QA 번호 발급 없음). 설계·출시 근거 테스트 실행. 코드·DB·운영 배포 변경 없음(DB 변경 없음).
+
 ### QA-104 · 운영 DB 논리 백업과 격리 복원 · 2026-12-21
 
 - 시작 시 원격 `codex/local-worker` `91975d5` 기준. Supabase 관리 API로 백업 목록 0건·PITR 꺼짐을 확인했습니다(Free 플랜).
