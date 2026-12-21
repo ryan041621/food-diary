@@ -155,7 +155,7 @@ void main() {
       expect(find.text('사진 2장 · 방문 1건'), findsOneWidget);
       await tap('최근순');
       await tap('별점 높은 순');
-      await t.tap(find.byTooltip('사진 넘겨보기'));
+      await t.tap(find.text('넘겨보기'));
       await t.pumpAndSettle();
       expect(find.text('Tea · ★ 5'), findsOneWidget);
       await t.drag(find.byType(PageView), const Offset(-650, 0));

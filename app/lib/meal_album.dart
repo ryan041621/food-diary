@@ -141,9 +141,10 @@ class _MealAlbumState extends State<MealAlbum> {
                       child: Chip(label: Text(order)),
                     ),
                     if (photos.isNotEmpty)
-                      IconButton(
-                        tooltip: '사진 넘겨보기',
-                        icon: const Icon(Icons.slideshow),
+                      ActionChip(
+                        tooltip: '사진을 한 장씩 크게 넘겨봐요',
+                        avatar: const Icon(Icons.slideshow, size: 18),
+                        label: const Text('넘겨보기'),
                         onPressed: () => browse(photos),
                       ),
                     for (final entry in {0: '전체', 4: '4점 이상', 5: '5점'}.entries)

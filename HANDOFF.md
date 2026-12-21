@@ -8,7 +8,7 @@
 
 - **개발 도구 (STEP-030 · 2026-12-19)** — 7일차까지는 Codex, 8일차부터는 **Claude Code**로 개발한다. Claude Code는 `claude/` 브랜치에서 작업하고 `codex/local-worker`로 PR을 열어 병합한다. [결정 이력](DECISIONS.md). 클라우드 환경 변수에 Cloudflare·Supabase 토큰이 있고, DB 조회는 Supabase 관리 API로 한다(5432 직접 접속 차단).
 - 저장소는 [ryan041621/food-diary](https://github.com/ryan041621/food-diary/tree/codex/local-worker), 작업 브랜치는 `codex/local-worker`입니다.
-- ⑤ 실제 개발과 ⑥ 검증을 병행합니다. [운영 웹](https://food-diary-visits.le850828.workers.dev/)에 UI-052 코드 `aa30f2d`(Cloudflare `099a7427`)를 배포했습니다. [진행 현황](PROGRESS.md)에서 운영 버전과 검증 범위를 확인합니다.
+- ⑤ 실제 개발과 ⑥ 검증을 병행합니다. [운영 웹](https://food-diary-visits.le850828.workers.dev/)에 UI-053·054 코드 `a46f60a`(Cloudflare `994ac527`)를 배포했습니다. [진행 현황](PROGRESS.md)에서 운영 버전과 검증 범위를 확인합니다.
 - **최근 개발일지** — [LOG-008 · 12월 19일](docs/reports/2026-12-19.md)에 Codex에서 Claude Code로의 전환, 세 브랜치 인수인계와 작업 환경 구성을 정리했습니다. 코드 변경 없음, 78.40% 유지. [원문·PNG·ZIP 보관함](docs/reports/README.md)
 - **최근 확인** — QA-104 [사진 복원 도구와 격리 실습](docs/photo-recovery.md#서로-다른-시점의-db와-사진-백업)을 `013a866`에 저장했습니다. 누락과 손상으로 첫 복사를 보류한 뒤 3개를 복원하고, 삭제·탈퇴 사진 2개를 제외했습니다. 실제 운영 백업과 복구 시간은 미확인입니다. [출시 판정](docs/mvp-audit.md#qa-109-출시-판정)은 보류 상태입니다.
 - **모바일 개선** — [식당 등록 대조·두 줄 입력과 홈 이탈 확인](docs/acceptance.md#모바일-등록과-홈-뒤로가기)을 운영 웹에 반영했습니다. 네이버 결과 자동 입력은 [이용 조건 확인 대기](BACKLOG.md#외부-검색-결과-자동-입력-검토)입니다. PWA는 미적용입니다.

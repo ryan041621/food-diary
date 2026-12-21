@@ -151,14 +151,21 @@ void main() {
       expect(open, findsNothing);
       api.naverEnabled = true;
       await search();
-      expect(paths, ['/v1/search', '/v1/search']);
-      await tester.tap(open);
+      // No registered stores: Naver results are fetched once and shown inline.
+      expect(paths, ['/v1/search', '/v1/search', '/v1/search/naver']);
+      expect(find.textContaining('검색 결과가 없어요'), findsOneWidget);
+      await tester.tap(find.text('네이버 지역 검색 전체 보기 · 지도'));
       await tester.pumpAndSettle();
       expect(find.text('네이버 지역 검색 결과가 없어요.'), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
       expect(find.text('서울'), findsOneWidget);
-      expect(paths, ['/v1/search', '/v1/search', '/v1/search/naver']);
+      expect(paths, [
+        '/v1/search',
+        '/v1/search',
+        '/v1/search/naver',
+        '/v1/search/naver',
+      ]);
     },
   );
   testWidgets(
