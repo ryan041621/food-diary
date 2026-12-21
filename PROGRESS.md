@@ -12,6 +12,13 @@
 
 [작업 번호 안내](docs/numbering.md) · [작업 번호 요약표](docs/numbering.csv) · 실제 개발은 ⑤, 기능은 DEV, 화면은 UI, 분석은 RPT, 검증은 QA, 기획은 STEP, 개발일지는 LOG로 기록합니다. 과거 기록의 숫자는 원래 의미를 유지합니다.
 
+### QA-104 · 운영 DB 논리 백업과 격리 복원 · 2026-12-21
+
+- 시작 시 원격 `codex/local-worker` `91975d5` 기준. Supabase 관리 API로 백업 목록 0건·PITR 꺼짐을 확인했습니다(Free 플랜).
+- **도구** — [db_backup.mjs](scripts/db_backup.mjs)는 관리 API의 읽기 전용 질의 두 번으로 구조 지문과 `food_diary` 43개 표 전체를 한 시점에 읽어 암호화 파일로 저장합니다. `restore`는 새 PGlite에 저장소 SQL을 설치하고 [구조 지문](scripts/db_fingerprint.sql)이 같을 때만 적재해 표별 md5를 대조합니다. 운영 DB에 쓰는 기능은 없습니다.
+- **격리 검사** — [db-backup](verify/db-backup.test.mjs) 3건 통과(복원 일치·식별 번호 이어받기·바이트/생성 열 보존·RPC 동작·비회원 거절, 구조 차이 중단, 변조·누락 검출, 읽기 전용 요청). [QA-104-TC02–TC04](docs/acceptance.md#qa-104-tc02).
+- **운영 실측** — 저장소 SQL 13개로 만든 구조가 운영과 완전히 일치. 운영 백업 6.2초(25개 표 54행, 436KB 암호화), 격리 복원 2.1초, 표별 md5 43개 일치. 시험 파일은 확인 후 삭제. [상세](docs/photo-recovery.md#2026-12-21-운영-실측)
+- **남은 일** — 정기 실행·보관 장소 사용자 결정 대기, 로그인 계정(auth) 제외. DB 변경 없음, 앱·Worker 변경 없음, 운영 배포 없음.
 ### QA-108 · 비공개 테스트 전 운영 저장소와 인증 확인 · 2026-12-21
 
 - [읽기 전용 집계](scripts/check_private_test.sql)를 추가하고 운영 DB에서 실행했습니다. 회원 ID·이메일·경로는 출력하지 않습니다. 결과는 [인수 기록](docs/acceptance.md#비공개-테스트-전-운영-저장소와-인증-확인)과 [개인정보 대조표](docs/acceptance.md#비공개-테스트-전-개인정보-대조)에 반영했습니다.
