@@ -10,6 +10,7 @@ import 'package:flutter/foundation.dart' show kIsWeb, defaultTargetPlatform, Tar
 import 'keyboard_resume.dart';
 import 'viewport_stub.dart' if (dart.library.js_interop) 'viewport_web.dart';
 import 'diary_navigation.dart';
+import 'leave_guard.dart';
 import 'registration_help.dart';
 import 'signup.dart';
 import 'diary_panels.dart';
@@ -297,6 +298,7 @@ class _HostedVisitsState extends State<HostedVisits> {
 
   @override
   void dispose() {
+    LeaveGuard.remove(this);
     tabs.dispose();
     draftStatus.dispose();
     keyboardResume?.cancel();
@@ -396,6 +398,8 @@ class _HostedVisitsState extends State<HostedVisits> {
   void initState() {
     super.initState();
     tabs = TabSession(endFromOtherTab);
+    LeaveGuard.add(this, () => signedIn && (registering && !editing || editing ||
+        savedId == null && (selected != null || amount.text.isNotEmpty)));
     amount.addListener(persistVisit);
     if (kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       keyboardResume = watchKeyboardResume(pageHidden, () {
