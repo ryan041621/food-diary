@@ -51,7 +51,8 @@
 - **Worker** — [public-restaurants.mjs](worker/public-restaurants.mjs): 회원 세션 확인 → 행안부 일반음식점 API(영업 중, 상호·동네 LIKE, 10건) → EPSG:5174를 WGS84로 변환(pyproj 대비 최대 0.07m). 설정 응답에 `publicRestaurantsEnabled`. [API](docs/api.md#공공데이터-일반음식점-검색) · OpenAPI 갱신.
 - **앱** — [등록 신청](app/lib/store_requests.dart)에 [공공데이터에서 식당 찾아 채우기](app/lib/public_restaurant_search.dart). 결과를 누르면 네 칸을 채우고, 좌표를 채우면 공공데이터 위치에서 연 지도에 핀을 놓아야 신청.
 - **검증** — `npm test` 87건 중 수정 후 통과(경로 계약 1건 수정 후 재실행), `flutter analyze` 문제 없음, `flutter test` 249건 통과. [QA-130](docs/acceptance.md#qa-130) TC01–TC05 자동 통과, TC06 운영 확인 대기.
-- DB 변경 없음. 운영 배포와 `DATA_GO_KR_KEY` 등록은 아래 배포 기록 참고.
+- **운영** — Worker 비밀 변수 `DATA_GO_KR_KEY` 등록 후 코드 `8bc9d95`를 Cloudflare `8dd6823d`로 배포. `check_hosted_web` 통과, `check_live --compare-build` 통과(소셜 로그인 3종 설정 대기만 표시). 운영 설정 `publicRestaurantsEnabled=true`, 비로그인·잘못된 토큰 401. 같은 Worker 코드로 실제 공공데이터 호출 확인(“한옥집”+“금천구” 1건, 우리 DB 확인 좌표와 약 15m). 실제 회원 화면 확인(QA-130-TC06)은 대기.
+- DB 변경 없음.
 
 ### UI-050 후속 · 네이버 검색 결과 자동 입력 이용 조건 · 2026-12-21
 
