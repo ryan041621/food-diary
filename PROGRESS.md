@@ -25,7 +25,7 @@
 - [읽기 전용 집계](scripts/check_private_test.sql)를 추가하고 운영 DB에서 실행했습니다. 회원 ID·이메일·경로는 출력하지 않습니다. 결과는 [인수 기록](docs/acceptance.md#비공개-테스트-전-운영-저장소와-인증-확인)과 [개인정보 대조표](docs/acceptance.md#비공개-테스트-전-개인정보-대조)에 반영했습니다.
 - **정상** — Supabase Storage 버킷·객체 0, Worker R2 연결 없음, 사진 시범 테이블 2개 모두 참조됨, 탈퇴 0건, 소셜 연결 0건.
 - **발견** — Auth Site URL이 `http://localhost:3000`이고 Redirect URLs가 비어 가입 인증 링크가 localhost로 갑니다. 기본 메일 발송은 팀원 주소에만 갑니다. 세션 만료 제한이 없어 세션 65개 중 34개가 7일 이상 미사용입니다. 프로필 없는 인증 계정 2개.
-- **조치** — Site URL 변경은 자동 실행이 막혀 Ryan 승인 대기. 메일 발송·로그인 유지 기간·보관 기간·잔여 계정은 [BACKLOG QA-108](BACKLOG.md#1-다음-독립-작업)에 선택지로 정리했습니다.
+- **조치** — Ryan 승인 후 Site URL을 `https://food-diary-visits.le850828.workers.dev`로, Redirect URLs를 같은 주소의 `/**`로 변경했습니다(이전 값 `http://localhost:3000`·빈 값, 되돌리기 가능). 메일 발송·로그인 유지 기간·보관 기간·잔여 계정은 [BACKLOG QA-108](BACKLOG.md#1-다음-독립-작업)에 선택지로 정리했습니다.
 - **검증** — 설계·출시 근거 테스트 통과. 코드·DB·운영 배포 변경 없음(DB 변경 없음).
 
 ### UI-053·054 · QA-128 · 운영 QA 후속 개선 · 2026-12-21
