@@ -195,7 +195,7 @@ Worker `845b423c-0924-4c52-a510-62e953fa08a4`에 100% 배포했습니다. 빌드
 | HOME-01 | growth_card, hosted_visits, rankings | 실제 계정으로 권한 거부 후 작성과 순위 갱신 확인 |
 | REV-01 | core, supabase-visits, visit_reviews, hosted-worker | 비공개 R2와 서명 키 연결 후 파일 등록과 삭제 |
 | STORE-01 / SEARCH-01 | store-history, store_management, location_review, store-submissions, store_requests, naver_search, hosted-worker, check_concurrency | 실기기 간판 사진과 심사, 네이버 실계정 검색·내장 지도 및 비용 상한 |
-| MENU-01 | menu-boards, store_menus, menu_boards | 실제 메뉴판 촬영·투표·승인, OCR 공급사와 비용 검토 |
+| MENU-01 | menu-boards, store_menus, menu_boards, menu-ocr | 실제 메뉴판 촬영·투표·승인, 브라우저 글자 인식([QA-129](#qa-129)) |
 | GPS-01 | verification, visit_reviews, location_review | 실내·지하 오차와 권한 거부, 독립 재방문 증거 실기기 확인 |
 | XP-01 | core, supabase-visits, verification, check_concurrency (PostgreSQL 17.12 독립 연결 8개) | 운영에서 여러 기기 간 동기화 확인 |
 | RANK-01 | rankings | 운영 갱신 시간과 정산 후 변경 처리 점검 |
@@ -581,6 +581,19 @@ UI-053·054 · 2026-12-21. 자동 검증은 [비회원 검색](../app/test/guest
 1. 로그인하지 않고 식당 찾기에서 등록되지 않은 식당(예: 강남 김밥)을 검색합니다. 안내와 네이버 결과가 바로 보이고, 결과를 누르면 네이버 지역 검색 화면이 열려야 합니다. 검색어를 바꾸면 결과가 사라집니다.
 2. 사진첩에 사진이 있으면 필터 줄에 ‘넘겨보기’ 칩이 보이고 누르면 사진을 넘겨볼 수 있어야 합니다.
 3. 로그인 전 식당 찾기에서 브라우저 뒤로가기를 누르면 로그인 화면으로 돌아옵니다. 12월 21일 운영 웹에서 `history.back()`으로 확인했습니다. 앞서 이전 사이트로 나간 것처럼 보인 결과는 점검 도구의 뒤로가기 제약이었고 앱 변경은 없습니다.
+
+### <a id="qa-129"></a>QA-129
+
+DEV-093 · MENU-01 · 2026-12-21. 메뉴판 글자 인식. 자동 검증은 [화면](../app/test/menu_ocr_test.dart)과 [후처리](../verify/menu-ocr.test.mjs), 인식 정확도는 [평가](ocr-evaluation.md)입니다.
+
+| TC | 절차 | 기대 결과 | 상태 |
+|---|---|---|---|
+| QA-129-TC01 | 식당 메뉴에서 메뉴판 사진을 넣고 ‘메뉴판 글자 읽기’ | 처음에는 내려받기 안내 후 메뉴·가격 목록 표시. 같은 사진은 다시 읽지 않음 | 자동 통과(모의 인식), Chromium에서 합성 메뉴판 3장 실제 인식 통과 |
+| QA-129-TC02 | 목록의 한 줄을 누르고 가격을 고친 뒤 제안 | 누른 줄만 입력칸에 채워지고, 고친 값과 메뉴판 사진이 제안됨. 누르기 전에는 아무것도 보내지 않음 | 자동 통과 |
+| QA-129-TC03 | 제안 후 다른 줄을 눌러 이어서 제안 | 읽은 목록이 남아 두 번째 메뉴도 제안 가능(메뉴판 사진은 첫 제안에만 첨부) | 자동 통과 |
+| QA-129-TC04 | 가격 제안이 꺼진 식당 | 메뉴 이름만 채움 | 자동 통과 |
+| QA-129-TC05 | 모델을 받지 못하거나 메뉴가 없는 사진 | 실패·재촬영 안내, 직접 입력 가능, 다시 읽기 버튼 유지 | 자동 통과. 운영 화면 캡처 1장은 0건 반환 확인 |
+| QA-129-TC06 | 휴대폰(안드로이드 Chrome·iPhone Safari)에서 실제 메뉴판 촬영 후 읽기 | 첫 사용 내려받기 후 수 초 안에 목록 표시, 화면 멈춤 없음 | 실기기 확인 대기 |
 
 ## 관리 권한 회수와 개인정보 보호
 

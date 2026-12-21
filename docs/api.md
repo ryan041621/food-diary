@@ -228,7 +228,7 @@ Authorization: Bearer <사용자 액세스 토큰>
 ### 메뉴판 첨부와 담당자 검토
 
 - 식당 메뉴 화면에서 이름과 선택 가격을 직접 입력합니다. 사진이 없는 기존 제안도 유지합니다. 사진 저장이 활성화되면 한 제안에 메뉴판을 6장까지 순서대로 첨부할 수 있습니다. 사진은 개인 정보가 없도록 준비합니다.
-- `PUT /v1/menu-boards/{photoId}`는 로그인한 사용자의 전용 경로에 정규화한 PNG를 저장합니다. `POST /v1/menu-submissions`에 storeId, candidate(name, priceKrw), menuBoardUploadIds와 Idempotency-Key를 보냅니다. 가격이 없으면 null을 사용합니다. Worker가 업로드 소유자와 해시를 확인하고 메뉴판 전용 서명을 생성합니다. DB에서 제안과 사진을 함께 저장하며, 기존 사진 해시 중복이나 같은 키의 내용 변경은 409입니다. 동일 키 재시도는 기존 결정 상태를 반환합니다. OCR 연동과 scanJobId 처리는 대기 중입니다.
+- `PUT /v1/menu-boards/{photoId}`는 로그인한 사용자의 전용 경로에 정규화한 PNG를 저장합니다. `POST /v1/menu-submissions`에 storeId, candidate(name, priceKrw), menuBoardUploadIds와 Idempotency-Key를 보냅니다. 가격이 없으면 null을 사용합니다. Worker가 업로드 소유자와 해시를 확인하고 메뉴판 전용 서명을 생성합니다. DB에서 제안과 사진을 함께 저장하며, 기존 사진 해시 중복이나 같은 키의 내용 변경은 409입니다. 동일 키 재시도는 기존 결정 상태를 반환합니다. 메뉴판 글자 인식(DEV-093)은 브라우저에서만 실행하며 API를 추가하지 않습니다. 사용자가 확인한 메뉴명·가격이 위 요청으로 전달됩니다. 서버 OCR과 scanJobId 처리는 없습니다.
 - `GET /v1/menu-boards/{photoId}`는 제출 후 작성자와 검토 대기 중인 건의 moderator에게만 허용합니다. 식당 메뉴 목록과 투표 목록에는 사진 ID를 제공하지 않습니다. 음식 사진과 메뉴판의 저장 경로 및 서명을 분리합니다.
 - `GET /v1/admin/menus`는 본인 제안을 제외한 오래된 대기 건부터 20개를 반환합니다. `POST /v1/admin/menus/{candidateId}`에 approve, reason과 Idempotency-Key를 전달합니다. moderator 권한과 본인 여부를 확인한 뒤 결정자, 사유, 시간, 키를 저장합니다. 재시도 시 같은 담당자의 동일 결정만 인정합니다. 승인 시 메뉴와 가격 이력을 갱신합니다.
 - 메뉴판 사진이 붙은 제안이 처음 승인되면 해당 승인일이 속하는 한국 시간 월요일 시작 주간에 50 XP를 한 번 지급합니다. 사진 없는 제안과 반려 건은 주간 메뉴판 보상에서 제외합니다.

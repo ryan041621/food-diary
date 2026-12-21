@@ -71,6 +71,12 @@ export async function checkLive(request = fetch, compareBuild = false, {release=
         response.status===200 && Buffer.from(await response.arrayBuffer()).equals(
           await readFile(new URL('../app/build/web/'+name,import.meta.url))));
     }
+    // 메뉴판 글자 인식은 Worker 정적 자산에서 받는다(scripts/fetch_ocr_assets.mjs)
+    for (const [label,file] of [['글자 인식 실행기','ort/ort.wasm.min.mjs'],['글자 검출 모델','models/det.onnx']]) {
+      await check(label,'/ocr/'+file,async response =>
+        response.status===200 && Buffer.from(await response.arrayBuffer()).equals(
+          await readFile(new URL('../.ocr-assets/ocr/'+file,import.meta.url))));
+    }
   }
   let config;
   await check('앱 설정','/visit-check/config',async response=>{

@@ -21,7 +21,7 @@ flowchart TD
 
 | 영역 | 코드와 책임 |
 |---|---|
-| 정적 파일과 경로 | [배포 설정](../wrangler.flutter.jsonc)이 `app/build/web`을 제공하고 `/v1/*`, `/visit-check`, `/visit-check/*`는 Worker에서 먼저 처리합니다. |
+| 정적 파일과 경로 | [배포 설정](../wrangler.flutter.jsonc)이 `app/build/web`을 제공하고 `/v1/*`, `/visit-check`, `/visit-check/*`는 Worker에서 먼저 처리합니다. 메뉴판 글자 인식 실행기와 모델(`/ocr/ort/*`, `/ocr/models/*`, 약 33MB)은 Worker 스크립트 한도 때문에 [정적 자산](../scripts/fetch_ocr_assets.mjs)으로 올리며 같은 주소에서 받습니다. |
 | 로그인과 앱 | [DiaryApi](../app/lib/diary_api.dart)가 `GET /visit-check/config`로 공개 설정을 읽고 로그인합니다. [홈](../app/lib/hosted_visits.dart)이 방문 입력과 최근 기록을 연결합니다. |
 | 서비스 API | [운영 Worker](../worker/supabase.mjs)가 요청 형식·헤더를 검사하고 경로에 따라 DB 함수나 별도 서비스로 전달합니다. [오류 코드](ERROR_CODES.md)를 참고합니다. |
 | 인증과 데이터 | PostgREST가 토큰을 검증합니다. [인증 사용자 확인](../db/supabase-visits.sql)과 각 함수가 탈퇴, 소유권, 역할 및 중복 처리를 검사합니다. [실제 테이블](TABLE_SPEC.md)은 `food_diary` 스키마에 있습니다. |

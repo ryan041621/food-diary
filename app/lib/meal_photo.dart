@@ -7,6 +7,12 @@ import 'package:file_selector/file_selector.dart';
 import 'diary_api.dart';
 
 Future<MealPhoto?> pickMealPhoto({int limit = 1024}) async {
+  final bytes = await pickImageFile();
+  return bytes == null ? null : prepareMealPhoto(bytes, limit: limit);
+}
+
+/// 원본 파일 바이트. 메뉴판 글자 인식처럼 기기 안에서만 쓰고 업로드하지 않는다.
+Future<Uint8List?> pickImageFile() async {
   const types = {
     'jpg': 'image/jpeg',
     'jpeg': 'image/jpeg',
@@ -32,7 +38,7 @@ Future<MealPhoto?> pickMealPhoto({int limit = 1024}) async {
       '10 MB 이하의 JPEG, PNG 또는 WebP 사진을 선택해 주세요.',
     );
   }
-  return prepareMealPhoto(await file.readAsBytes(), limit: limit);
+  return file.readAsBytes();
 }
 
 // Re-encode pixels only. Original file names and camera metadata stay on device.

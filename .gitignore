@@ -9,3 +9,4 @@ app/build/
 app/.flutter-plugins-dependencies
 .wrangler/
 scripts/__pycache__/
+.ocr-assets/

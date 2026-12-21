@@ -1,6 +1,6 @@
 """Package the Flutter web build and visit API for a single Worker upload."""
 from pathlib import Path
-import shutil,gzip,json,mimetypes
+import shutil,gzip,json,mimetypes,subprocess
 root = Path(__file__).resolve().parents[1]
 out = root / '.wrangler' / 'hosted-ui'
 out.mkdir(parents=True, exist_ok=True)
@@ -11,6 +11,10 @@ shutil.copyfile(root/'worker/naver.mjs',out/'naver.mjs')
 shutil.copyfile(root/'worker/photo-cleanup.mjs',out/'photo-cleanup.mjs')
 shutil.copyfile(root/'worker/food-photos.mjs',out/'food-photos.mjs')
 shutil.copyfile(root/'worker/visit-check.html',out/'visit-check.html')
+# 메뉴판 글자 인식 실행기·모델(약 33MB)은 Worker 스크립트 한도(3MB)에 넣을 수 없어 정적 자산으로 올린다.
+subprocess.run(['node','--use-env-proxy',str(root/'scripts/fetch_ocr_assets.mjs')],check=True)
+shutil.rmtree(out/'assets',ignore_errors=True)
+shutil.copytree(root/'.ocr-assets',out/'assets')
 lines=["import api from './api.mjs';"]
 rows=[]
 for p in sorted(web.rglob('*')):
@@ -30,4 +34,4 @@ lines.append("""export default {scheduled:api.scheduled,async fetch(request,env)
  return new Response(body,{headers});
 }};""")
 (out/'index.mjs').write_text('\n'.join(lines))
-(out/'wrangler.json').write_text(json.dumps(dict(name='food-diary-visits',main='index.mjs',compatibility_date='2026-07-30',keep_vars=True,rules=[dict(type='Data',globs=['**/*.bin'],fallthrough=True)])))
+(out/'wrangler.json').write_text(json.dumps(dict(name='food-diary-visits',main='index.mjs',compatibility_date='2026-07-30',keep_vars=True,assets=dict(directory='assets'),rules=[dict(type='Data',globs=['**/*.bin'],fallthrough=True)])))

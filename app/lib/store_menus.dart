@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'diary_navigation.dart';
 import 'photo_preview.dart';
 import 'won.dart';
@@ -6,6 +8,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
 import 'meal_photo.dart';
+import 'menu_ocr.dart';
+import 'menu_ocr_stub.dart' if (dart.library.js_interop) 'menu_ocr_web.dart';
 
 class StoreMenus extends StatefulWidget {
   const StoreMenus({
@@ -13,8 +17,12 @@ class StoreMenus extends StatefulWidget {
     required this.api,
     required this.store,
     this.pickPhoto,
+    this.readMenu,
   });
   final Future<MealPhoto?> Function()? pickPhoto;
+
+  /// 테스트용. 기본값은 브라우저의 메뉴판 글자 인식(지원하지 않으면 버튼을 숨긴다).
+  final MenuReader? readMenu;
   final DiaryApi api;
   final Json store;
 
@@ -26,6 +34,12 @@ class _StoreMenusState extends State<StoreMenus> {
   final name = TextEditingController();
   final price = TextEditingController();
   final boards = <String, MealPhoto>{};
+  // 글자 인식용 원본. 업로드용 사진은 512–1024px로 줄어 작은 글씨가 뭉개지므로 따로 둔다.
+  final sources = <String, Uint8List>{};
+  final readBoards = <String>{};
+  final recognized = <MenuLine>[];
+  final used = <MenuLine>{};
+  late final MenuReader? reader = widget.readMenu ?? menuReader;
   String proposalKey = requestKey();
   Json? catalog;
   bool busy = false;
@@ -50,11 +64,21 @@ class _StoreMenusState extends State<StoreMenus> {
       message = '';
     });
     try {
-      final photo =
-          await (widget.pickPhoto?.call() ??
-              pickMealPhoto(limit: widget.api.photoPilot ? 512 : 1024));
+      final limit = widget.api.photoPilot ? 512 : 1024;
+      MealPhoto? photo;
+      Uint8List? source;
+      if (widget.pickPhoto case final pick?) {
+        photo = await pick();
+        source = photo?.bytes;
+      } else {
+        source = await pickImageFile();
+        if (source != null)
+          photo = await prepareMealPhoto(source, limit: limit);
+      }
       if (!mounted || photo == null) return;
-      boards[photoIdKey()] = photo;
+      final key = photoIdKey();
+      boards[key] = photo;
+      if (reader != null && source != null) sources[key] = source;
       proposalKey = requestKey();
     } catch (e) {
       message = e is ApiFailure ? e.message : '사진을 읽을 수 없어요.';
@@ -62,6 +86,51 @@ class _StoreMenusState extends State<StoreMenus> {
       if (mounted) setState(() => busy = false);
     }
   }
+
+  Future<void> readText() async {
+    final read = reader;
+    final pending = [
+      for (final key in boards.keys)
+        if (!readBoards.contains(key) && sources.containsKey(key)) key,
+    ];
+    if (read == null || pending.isEmpty || busy) return;
+    setState(() {
+      busy = true;
+      message = '메뉴판 글자를 읽고 있어요. 처음 한 번은 인식 도구(약 33MB)를 내려받아요.';
+    });
+    var found = 0;
+    try {
+      for (final key in pending) {
+        final lines = await read(sources[key]!);
+        if (!mounted) return;
+        readBoards.add(key);
+        for (final line in lines) {
+          if (recognized.any(
+            (old) => old.name == line.name && old.priceKrw == line.priceKrw,
+          )) {
+            continue;
+          }
+          recognized.add(line);
+          found++;
+        }
+      }
+      message = found == 0
+          ? '메뉴와 가격을 찾지 못했어요. 메뉴판이 화면을 꽉 채우게 다시 찍거나 직접 입력해 주세요.'
+          : '메뉴 $found개를 읽었어요. 틀릴 수 있으니 확인한 뒤 제안해 주세요.';
+    } catch (_) {
+      if (mounted) message = '글자를 읽지 못했어요. 연결을 확인하거나 직접 입력해 주세요.';
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  void useLine(MenuLine line, bool withPrice) => setState(() {
+    name.text = line.name;
+    price.text = withPrice && line.priceKrw != null ? '${line.priceKrw}' : '';
+    used.add(line);
+    proposalKey = requestKey();
+    message = '입력칸에 넣었어요. 메뉴 이름과 가격이 메뉴판과 같은지 확인해 주세요.';
+  });
 
   Future<void> load({bool submit = false, Json? vote}) async {
     if (busy) return;
@@ -97,6 +166,7 @@ class _StoreMenusState extends State<StoreMenus> {
         }, proposalKey);
         if (!mounted) return;
         boards.clear();
+        sources.clear();
         name.clear();
         price.clear();
         proposalKey = requestKey();
@@ -261,6 +331,7 @@ class _StoreMenusState extends State<StoreMenus> {
                             ? null
                             : () => setState(() {
                                 boards.remove(board.key);
+                                sources.remove(board.key);
                                 proposalKey = requestKey();
                               }),
                         child: const Text('빼기'),
@@ -273,6 +344,32 @@ class _StoreMenusState extends State<StoreMenus> {
               onPressed: busy || boards.length >= 6 ? null : attach,
               child: Text('메뉴판 사진 추가 (${boards.length}/6)'),
             ),
+            if (reader != null &&
+                sources.keys.any((k) => !readBoards.contains(k)))
+              OutlinedButton.icon(
+                onPressed: busy ? null : readText,
+                icon: const Icon(Icons.document_scanner_outlined),
+                label: const Text('메뉴판 글자 읽기'),
+              ),
+          ],
+          if (recognized.isNotEmpty) ...[
+            const Text('메뉴판에서 읽은 메뉴 · 눌러서 입력칸에 넣고 확인해 주세요'),
+            for (final line in recognized)
+              ListTile(
+                dense: true,
+                enabled: !busy,
+                leading: Icon(
+                  used.contains(line)
+                      ? Icons.check_circle
+                      : Icons.add_circle_outline,
+                ),
+                title: Text(line.name),
+                subtitle: line.priceKrw == null
+                    ? null
+                    : Text(won(line.priceKrw!)),
+                onTap: () =>
+                    useLine(line, data['priceProposalsEnabled'] == true),
+              ),
           ],
           FilledButton(
             onPressed: busy ? null : () => load(submit: true),
