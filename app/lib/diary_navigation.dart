@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'diary_style.dart';
 import 'diary_api.dart';
+import 'leave_guard.dart';
 
 enum DiarySection {
   home('홈', Icons.home_outlined, Icons.home),
@@ -246,10 +247,14 @@ class _DetailNavigationState extends State<DetailNavigation> {
     owner?._pages.remove(this);
     owner = DiaryDestinations.of(context);
     owner?._pages.add(this);
+    if (widget.hasDraft != null) {
+      LeaveGuard.add(this, () => widget.hasDraft?.call() == true);
+    }
   }
 
   @override
   void dispose() {
+    LeaveGuard.remove(this);
     owner?._pages.remove(this);
     super.dispose();
   }

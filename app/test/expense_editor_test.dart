@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:food_diary/diary_api.dart';
 import 'package:food_diary/expense_editor.dart';
+import 'package:food_diary/leave_guard.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
@@ -73,7 +74,9 @@ void main() {
       }
       await tap('open');
       if (mode == 'back') {
+        expect(LeaveGuard.pending, isFalse);
         await tester.enterText(find.byType(TextField), '12000');
+        expect(LeaveGuard.pending, isTrue);
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
         await tap('계속 작성');
@@ -82,6 +85,7 @@ void main() {
         await tester.pumpAndSettle();
         await tap('작성 취소 후 뒤로가기');
         expect(find.text('open'), findsOneWidget);
+        expect(LeaveGuard.pending, isFalse);
         expect(patches, isEmpty);
         return;
       }
