@@ -20,6 +20,7 @@
 - **최근 확인 (2026-12-21) · QA-104** — Supabase 자동 백업이 없어 [무료 논리 백업과 격리 복원](docs/photo-recovery.md#운영-db-논리-백업과-격리-복원)을 만들고 운영 DB로 실측했습니다. 54행 전부 일치, 백업 6.2초·복원 2.1초. DB·코드 배포 변경 없음.
 - **최근 확인 (2026-12-21) · QA-108** — [운영 저장소·인증 확인](docs/acceptance.md#비공개-테스트-전-운영-저장소와-인증-확인): 잔여 파일·탈퇴 잔여 0건. 가입 인증 링크가 localhost로 가던 Site URL을 Ryan 승인 후 운영 주소로 변경. 메일 발송·로그인 유지·보관 기간 결정은 [BACKLOG](BACKLOG.md#1-다음-독립-작업)에 선택지로 정리. 코드·DB·배포 변경 없음.
 - **최근 확인 (2026-12-21) · STEP-031** — [메뉴판 문자 인식 무료 도구 평가](docs/ocr-evaluation.md): 합성 메뉴판 56장에서 PaddleOCR 한국어 모델 메뉴명 89.2%·가격 100%(Tesseract 12.2%, EasyOCR 59.7%). 브라우저 실행으로 입력칸 미리 채우기를 추천하며 구현은 Ryan 확인 대기. 코드·DB·배포 변경 없음.
+- **최근 문서 (2026-12-21) · STEP-020·021** — [개인정보 처리방침 초안](docs/privacy-policy.md)과 [이용약관 초안](docs/terms.md)을 실제 수집 항목·로그 1일·백업 30일·탈퇴 처리 코드에 맞춰 작성했습니다. 결정 항목은 각 문서 첫 표의 선택지로 남겼고 앱 게시는 하지 않았습니다.
 - **다음 작업** — [QA-108](BACKLOG.md#1-다음-독립-작업). 매일 백업은 [food-diary-backups](https://github.com/ryan041621/food-diary-backups) Actions에서 돌고 12-21 첫 실행 성공. 운영 QA는 사용자가 Chrome에서 로그인해 주면 Claude in Chrome으로 진행할 수 있습니다.
 - **확인 대기** — [평가 태그 SQL](docs/DB_CHANGELOG.md)은 12월 18일 사용자 실행 완료 보고를 받았습니다. 재실행 없이 휴대폰 [QA-126 식당 등록](docs/acceptance.md#qa-126)·[QA-127 뒤로가기](docs/acceptance.md#qa-127) 및 QA-107·125·117·123·124를 [한 번에 확인](BACKLOG.md#2-sql-및-휴대폰-확인-대기)합니다. 소셜 로그인 3종은 설정 대기입니다.
 
