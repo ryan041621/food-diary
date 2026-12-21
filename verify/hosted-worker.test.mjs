@@ -13,6 +13,7 @@ test('Workers runtime forwards authenticated visit creation to the Supabase RPC'
     modules: [
       { type: 'ESModule', path: 'supabase.mjs', contents: await source('supabase.mjs') },
       { type: 'ESModule', path: 'naver.mjs', contents: await source('naver.mjs') },
+      { type: 'ESModule', path: 'public-restaurants.mjs', contents: await source('public-restaurants.mjs') },
       { type: 'ESModule', path: 'photo-cleanup.mjs', contents: await source('photo-cleanup.mjs') },
       { type: 'ESModule', path: 'food-photos.mjs', contents: await source('food-photos.mjs') },
       { type: 'Text', path: 'visit-check.html', contents: await source('visit-check.html') },
@@ -234,7 +235,7 @@ test('private R2 food photos validate, strip metadata and prevent replacement an
   let submitted, deleted = false, receiptPatch,ack;
   const worker = new Miniflare({
     compatibilityDate:'2026-07-30',
-    modules:await Promise.all(['supabase.mjs','food-photos.mjs','naver.mjs','photo-cleanup.mjs','visit-check.html'].map(async path =>
+    modules:await Promise.all(['supabase.mjs','food-photos.mjs','naver.mjs','public-restaurants.mjs','photo-cleanup.mjs','visit-check.html'].map(async path =>
       ({path, type:path.endsWith('.html') ? 'Text':'ESModule', contents:await source(path)}))),
     bindings:{PHOTO_SIGNING_KEY:secret,SUPABASE_URL:'https://project.example',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test'},
     r2Buckets:['FOOD_PHOTOS'],
@@ -469,7 +470,7 @@ test('Naver search reserves before calling, isolates credentials and preserves p
   const items=[item,{...item,title:'두 번째'}];
   const worker=new Miniflare({
     compatibilityDate:'2026-07-30',
-    modules:await Promise.all(['supabase.mjs','food-photos.mjs','naver.mjs','photo-cleanup.mjs','visit-check.html'].map(async path=>({
+    modules:await Promise.all(['supabase.mjs','food-photos.mjs','naver.mjs','public-restaurants.mjs','photo-cleanup.mjs','visit-check.html'].map(async path=>({
       type:path.endsWith('.html')?'Text':'ESModule',path,contents:await readFile(new URL('../worker/'+path,import.meta.url),'utf8')
     }))),
     bindings:{SUPABASE_URL:'https://project.example',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test',
@@ -514,4 +515,76 @@ test('Naver search reserves before calling, isolates credentials and preserves p
   assert.equal((await run()).status,429);
   status=500;
   assert.equal((await run()).status,503);
+});
+
+test('public restaurant search checks the session, filters open businesses and converts EPSG:5174', async t=>{
+  const calls=[];
+  let user=200,rows=[
+    {BPLC_NM:'한옥집 숯불갈비',ROAD_NM_ADDR:'서울특별시 금천구 시흥대로141길 71, 지상1층 (독산동)',LOTNO_ADDR:'서울특별시 금천구 독산동 1',
+      SNTTN_BZSTAT_NM:'한식',LCPMT_YMD:'2024-01-02',CRD_INFO_X:'190878.96',CRD_INFO_Y:'441548.87'},
+    {BPLC_NM:'좌표 없음',ROAD_NM_ADDR:'',LOTNO_ADDR:'서울특별시 마포구 서교동 1',SNTTN_BZSTAT_NM:'',LCPMT_YMD:'',CRD_INFO_X:'',CRD_INFO_Y:''},
+    {BPLC_NM:'',ROAD_NM_ADDR:'서울',LOTNO_ADDR:'',CRD_INFO_X:'1',CRD_INFO_Y:'1'},
+  ];
+  const worker=new Miniflare({
+    compatibilityDate:'2026-07-30',
+    modules:await Promise.all(['supabase.mjs','food-photos.mjs','naver.mjs','public-restaurants.mjs','photo-cleanup.mjs','visit-check.html'].map(async path=>({
+      type:path.endsWith('.html')?'Text':'ESModule',path,contents:await readFile(new URL('../worker/'+path,import.meta.url),'utf8')
+    }))),
+    bindings:{SUPABASE_URL:'https://project.example',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test',DATA_GO_KR_KEY:'k'.repeat(64)},
+    outboundService:async request=>{
+      calls.push({url:new URL(request.url),headers:request.headers});
+      if(request.url.startsWith('https://project.example/')) return Response.json({id:'u'},{status:user});
+      return Response.json({response:{body:{totalCount:3,items:{item:rows}}}});
+    }
+  });
+  t.after(()=>worker.dispose());
+  const run=(query,headers={Authorization:'Bearer user'})=>worker.dispatchFetch('http://localhost/v1/search/public-restaurants?'+query,{headers});
+  const config=await (await worker.dispatchFetch('http://localhost/visit-check/config')).json();
+  assert.equal(config.publicRestaurantsEnabled,true);
+  assert.ok(!JSON.stringify(config).includes('kkkk'));
+  for(const q of ['q=a','q=','q=a%25b','q=%ED%95%9C%EC%98%A5&q=x','q=%ED%95%9C%EC%98%A5&area='+'a'.repeat(41)])
+    assert.equal((await run(q)).status,400,q);
+  assert.equal((await run('q=%ED%95%9C%EC%98%A5',{})).status,401);
+  assert.equal(calls.length,0);
+  user=401;
+  assert.equal((await run('q=%ED%95%9C%EC%98%A5')).status,401);
+  assert.equal(calls.length,1);
+  user=200;
+  const response=await run('q='+encodeURIComponent('한옥집')+'&area='+encodeURIComponent('금천구'));
+  assert.equal(response.status,200);
+  assert.match(response.headers.get('cache-control'),/no-store/);
+  const body=await response.json();
+  assert.equal(body.source,'mois_general_restaurants');
+  assert.equal(body.items.length,2);
+  const [first,second]=body.items;
+  assert.equal(first.name,'한옥집 숯불갈비');
+  assert.equal(first.permitDate,'2024-01-02');
+  assert.ok(Math.abs(first.lat-37.476078)<0.00001 && Math.abs(first.lng-126.897673)<0.00001, JSON.stringify(first));
+  assert.deepEqual([second.lat,second.lng,second.permitDate,second.roadAddress],[null,null,null,'']);
+  const auth=calls[1], api=calls[2];
+  assert.equal(auth.url.pathname,'/auth/v1/user');
+  assert.equal(auth.headers.get('authorization'),'Bearer user');
+  assert.equal(api.url.origin+api.url.pathname,'https://apis.data.go.kr/1741000/general_restaurants/info');
+  assert.equal(api.url.searchParams.get('serviceKey'),'k'.repeat(64));
+  assert.equal(api.url.searchParams.get('cond[BPLC_NM::LIKE]'),'한옥집');
+  assert.equal(api.url.searchParams.get('cond[ROAD_NM_ADDR::LIKE]'),'금천구');
+  assert.equal(api.url.searchParams.get('cond[SALS_STTS_CD::EQ]'),'01');
+  assert.equal(api.headers.has('authorization'),false);
+  rows={bad:true};
+  assert.equal((await run('q=%ED%95%9C%EC%98%A5')).status,503);
+});
+
+test('public restaurant search is unavailable without a key', async t=>{
+  const worker=new Miniflare({
+    compatibilityDate:'2026-07-30',
+    modules:await Promise.all(['supabase.mjs','food-photos.mjs','naver.mjs','public-restaurants.mjs','photo-cleanup.mjs','visit-check.html'].map(async path=>({
+      type:path.endsWith('.html')?'Text':'ESModule',path,contents:await readFile(new URL('../worker/'+path,import.meta.url),'utf8')
+    }))),
+    bindings:{SUPABASE_URL:'https://project.example',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test'},
+    outboundService:()=>{throw Error('no outbound');}
+  });
+  t.after(()=>worker.dispose());
+  const response=await worker.dispatchFetch('http://localhost/v1/search/public-restaurants?q=%ED%95%9C%EC%98%A5',{headers:{Authorization:'Bearer user'}});
+  assert.equal(response.status,503);
+  assert.equal((await response.json()).code,'PROVIDER_UNAVAILABLE');
 });

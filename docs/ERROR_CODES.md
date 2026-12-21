@@ -73,7 +73,7 @@
 | 503 | `GUEST_SEARCH_PENDING` | 비회원 검색 함수 사용 불가 | 공개 리뷰 검색으로 안내하고 비회원 검색 SQL 적용 상태 확인 |
 | 503 | `MAP_STORES_PENDING` | 주변 식당 조회 함수 사용 불가 | 일반 검색으로 전환하고 [주변 식당 SQL](../db/nearby.sql) 확인 |
 | 503 | `SYNC_PENDING` | 즐겨찾기 동기화 함수 사용 불가 | 기기 저장과 계정 저장을 구별하고 설정 확인 |
-| 503 | `PROVIDER_UNAVAILABLE` | Supabase 연결·DB 설정·처리 오류 또는 네이버 검색 불가 | 경로를 먼저 확인. 네이버는 자체 검색으로 전환하고 DB 요청은 배포와 SQL 호환성 확인 |
+| 503 | `PROVIDER_UNAVAILABLE` | Supabase 연결·DB 설정·처리 오류 또는 네이버·공공데이터 검색 불가 | 경로를 먼저 확인. 네이버는 자체 검색으로 전환하고 DB 요청은 배포와 SQL 호환성 확인 |
 
 ## 앱과 로그인에서 발생하는 오류
 

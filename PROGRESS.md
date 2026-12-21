@@ -46,6 +46,13 @@
 - **결정 대기** — 처리방침 D1–D7, 약관 T1–T5를 각 문서 첫 표에 선택지로 정리했습니다(운영자 연락처, 로그인 유지, 탈퇴 잔여 참조·신고 기록·백업 보관, 만 14세 미만, 테스트 데이터, 영구 정지, 시행일). 앱 게시·정책 확정 없음.
 - **검증** — 문서만 변경(QA 번호 발급 없음). 설계·출시 근거 테스트 실행. 코드·DB·운영 배포 변경 없음(DB 변경 없음).
 
+### DEV-094 · 공공데이터 식당 등록 자동 완성 · 2026-12-21
+
+- **Worker** — [public-restaurants.mjs](worker/public-restaurants.mjs): 회원 세션 확인 → 행안부 일반음식점 API(영업 중, 상호·동네 LIKE, 10건) → EPSG:5174를 WGS84로 변환(pyproj 대비 최대 0.07m). 설정 응답에 `publicRestaurantsEnabled`. [API](docs/api.md#공공데이터-일반음식점-검색) · OpenAPI 갱신.
+- **앱** — [등록 신청](app/lib/store_requests.dart)에 [공공데이터에서 식당 찾아 채우기](app/lib/public_restaurant_search.dart). 결과를 누르면 네 칸을 채우고, 좌표를 채우면 공공데이터 위치에서 연 지도에 핀을 놓아야 신청.
+- **검증** — `npm test` 87건 중 수정 후 통과(경로 계약 1건 수정 후 재실행), `flutter analyze` 문제 없음, `flutter test` 249건 통과. [QA-130](docs/acceptance.md#qa-130) TC01–TC05 자동 통과, TC06 운영 확인 대기.
+- DB 변경 없음. 운영 배포와 `DATA_GO_KR_KEY` 등록은 아래 배포 기록 참고.
+
 ### UI-050 후속 · 네이버 검색 결과 자동 입력 이용 조건 · 2026-12-21
 
 - NAVER API HUB 이용약관 PDF(2026-06-25 시행)와 개발자센터 FAQ를 원문으로 확인했습니다. 결과의 상호·주소·좌표를 등록란에 채워 DB에 저장하는 것은 약관 7.3 ③(지역정보 별도 DB 관리 금지)에 따라 불가입니다. [검토 문서](docs/naver-search-terms.md)

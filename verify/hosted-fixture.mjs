@@ -9,7 +9,7 @@ export async function hostedFixture(t,database,defaultUser,token) {
   const one=async(q,p=[])=>Object.values((await database().query(q,p)).rows[0])[0];
   const worker=new Miniflare({
     compatibilityDate:'2026-07-30',
-    modules:await Promise.all(['supabase.mjs','food-photos.mjs','naver.mjs','photo-cleanup.mjs','visit-check.html'].map(async path =>
+    modules:await Promise.all(['supabase.mjs','food-photos.mjs','naver.mjs','public-restaurants.mjs','photo-cleanup.mjs','visit-check.html'].map(async path =>
       ({path,type:path.endsWith('.html')?'Text':'ESModule',contents:await file('worker/'+path)}))),
     bindings:{DIARY_PILOT_TOKEN:token,SUPABASE_URL:'https://project.example',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test'},
     outboundService:async req=>{

@@ -48,7 +48,7 @@ export default {
 };`;
 
 test('QA-105 hosted Worker keeps personal data out of runtime logs and failures', async t => {
-  const modules = await Promise.all(['supabase.mjs','food-photos.mjs','naver.mjs','photo-cleanup.mjs','visit-check.html']
+  const modules = await Promise.all(['supabase.mjs','food-photos.mjs','naver.mjs','public-restaurants.mjs','photo-cleanup.mjs','visit-check.html']
     .map(async path=>({path,type:path.endsWith('.html')?'Text':'ESModule',
       contents:await readFile(new URL('../worker/'+path,import.meta.url),'utf8')})));
   const output = [];
