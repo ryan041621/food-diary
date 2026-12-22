@@ -122,6 +122,37 @@ class LegalLinks extends StatelessWidget {
   );
 }
 
+/// The three confirmations every new member gives, by email or social sign-in.
+/// Place inside a [Form].
+class ConsentFields extends StatelessWidget {
+  const ConsentFields({super.key, required this.enabled});
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      ConsentCheck(
+        label: '만 14세 이상이에요 (필수)',
+        error: '만 14세 이상만 가입할 수 있어요.',
+        enabled: enabled,
+      ),
+      ConsentCheck(
+        label: '이용약관에 동의해요 (필수)',
+        error: '이용약관에 동의해 주세요.',
+        enabled: enabled,
+        document: LegalDocument.terms,
+      ),
+      ConsentCheck(
+        label: '개인정보 처리방침에 동의해요 (필수)',
+        error: '개인정보 처리방침에 동의해 주세요.',
+        enabled: enabled,
+        document: LegalDocument.privacy,
+      ),
+    ],
+  );
+}
+
 /// A required, initially unchecked box that takes part in form validation.
 class ConsentCheck extends StatelessWidget {
   const ConsentCheck({

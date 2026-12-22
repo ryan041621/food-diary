@@ -125,23 +125,7 @@ class _SignupState extends State<Signup> {
                       onFieldSubmitted: (_) => submit(),
                     ),
                     const SizedBox(height: 18),
-                    ConsentCheck(
-                      label: '만 14세 이상이에요 (필수)',
-                      error: '만 14세 이상만 가입할 수 있어요.',
-                      enabled: !busy,
-                    ),
-                    ConsentCheck(
-                      label: '이용약관에 동의해요 (필수)',
-                      error: '이용약관에 동의해 주세요.',
-                      enabled: !busy,
-                      document: LegalDocument.terms,
-                    ),
-                    ConsentCheck(
-                      label: '개인정보 처리방침에 동의해요 (필수)',
-                      error: '개인정보 처리방침에 동의해 주세요.',
-                      enabled: !busy,
-                      document: LegalDocument.privacy,
-                    ),
+                    ConsentFields(enabled: !busy),
                     if (error.isNotEmpty)
                       Semantics(
                         liveRegion: true,

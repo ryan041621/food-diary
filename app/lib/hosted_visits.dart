@@ -14,6 +14,7 @@ import 'leave_guard.dart';
 import 'registration_help.dart';
 import 'signup.dart';
 import 'legal_page.dart';
+import 'legal_text.dart';
 import 'diary_panels.dart';
 import 'entry_tools.dart';
 import 'activity_page.dart';
@@ -265,6 +266,8 @@ class _HostedVisitsState extends State<HostedVisits> {
   final food = TextEditingController();
   final region = TextEditingController();
   Json? profile;
+  bool needsConsent = false;
+  final consent = GlobalKey<FormState>();
   bool editing = false;
   final amount = TextEditingController();
   final name = TextEditingController();
@@ -380,6 +383,7 @@ class _HostedVisitsState extends State<HostedVisits> {
     food.clear();
     region.clear();
     profile = null;
+    needsConsent = false;
     _favorites=null;
     editing = false;
     query.clear();
@@ -500,6 +504,13 @@ class _HostedVisitsState extends State<HostedVisits> {
 
   Future<void> showProfile() async {
     if (profile == null) {
+      try {
+        needsConsent = !await widget.api.hasConsent();
+      } catch (_) {
+        // Asking again is safer than skipping a consent that may be missing.
+        needsConsent = true;
+      }
+      if (!mounted || !signedIn) return;
       editProfile();
       return;
     }
@@ -517,9 +528,19 @@ class _HostedVisitsState extends State<HostedVisits> {
   }
 
   Future<void> saveProfile() async {
+    final agreed = !needsConsent || consent.currentState!.validate();
     if (nickname.text.trim().isEmpty) {
       message = '닉네임을 입력해 주세요.';
       return;
+    }
+    if (!agreed) {
+      message = '필수 확인 항목을 체크해 주세요.';
+      return;
+    }
+    if (needsConsent) {
+      await widget.api.recordConsent(legalVersion);
+      if (!mounted || !signedIn) return;
+      needsConsent = false;
     }
     final updated = await widget.api.putProfile({
       'nickname': nickname.text.trim(),
@@ -1035,13 +1056,15 @@ class _HostedVisitsState extends State<HostedVisits> {
             decoration: const InputDecoration(labelText: '관심 음식 (선택)')),
           TextField(controller: region, enabled: !busy, maxLength: 80,
             decoration: const InputDecoration(labelText: '주요 활동 지역 (선택)', hintText: '예) 서울 마포구')),
+          if (profile == null && needsConsent)
+            Form(key: consent, child: ConsentFields(enabled: !busy)),
           FilledButton(onPressed: busy ? null : () => run(saveProfile), child: const Text('프로필 저장')),
           if (profile != null)
             TextButton(onPressed: busy ? null : () => setState(() { editing = false; message = ''; }), child: const Text('취소'))
           else
             TextButton(onPressed: busy ? null : () => setState(() { logout(); message = ''; }), child: const Text('로그아웃')),
           TextButton(onPressed: busy ? null : () => withdraw(), child: const Text('회원 탈퇴')),
-          const LegalLinks(),
+          if (profile != null || !needsConsent) const LegalLinks(),
         ] else if (profile == null) ...[
           if (!busy) OutlinedButton(onPressed: () => run(loadProfile), child: const Text('프로필 다시 불러오기')),
           TextButton(onPressed: busy ? null : () => setState(() { logout(); message = ''; }), child: const Text('로그아웃')),
