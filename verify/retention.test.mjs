@@ -8,7 +8,7 @@ const sqlFile = path => readFile(new URL('../'+path, import.meta.url), 'utf8');
 const key = label => (label+'-'+crypto.randomUUID()).slice(0,40);
 const none = {sanctions:0,appeals:0,revisits:0,visits:0,reports:0,audits:0};
 
-// DEV-097 · QA-133: 1년 보관 기록만 지우고 그 밖의 기록과 회수한 XP는 그대로 둔다.
+// DEV-097 · QA-134: 1년 보관 기록만 지우고 그 밖의 기록과 회수한 XP는 그대로 둔다.
 test('retention deletes only records past the published one-year periods', async t => {
   const db = new PGlite({extensions:{pgcrypto}});
   t.after(() => db.close());
