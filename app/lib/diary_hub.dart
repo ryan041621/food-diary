@@ -1,3 +1,4 @@
+import 'date_label.dart';
 import 'personal_map.dart';
 import 'public_store.dart';
 import 'monthly_budget.dart';
@@ -279,7 +280,11 @@ class _DiaryHubState extends State<DiaryHub> {
             style: Theme.of(context).textTheme.titleMedium,
           ),
           Text(
-            '결제액 입력 ${amounts.length}건 기준 · 미입력 ${rows.length - amounts.length}건',
+            amounts.length == rows.length
+                ? '결제액 입력 ${amounts.length}건 기준'
+                : amounts.isEmpty
+                ? '방문 ${rows.length}건의 결제액을 입력하면 지출을 볼 수 있어요.'
+                : '결제액 입력 ${amounts.length}건 기준 · 미입력 ${rows.length - amounts.length}건',
           ),
           if (amounts.isNotEmpty && last != null && last['withAmount'] > 0)
             Text(
@@ -322,6 +327,31 @@ class _DiaryHubState extends State<DiaryHub> {
       key: ValueKey(label),
       padding: const EdgeInsets.all(16),
       children: [
+        if (rows.isNotEmpty) spending(rows),
+        MonthlyBudget(
+          api: widget.api,
+          month: label,
+          budget: budget ?? trialBudgets[label],
+          spent: rows.fold<int>(
+            0,
+            (sum, row) => sum + (row['paidKrw'] as int? ?? 0),
+          ),
+          missing: rows.where((row) => row['paidKrw'] == null).length,
+          onChange: (updated) => setState(() {
+            if (budget == null) {
+              trialBudgets[label] = updated;
+            } else {
+              records = null;
+            }
+          }),
+        ),
+        SpendingTrend(
+          month: month,
+          rows: rows,
+          history: widget.months,
+          onSelect: move,
+        ),
+        const SizedBox(height: 12),
         Card(
           color: forest,
           child: Padding(
@@ -354,37 +384,14 @@ class _DiaryHubState extends State<DiaryHub> {
             ),
           ),
         ),
+        const SizedBox(height: 8),
         PersonalMapButton(
           api: widget.api,
           names: {for (final id in ranked) id: stores[id]!},
           visits: visits,
           period: label,
         ),
-        if (rows.isNotEmpty) spending(rows),
-        MonthlyBudget(
-          api: widget.api,
-          month: label,
-          budget: budget ?? trialBudgets[label],
-          spent: rows.fold<int>(
-            0,
-            (sum, row) => sum + (row['paidKrw'] as int? ?? 0),
-          ),
-          missing: rows.where((row) => row['paidKrw'] == null).length,
-          onChange: (updated) => setState(() {
-            if (budget == null) {
-              trialBudgets[label] = updated;
-            } else {
-              records = null;
-            }
-          }),
-        ),
-        SpendingTrend(
-          month: month,
-          rows: rows,
-          history: widget.months,
-          onSelect: move,
-        ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
         OutlinedButton.icon(
           icon: const Icon(Icons.history),
           label: const Text('식당별 방문 기록'),
@@ -427,7 +434,7 @@ class _DiaryHubState extends State<DiaryHub> {
                       ),
                       for (final v in entries)
                         ListTile(
-                          title: Text(v['recordedDate'] as String),
+                          title: Text(dayLabel(v['recordedDate'] as String)),
                           trailing: Text(
                             v['paidKrw'] == null ? '미입력' : won(v['paidKrw']),
                           ),
@@ -512,7 +519,7 @@ class _DiaryHubState extends State<DiaryHub> {
                           onPressed: label == '1900-01' ? null : () => move(-1),
                         ),
                         Text(
-                          label,
+                          monthLabel(label),
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
                         IconButton(

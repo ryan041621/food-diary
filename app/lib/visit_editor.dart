@@ -1,3 +1,5 @@
+import 'page_layout.dart';
+import 'date_label.dart';
 import 'diary_navigation.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -74,7 +76,7 @@ class _VisitEditorState extends State<VisitEditor> {
         builder: (ctx) => AlertDialog(
           title: const Text('방문을 삭제할까요?'),
           content: Text(
-            "${visit['storeName']} · ${visit['recordedDate']}\n결제액과 개인 메모도 삭제되며 복구할 수 없어요.",
+            "${visit['storeName']} · ${dayLabel(visit['recordedDate'] as String)}\n결제액과 개인 메모도 삭제되며 복구할 수 없어요.",
           ),
           actions: [
             TextButton(
@@ -126,13 +128,14 @@ class _VisitEditorState extends State<VisitEditor> {
             Text(name, style: Theme.of(context).textTheme.titleLarge),
             OutlinedButton(
               onPressed: busy ? null : pick,
-              child: Text('방문 날짜 · $date'),
+              child: Text('방문 날짜 · ${dayLabel(date)}'),
             ),
             if (visit['canMove'] == true) ...[
               TextField(
                 controller: query,
                 enabled: !busy,
                 maxLength: 120,
+                buildCounter: lateCounter,
                 decoration: const InputDecoration(labelText: '변경할 식당 이름 또는 주소'),
               ),
               TextButton(
@@ -166,6 +169,7 @@ class _VisitEditorState extends State<VisitEditor> {
               controller: note,
               enabled: !busy,
               maxLength: 500,
+              buildCounter: lateCounter,
               maxLines: 4,
               decoration: const InputDecoration(
                 labelText: '개인 메모',

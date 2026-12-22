@@ -1,3 +1,5 @@
+import 'date_label.dart';
+import 'page_layout.dart';
 import 'personal_map.dart';
 import 'diary_navigation.dart';
 
@@ -109,7 +111,9 @@ class _RestaurantHistoryState extends State<RestaurantHistory> {
     final reviews = objects(row['reviews'] ?? []);
     return ExpansionTile(
       key: ValueKey(id),
-      title: Text("${row['recordedDate']} · ${paymentLabel(row['paidKrw'])}"),
+      title: Text(
+        "${dayLabel(row['recordedDate'] as String)} · ${paymentLabel(row['paidKrw'])}",
+      ),
       subtitle: Text(
         [
           '개인 메모 보기',
@@ -181,9 +185,9 @@ class _RestaurantHistoryState extends State<RestaurantHistory> {
             constraints: const BoxConstraints(maxWidth: 520),
             child: ListView(
               padding: const EdgeInsets.all(16),
-              children: [
+              children: spaced([
                 Text(
-                  "${cursor == 0 ? widget.month : '${earlier[cursor - 1]} ~ ${widget.month}'} · 식당 ${groups.length}곳 · 방문 ${rows.length}건",
+                  "${friendlyDates(cursor == 0 ? widget.month : '${earlier[cursor - 1]} ~ ${widget.month}')} · 식당 ${groups.length}곳 · 방문 ${rows.length}건",
                 ),
                 if (loading)
                   const LinearProgressIndicator()
@@ -205,7 +209,7 @@ class _RestaurantHistoryState extends State<RestaurantHistory> {
                     for (final f in [false, true])
                       ChoiceChip(
                         label: Text(f ? '방문 많은 순' : '최근 방문순'),
-                        selected: frequent,
+                        selected: frequent == f,
                         onSelected: (_) => setState(() => frequent = f),
                       ),
                   ],
@@ -224,7 +228,7 @@ class _RestaurantHistoryState extends State<RestaurantHistory> {
                   ),
                 if (stores.isEmpty) const Text('불러온 기록 중 일치하는 식당이 없어요.'),
                 for (final entry in stores) restaurant(entry.key, entry.value),
-              ],
+              ]),
             ),
           ),
         ),
@@ -240,7 +244,7 @@ class _RestaurantHistoryState extends State<RestaurantHistory> {
       tilePadding: EdgeInsets.zero,
       title: Text(displayStoreName(visits.first['storeName'])),
       subtitle: Text(
-        "최근 ${visits.first['recordedDate']} · ${visits.length}회\n${paid.isEmpty ? '결제액 미입력' : '합계 ${won(sum)} · 평균 ${won((sum / paid.length).round())}'} · 미입력 ${visits.length - paid.length}건",
+        "최근 ${dayLabel(visits.first['recordedDate'] as String)} · ${visits.length}회\n${paid.isEmpty ? '결제액 미입력' : '합계 ${won(sum)} · 평균 ${won((sum / paid.length).round())}${paid.length < visits.length ? ' · 미입력 ${visits.length - paid.length}건' : ''}'}",
       ),
       children: [
         FilledButton(

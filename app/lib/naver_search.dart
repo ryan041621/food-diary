@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
 import 'naver_map.dart';
+import 'page_layout.dart';
 import 'naver_frame_stub.dart'
     if (dart.library.js_interop) 'naver_frame_web.dart';
 import 'store_position.dart';
@@ -136,92 +137,98 @@ class _NaverSearchState extends State<NaverSearch> {
     bottomNavigationBar: const DetailNavigation(),
     appBar: AppBar(title: const Text('네이버 지역 검색')),
     body: SafeArea(
-      child: FutureBuilder<Json>(
-        future: result,
-        builder: (context, snapshot) {
-          final items = snapshot.data == null
-              ? <Json>[]
-              : objects(snapshot.data!['items']);
-          final points = items.map(naverPoint).toList();
-          final limited =
-              snapshot.error is ApiFailure &&
-              (snapshot.error as ApiFailure).status == 429;
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Text('“${widget.query}” · 출처 네이버 지역 검색'),
-              NaverMapButton(widget.query),
-              if (points.any((p) => p != null)) ...[
-                if (hasNaverMap)
-                  OutlinedButton(
-                    onPressed: () => setState(() {
-                      selected = null;
-                      showMap = !showMap;
-                    }),
-                    child: Text(showMap ? '목록만 보기' : '결과 지도 보기'),
-                  ),
-                if (showMap)
-                  naverFrame(
-                    points,
-                    onSelect: (i) => setState(() => selected = i),
-                    names: [for (final item in items) naverText(item, 'title')],
-                  ),
-                if (showMap && selected != null && selected! < items.length)
-                  Card(
-                    color: Theme.of(context).colorScheme.primaryContainer,
-                    child: ListTile(
-                      title: Text(
-                        "${selected! + 1} · ${naverText(items[selected!], 'title')}",
-                      ),
-                      subtitle: Text(
-                        [
-                          for (final k in ['roadAddress', 'address'])
-                            naverText(items[selected!], k),
-                        ].firstWhere((s) => s.isNotEmpty, orElse: () => ''),
+      child: PageWidth(
+        child: FutureBuilder<Json>(
+          future: result,
+          builder: (context, snapshot) {
+            final items = snapshot.data == null
+                ? <Json>[]
+                : objects(snapshot.data!['items']);
+            final points = items.map(naverPoint).toList();
+            final limited =
+                snapshot.error is ApiFailure &&
+                (snapshot.error as ApiFailure).status == 429;
+            return ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Text('“${widget.query}” · 출처 네이버 지역 검색'),
+                NaverMapButton(widget.query),
+                if (points.any((p) => p != null)) ...[
+                  if (hasNaverMap)
+                    OutlinedButton(
+                      onPressed: () => setState(() {
+                        selected = null;
+                        showMap = !showMap;
+                      }),
+                      child: Text(showMap ? '목록만 보기' : '결과 지도 보기'),
+                    ),
+                  if (showMap)
+                    naverFrame(
+                      points,
+                      onSelect: (i) => setState(() => selected = i),
+                      names: [
+                        for (final item in items) naverText(item, 'title'),
+                      ],
+                    ),
+                  if (showMap && selected != null && selected! < items.length)
+                    Card(
+                      color: Theme.of(context).colorScheme.primaryContainer,
+                      child: ListTile(
+                        title: Text(
+                          "${selected! + 1} · ${naverText(items[selected!], 'title')}",
+                        ),
+                        subtitle: Text(
+                          [
+                            for (final k in ['roadAddress', 'address'])
+                              naverText(items[selected!], k),
+                          ].firstWhere((s) => s.isNotEmpty, orElse: () => ''),
+                        ),
                       ),
                     ),
-                  ),
-                if (canLocate || widget.locate != null) ...[
-                  TextButton.icon(
-                    icon: const Icon(Icons.my_location),
-                    onPressed: locating
-                        ? null
-                        : () => current == null
-                              ? measure()
-                              : setState(() => current = null),
-                    label: Text(
-                      locating
-                          ? '위치 확인 중…'
-                          : current == null
-                          ? '내 위치에서 거리 보기'
-                          : '거리 숨기기',
+                  if (canLocate || widget.locate != null) ...[
+                    TextButton.icon(
+                      icon: const Icon(Icons.my_location),
+                      onPressed: locating
+                          ? null
+                          : () => current == null
+                                ? measure()
+                                : setState(() => current = null),
+                      label: Text(
+                        locating
+                            ? '위치 확인 중…'
+                            : current == null
+                            ? '내 위치에서 거리 보기'
+                            : '거리 숨기기',
+                      ),
                     ),
-                  ),
-                  if (denied)
-                    const Text('위치를 확인할 수 없어요. 위치 권한을 확인하고 다시 시도해 주세요.'),
-                  const Text('현재 위치는 기기에서만 사용해요. 검색 결과의 순서는 그대로예요.'),
+                    if (denied)
+                      const Text('위치를 확인할 수 없어요. 위치 권한을 확인하고 다시 시도해 주세요.'),
+                    const Text('현재 위치는 기기에서만 사용해요. 검색 결과의 순서는 그대로예요.'),
+                  ],
                 ],
+                const SizedBox(height: 10),
+                if (snapshot.hasError)
+                  Text(limited ? '네이버 검색 한도에 도달했어요.' : '네이버 검색을 사용할 수 없어요.')
+                else if (!snapshot.hasData)
+                  const LinearProgressIndicator()
+                else if (items.isEmpty)
+                  const Text('네이버 지역 검색 결과가 없어요.')
+                else
+                  for (final (index, item) in items.indexed)
+                    row(item, index, points[index]),
+                const SizedBox(height: 14),
+                if (widget.canRegister &&
+                    items.isEmpty &&
+                    (snapshot.hasError || snapshot.hasData))
+                  registerButton(),
+                OutlinedButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('등록된 식당 목록으로 돌아가기'),
+                ),
               ],
-              if (snapshot.hasError)
-                Text(limited ? '네이버 검색 한도에 도달했어요.' : '네이버 검색을 사용할 수 없어요.')
-              else if (!snapshot.hasData)
-                const LinearProgressIndicator()
-              else if (items.isEmpty)
-                const Text('네이버 지역 검색 결과가 없어요.')
-              else
-                for (final (index, item) in items.indexed)
-                  row(item, index, points[index]),
-              if (widget.canRegister &&
-                  items.isEmpty &&
-                  (snapshot.hasError || snapshot.hasData))
-                registerButton(),
-              OutlinedButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('등록된 식당 목록으로 돌아가기'),
-              ),
-            ],
-          );
-        },
+            );
+          },
+        ),
       ),
     ),
   );

@@ -28,7 +28,7 @@ class Welcome extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Text(
-            wide ? '맛있게 먹은 한 끼를 기록해 보세요.' : '오늘의 한 끼를 기록해 보세요.',
+            '방문 기록 · 식비 관리 · 내 맛집 지도',
             textAlign: wide ? TextAlign.center : TextAlign.start,
             style: TextStyle(
               color: const Color(0xffd1ecdc),
@@ -46,7 +46,7 @@ class Welcome extends StatelessWidget {
         padding: EdgeInsets.all(wide ? 28 : 18),
         child: wide
             ? Column(
-                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   const MealArt(220),
                   const SizedBox(height: 20),
@@ -70,6 +70,7 @@ class Welcome extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (!wide) const SizedBox(height: 4),
                 if (wide) ...[
                   Text(
                     '나의 다이어리 열기',
@@ -107,11 +108,14 @@ class Welcome extends StatelessWidget {
               ),
               padding: const EdgeInsets.all(6),
               child: wide
-                  ? Row(
-                      children: [
-                        Expanded(child: hero),
-                        Expanded(child: form),
-                      ],
+                  ? IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(child: hero),
+                          Expanded(child: Center(child: form)),
+                        ],
+                      ),
                     )
                   : Column(
                       mainAxisSize: MainAxisSize.min,

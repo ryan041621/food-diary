@@ -1,5 +1,13 @@
 # 운영 반영과 사용자 확인 목록
 
+## UI-055–067 화면 개선 SQL 적용
+
+**2026-12-22 운영 적용 완료.** 다시 실행할 필요가 없습니다. 아래는 적용 기록입니다. [retention.sql](../db/retention.sql)을 나중에 다시 실행하면 제재 대상 표시가 사라지므로 이 파일도 이어서 실행해야 합니다.
+
+1. 새 Worker와 웹 앱을 먼저 배포합니다. SQL 적용 전에는 메뉴 직접 입력, 댓글 수, 조치 대상, 관리 대기 건수를 표시하지 않고 기존처럼 동작합니다.
+2. Supabase SQL Editor에서 [ui-improvements.sql](../db/ui-improvements.sql) 전체만 한 번 실행합니다. 한 트랜잭션으로 반영하고 PostgREST 스키마를 갱신합니다. 다시 실행해도 기존 리뷰와 XP는 유지됩니다.
+3. 적용을 확인한 뒤 `scripts/db_backup.mjs`의 `schemaFiles`에 `ui-improvements`를 추가합니다. [QA-133](acceptance.md#qa-133)을 확인합니다.
+
 ## DEV-097 정기 삭제 적용
 
 **2026-12-22 운영 적용 완료.** 다시 실행할 필요가 없습니다. 아래는 적용·확인·중지 기록입니다.

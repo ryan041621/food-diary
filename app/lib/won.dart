@@ -1,3 +1,5 @@
+import 'date_label.dart';
+
 String won(int amount) {
   final digits = amount.toString().replaceAllMapped(
     RegExp(r'(\d)(?=(\d{3})+$)'),
@@ -13,4 +15,5 @@ String displayStoreName(String? name) {
 
 String paymentLabel(int? amount) => amount == null ? '결제액 미입력' : won(amount);
 
-String visitLabel(String? name, String date) => '${displayStoreName(name)} · $date';
+String visitLabel(String? name, String date) =>
+    '${displayStoreName(name)} · ${dayLabel(date)}';

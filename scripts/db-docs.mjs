@@ -8,7 +8,7 @@ import {terms} from './db-terms.mjs';
 
 const root = new URL('../', import.meta.url);
 const read = path => readFile(new URL(path, root), 'utf8');
-const steps = ['core', 'rollout', 'guest-search', 'phase2', 'photo-pilot', 'diary-update', 'nearby', 'review-tags', 'store-location-candidates', 'retention'];
+const steps = ['core', 'rollout', 'guest-search', 'phase2', 'photo-pilot', 'diary-update', 'nearby', 'review-tags', 'store-location-candidates', 'retention', 'ui-improvements'];
 
 async function schema() {
   const db = new PGlite({extensions: {pgcrypto}});

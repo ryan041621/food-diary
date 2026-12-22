@@ -1,3 +1,4 @@
+import 'page_layout.dart';
 import 'address_region.dart';
 import 'diary_navigation.dart';
 
@@ -215,7 +216,7 @@ class _StoreLocationState extends State<StoreLocation> {
         constraints: const BoxConstraints(maxWidth: 480),
         child: ListView(
           padding: const EdgeInsets.all(16),
-          children: [
+          children: spaced([
             Text("${widget.store['name']} · ${widget.store['address']}"),
             const Text(
               '직접 확인했거나 사용 권한이 있는 식당 위치만 입력해 주세요. 지역명은 랭킹에, 식당 좌표는 소수점 넷째 자리까지 주변 검색에 공개됩니다.',
@@ -253,7 +254,8 @@ class _StoreLocationState extends State<StoreLocation> {
             ],
             // DEV-095: a member's map-confirmed point from direct registration, never applied automatically.
             if (current?['candidate'] case final Json candidate
-                when candidate['latitude'] is num && candidate['longitude'] is num) ...[
+                when candidate['latitude'] is num &&
+                    candidate['longitude'] is num) ...[
               Text(
                 "회원이 지도에서 확인한 위치 후보 ${candidate['count'] ?? 1}건 · 최근 "
                 "${(candidate['latitude'] as num).toStringAsFixed(6)}, ${(candidate['longitude'] as num).toStringAsFixed(6)}"
@@ -263,8 +265,10 @@ class _StoreLocationState extends State<StoreLocation> {
                 onPressed: busy
                     ? null
                     : () => setState(() {
-                        fields['latitude']!.text = (candidate['latitude'] as num).toStringAsFixed(6);
-                        fields['longitude']!.text = (candidate['longitude'] as num).toStringAsFixed(6);
+                        fields['latitude']!.text =
+                            (candidate['latitude'] as num).toStringAsFixed(6);
+                        fields['longitude']!.text =
+                            (candidate['longitude'] as num).toStringAsFixed(6);
                         validation = null;
                         locationHint = '후보 위치를 채웠어요. 아직 저장되지 않았어요. 지도에서 대조하고 확인 근거를 적어 주세요.';
                       }),
@@ -281,6 +285,7 @@ class _StoreLocationState extends State<StoreLocation> {
                   onChanged: (_) => edited(),
                   enabled: !busy,
                   maxLength: field.key == 'reason' ? 500 : 80,
+                  buildCounter: lateCounter,
                   keyboardType: ['latitude', 'longitude'].contains(field.key)
                       ? const TextInputType.numberWithOptions(
                           decimal: true,
@@ -344,7 +349,7 @@ class _StoreLocationState extends State<StoreLocation> {
                 onPressed: busy ? null : save,
                 child: const Text('위치 검토 완료'),
               ),
-          ],
+          ]),
         ),
       ),
     ),
@@ -414,6 +419,7 @@ class _RevisitQueueState extends State<RevisitQueue> {
         content: TextField(
           controller: reason,
           maxLength: 500,
+          buildCounter: lateCounter,
           decoration: const InputDecoration(labelText: '심사 사유 (필수)'),
         ),
         actions: [
@@ -450,49 +456,51 @@ class _RevisitQueueState extends State<RevisitQueue> {
         ),
       ],
     ),
-    body: ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        const Text(
-          '같은 식당에서 2시간 안에 다시 인증을 요청한 방문입니다. 별도 방문임을 확인한 경우에만 인정해 주세요.',
-        ),
-        if (busy) const LinearProgressIndicator(),
-        if (message.isNotEmpty) Text(message),
-        if (!busy && items.isEmpty && message.isEmpty)
-          const Text('대기 중인 재방문이 없어요.'),
-        for (final item in items)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text("${item['storeName']} · ${item['address']}"),
-                  if (item['minutesApart'] != null)
-                    Text("같은 식당 인증과의 간격 · ${item['minutesApart']}분"),
-                  Text(
-                    item['eligible'] == true
-                        ? '새 사진 등록 · 위치 조건 충족'
-                        : '인증 근거가 유효하지 않거나 XP 회수 중입니다.',
-                  ),
-                  Wrap(
-                    children: [
-                      TextButton(
-                        onPressed: busy ? null : () => decide(item, false),
-                        child: const Text('일반 기록 유지'),
-                      ),
-                      if (item['eligible'] == true)
+    body: PageWidth(
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: spaced([
+          const Text(
+            '같은 식당에서 2시간 안에 다시 인증을 요청한 방문입니다. 별도 방문임을 확인한 경우에만 인정해 주세요.',
+          ),
+          if (busy) const LinearProgressIndicator(),
+          if (message.isNotEmpty) Text(message),
+          if (!busy && items.isEmpty && message.isEmpty)
+            const Text('대기 중인 재방문이 없어요.'),
+          for (final item in items)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text("${item['storeName']} · ${item['address']}"),
+                    if (item['minutesApart'] != null)
+                      Text("같은 식당 인증과의 간격 · ${item['minutesApart']}분"),
+                    Text(
+                      item['eligible'] == true
+                          ? '새 사진 등록 · 위치 조건 충족'
+                          : '인증 근거가 유효하지 않거나 XP 회수 중입니다.',
+                    ),
+                    Wrap(
+                      children: [
                         TextButton(
-                          onPressed: busy ? null : () => decide(item, true),
-                          child: const Text('재방문 인정'),
+                          onPressed: busy ? null : () => decide(item, false),
+                          child: const Text('일반 기록 유지'),
                         ),
-                    ],
-                  ),
-                ],
+                        if (item['eligible'] == true)
+                          TextButton(
+                            onPressed: busy ? null : () => decide(item, true),
+                            child: const Text('재방문 인정'),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-      ],
+        ]),
+      ),
     ),
   );
 }

@@ -203,7 +203,7 @@ void main() {
         ),
       );
       await press(t, find.text('open'));
-      expect(find.text('방문 3회 · 최근 2026-12-16'), findsOneWidget);
+      expect(find.text('방문 3회 · 최근 12월 16일 (수)'), findsOneWidget);
       expect(find.text('누적 지출 1,000원 · 미입력 1건'), findsOneWidget);
       expect(f.requests, isNot(contains('/v1/food-photos/private1')));
       await press(t, find.text('내 메뉴와 사진 2건'));
@@ -281,7 +281,7 @@ void main() {
       await press(t, find.text('이전 방문 메뉴 불러오기'));
       expect(find.textContaining('Gone'), findsNothing);
       expect(find.textContaining('Other'), findsNothing);
-      await press(t, find.text('Tea · 2026-12-16'));
+      await press(t, find.text('Tea · 12월 16일 (수)'));
       expect(chosen, 'menu');
       expect(f.requests, ['/v1/visits']);
     },

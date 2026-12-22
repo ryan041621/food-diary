@@ -37,6 +37,9 @@ Future<void> main() async {
 void startHostedSession(Uri origin) {
   final api = DiaryApi(origin, http.Client());
   runApp(MaterialApp(
+        locale: const Locale('ko'),
+        supportedLocales: const [Locale('ko')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
     key: ObjectKey(api),
     title: '푸드 다이어리',
     debugShowCheckedModeBanner: false,
@@ -66,6 +69,9 @@ class FoodDiaryApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
+        locale: const Locale('ko'),
+        supportedLocales: const [Locale('ko')],
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
     title: '푸드 다이어리',
     theme: ThemeData(
       colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF32624E)),

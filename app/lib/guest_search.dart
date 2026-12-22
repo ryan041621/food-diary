@@ -7,7 +7,8 @@ import 'diary_api.dart';
 import 'naver_map.dart';
 import 'public_store.dart';
 import 'naver_search.dart';
-import 'naver_result.dart';
+import 'naver_inline.dart';
+import 'page_layout.dart';
 import 'nearby.dart';
 
 class GuestSearch extends StatefulWidget {
@@ -23,11 +24,7 @@ class _GuestSearchState extends State<GuestSearch> {
   bool limited = false;
   String? error;
   List<Json>? stores;
-  Future<List<Json>>? naver;
-
-  Future<List<Json>> loadNaver(String term) async => objects(
-    (await widget.api.get('/search/naver?q=${Uri.encodeQueryComponent(term)}'))['items'],
-  );
+  String? naver;
 
   void openNaver(String term) => Navigator.push(
     context,
@@ -83,7 +80,7 @@ class _GuestSearchState extends State<GuestSearch> {
           if (error == null &&
               stores?.isEmpty == true &&
               widget.api.naverEnabled) {
-            naver = loadNaver(term);
+            naver = term;
           }
         });
     }
@@ -119,6 +116,7 @@ class _GuestSearchState extends State<GuestSearch> {
               controller: query,
               enabled: !busy,
               maxLength: 120,
+              buildCounter: lateCounter,
               decoration: InputDecoration(
                 labelText: '식당 이름, 주소 또는 메뉴',
                 prefixIcon: const Icon(Icons.search),
@@ -147,6 +145,7 @@ class _GuestSearchState extends State<GuestSearch> {
                 naver = null;
               }),
             ),
+            const SizedBox(height: 10),
             FilledButton(
               onPressed: busy || query.text.trim().isEmpty ? null : search,
               child: const Text('검색'),
@@ -170,8 +169,30 @@ class _GuestSearchState extends State<GuestSearch> {
               const Text(
                 '현재는 검색어와 일치하는 최신 공개 리뷰 20건에 나온 식당만 보여요. 전체 식당과 가격은 로그인 후 검색할 수 있어요.',
               ),
+            if (stores?.isNotEmpty == true)
+              SectionTitle(Icons.place_outlined, '검색 결과 ${stores!.length}곳'),
+            for (final store in stores ?? <Json>[])
+              StoreResult(
+                store,
+                onTap: () =>
+                    openPublicStore(context, widget.api, store['id'] as String),
+              ),
+            if (stores?.isEmpty == true && naver == null)
+              const Text('검색 결과가 없어요. 다른 검색어를 입력해 보세요.'),
+            if (naver case final term?)
+              NaverInline(
+                key: ObjectKey(stores),
+                api: widget.api,
+                term: term,
+                onOpen: () => openNaver(term),
+              ),
             if (!busy && stores != null && query.text.trim().isNotEmpty) ...[
-              NaverMapButton(query.text),
+              const SizedBox(height: 14),
+              Text(
+                '찾는 식당이 없나요?',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
               if (widget.api.naverEnabled)
                 TextButton(
                   onPressed: () => openNaver(query.text.trim()),
@@ -181,64 +202,8 @@ class _GuestSearchState extends State<GuestSearch> {
                         : '네이버 지역 검색 전체 보기 · 지도',
                   ),
                 ),
+              NaverMapButton(query.text),
             ],
-            if (stores?.isEmpty == true && naver == null)
-              const Text('검색 결과가 없어요. 다른 검색어를 입력해 보세요.'),
-            if (stores?.isEmpty == true && naver != null)
-              FutureBuilder<List<Json>>(
-                future: naver,
-                builder: (context, snapshot) {
-                  if (snapshot.hasError) {
-                    return const Text(
-                      '푸드다이어리에 등록된 식당이 없어요. 네이버 지역 검색도 지금은 사용할 수 없어요.',
-                    );
-                  }
-                  if (!snapshot.hasData) return const LinearProgressIndicator();
-                  final items = snapshot.requireData;
-                  if (items.isEmpty) {
-                    return const Text('검색 결과가 없어요. 다른 검색어를 입력해 보세요.');
-                  }
-                  final term = query.text.trim();
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Text('푸드다이어리에 등록된 식당은 없어요. 네이버 지역 검색 결과예요.'),
-                      SectionTitle(
-                        Icons.travel_explore,
-                        '네이버 검색 결과 ${items.length}곳',
-                      ),
-                      for (final item in items)
-                        Card(
-                          child: ListTile(
-                            title: Text(naverText(item, 'title')),
-                            subtitle: Text(
-                              [
-                                naverText(item, 'category'),
-                                [
-                                  for (final k in ['roadAddress', 'address'])
-                                    naverText(item, k),
-                                ].firstWhere(
-                                  (s) => s.isNotEmpty,
-                                  orElse: () => '',
-                                ),
-                              ].where((s) => s.isNotEmpty).join('\n'),
-                            ),
-                            trailing: const Icon(Icons.chevron_right),
-                            onTap: () => openNaver(term),
-                          ),
-                        ),
-                    ],
-                  );
-                },
-              ),
-            if (stores?.isNotEmpty == true)
-              SectionTitle(Icons.place_outlined, '검색 결과 ${stores!.length}곳'),
-            for (final store in stores ?? <Json>[])
-              StoreResult(
-                store,
-                onTap: () =>
-                    openPublicStore(context, widget.api, store['id'] as String),
-              ),
           ],
         ),
       ),

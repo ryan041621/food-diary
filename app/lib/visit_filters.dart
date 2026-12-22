@@ -29,11 +29,38 @@ class FilterDialog extends StatefulWidget {
 
 class _FilterDialogState extends State<FilterDialog> {
   late final inputs = [
-    widget.current.start,
-    widget.current.end,
     widget.current.minimum,
     widget.current.maximum,
   ].map((n) => TextEditingController(text: n?.toString() ?? '')).toList();
+  late int? start = widget.current.start, end = widget.current.end;
+  int get lastDay => DateTime(widget.month.year, widget.month.month + 1, 0).day;
+  Future<void> pickDays() async {
+    final today = DateTime.parse(koreanDate(DateTime.now()));
+    final month = widget.month;
+    var last = DateTime(month.year, month.month, lastDay);
+    if (last.isAfter(today)) last = today;
+    DateTime day(int n) =>
+        DateTime(month.year, month.month, n.clamp(1, last.day));
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(month.year, month.month),
+      lastDate: last,
+      initialDateRange: DateTimeRange(
+        start: day(start ?? 1),
+        end: day(end ?? last.day),
+      ),
+      helpText: '${month.month}월 중 기간',
+      saveText: '적용',
+      cancelText: '취소',
+      confirmText: '적용',
+    );
+    if (mounted && picked != null)
+      setState(() {
+        start = picked.start.day;
+        end = picked.end.day;
+      });
+  }
+
   String? error;
   @override
   void dispose() {
@@ -44,28 +71,22 @@ class _FilterDialogState extends State<FilterDialog> {
   }
 
   void apply() {
-    final maxDay = DateTime(widget.month.year, widget.month.month + 1, 0).day;
     final values = inputs.map((c) {
       final v = c.text.trim();
       if (v.isEmpty) return null;
       return RegExp(r'^[0-9]+$').hasMatch(v) ? int.tryParse(v) ?? -1 : -1;
     }).toList();
-    final start = values[0] ?? 1,
-        end = values[1] ?? maxDay,
-        min = values[2] ?? 0,
-        max = values[3] ?? 2147483647;
-    if (start < 1 || end > maxDay || start > end) {
-      setState(() => error = '1일부터 $maxDay일 사이로 순서대로 입력해 주세요.');
-    } else if (min < 0 || max > 2147483647 || min > max) {
+    final min = values[0] ?? 0, max = values[1] ?? 2147483647;
+    if (min < 0 || max > 2147483647 || min > max) {
       setState(() => error = '금액은 0~2,147,483,647원 사이로 작은 값부터 입력해 주세요.');
     } else {
       Navigator.pop(
         context,
         VisitFilters(
-          start: values[0],
-          end: values[1],
-          minimum: values[2],
-          maximum: values[3],
+          start: start,
+          end: end,
+          minimum: values[0],
+          maximum: values[1],
         ),
       );
     }
@@ -79,15 +100,30 @@ class _FilterDialogState extends State<FilterDialog> {
       mainAxisSize: MainAxisSize.min,
       children: [
         const Text('필요한 조건만 입력하세요. 금액 범위를 지정하면 결제액 미입력 건은 제외돼요.'),
-        for (int i = 0; i < 4; i++)
+        const SizedBox(height: 12),
+        OutlinedButton.icon(
+          icon: const Icon(Icons.date_range),
+          onPressed: pickDays,
+          label: Text(
+            start == null && end == null
+                ? '기간 고르기'
+                : '${widget.month.month}월 ${start ?? 1}일 ~ ${end ?? lastDay}일',
+          ),
+        ),
+        if (start != null || end != null)
+          TextButton(
+            onPressed: () => setState(() => start = end = null),
+            child: const Text('기간 지우기'),
+          ),
+        for (int i = 0; i < 2; i++)
           Padding(
             padding: const EdgeInsets.only(top: 12),
             child: TextField(
               controller: inputs[i],
               keyboardType: TextInputType.number,
               decoration: InputDecoration(
-                labelText: const ['시작일', '종료일', '최소 금액', '최대 금액'][i],
-                suffixText: i < 2 ? '일' : '원',
+                labelText: const ['최소 금액', '최대 금액'][i],
+                suffixText: '원',
               ),
             ),
           ),

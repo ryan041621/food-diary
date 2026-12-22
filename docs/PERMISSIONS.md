@@ -23,11 +23,12 @@
 
 ## 운영 기능
 
-`/v1/admin` 아래 14개 요청의 권한입니다. **비회원과 운영 역할 없는 회원은 전부 접근할 수 없습니다.** 감사자(`auditor`)와 관리 담당자(`moderator`)는 [staff](TABLE_SPEC.md#staff)의 서로 다른 역할입니다. 주소에서 공통 접두사 `/v1/admin`을 생략했습니다.
+`/v1/admin` 아래 15개 요청의 권한입니다. **비회원과 운영 역할 없는 회원은 전부 접근할 수 없습니다.** 감사자(`auditor`)와 관리 담당자(`moderator`)는 [staff](TABLE_SPEC.md#staff)의 서로 다른 역할입니다. 주소에서 공통 접두사 `/v1/admin`을 생략했습니다.
 
 | 요청 | 감사자 | 관리 담당자 | 제약과 근거 |
 |---|---|---|---|
-| `GET /reports` | 조회 | 조회 | [신고 목록](../db/moderation.sql). 적격 공개 사진의 유사도 비교 정보는 담당자에게만 조건부 제공 |
+| `GET /pending` | 신고·이의 건수 | 전체 건수 | [대기 건수](../db/ui-improvements.sql)만 제공, 내용 없음 |
+| `GET /reports` | 조회 | 조회 | [신고 목록](../db/moderation.sql). 적격 공개 사진의 유사도 비교 정보는 담당자에게만 조건부 제공. [공개 중인 리뷰의 사진 ID](../db/ui-improvements.sql)만 제공 |
 | `POST /reports/{reportId}/actions` | 불가 | 처리 | [조치와 감사 기록](../db/moderation.sql), [제재·XP 처리](../db/sanctions.sql). 신고 버전과 처리 사유 확인 |
 | `GET /appeals` | 조회 | 조회 | [처리 대기 중인 이의 신청](../db/sanctions.sql) |
 | `POST /appeals/{appealId}/actions` | 불가 | 처리 | [수용·기각 결정](../db/sanctions.sql)과 신고 버전 확인 |

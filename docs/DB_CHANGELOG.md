@@ -4,10 +4,11 @@
 
 ## 현재 상태
 
-**2026-12-22 한국 시간 기준** · 운영 반영 대기 SQL은 0건입니다. [DEV-097 정기 삭제](../db/retention.sql)는 12월 22일 적용했습니다. [DEV-095 위치 후보](../db/store-location-candidates.sql)는 12월 22일 적용을 확인했고, DEV-092는 [사용자의 실행 완료 보고](../PROGRESS.md)를 근거로 기록했습니다. 운영 DB 직접 조회와 [휴대폰 검증](../BACKLOG.md#2-sql-및-휴대폰-확인-대기)은 별개입니다.
+**2026-12-22 한국 시간 기준** · 운영 반영 대기 SQL은 0건입니다. [UI-055–067](../db/ui-improvements.sql)은 12월 22일 적용했습니다. [DEV-097 정기 삭제](../db/retention.sql)는 12월 22일 적용했습니다. [DEV-095 위치 후보](../db/store-location-candidates.sql)는 12월 22일 적용을 확인했고, DEV-092는 [사용자의 실행 완료 보고](../PROGRESS.md)를 근거로 기록했습니다. 운영 DB 직접 조회와 [휴대폰 검증](../BACKLOG.md#2-sql-및-휴대폰-확인-대기)은 별개입니다.
 
 | 작업 | 저장소 변경 | 운영 상태와 확인 근거 |
 |---|---|---|
+| UI-055–067 · 12월 22일 | [화면 개선](../db/ui-improvements.sql) · `reviews.menu_id` NULL 허용과 `reviews.custom_menu` 추가(둘 중 하나 필수, 직접 적은 이름은 비공개만), 메뉴 승인 시 같은 이름의 리뷰를 연결하는 트리거, `food_diary_save_custom_review`·`food_diary_admin_pending` 추가. 달력·방문 리뷰·방문 상세·공개 리뷰·이용 내역·신고 목록 함수에 메뉴 이름, 리뷰 수, 댓글 수, 조치 대상, 공개 사진 ID 추가 | **12월 22일 운영 적용 완료**(Ryan 승인, Claude가 관리 API로 실행. 기존 리뷰 내용 동일, 함수 권한, 백업·격리 복원 확인) · 기존 행 변경 없음. 적용 전에는 앱이 새 입력칸과 숫자를 숨기고 기존 동작 유지. 복구: 이전 앱·Worker로 돌리고 추가한 열·함수는 유지. 직접 적은 리뷰가 남아 있으면 `menu_id` 필수로 되돌릴 수 없음. 검증: [격리 DB·Worker 테스트](../verify/ui-improvements.test.mjs) · [QA-133](acceptance.md#qa-133) |
 | DEV-097 · 12월 22일 | [1년 보관 기록 정기 삭제](../db/retention.sql) · 삭제 함수 `purge_expired`와 건수 조회 `retention_due`, 매일 한국 시간 04:30 pg_cron 예약. `sanctions.report_id` NULL 허용, `food_diary_sanctions`는 신고가 지워진 제재도 표시, `food_diary_appeal`은 신고가 지워졌으면 결정 기록용 신고를 새로 생성 | **12월 22일 운영 적용 완료**(Ryan 승인, Claude가 관리 API로 실행. 예약 활성·대상 0건·회원 권한 거절 확인) · 적용 직전 조회에서 신고·감사·제재·이의·재방문 판정·탈퇴 모두 0건. 적용 때 대상이 1건이라도 있으면 전체 취소. 삭제한 기록은 되돌릴 수 없고, 중지는 [예약 해제](rollout.md#dev-097-정기-삭제-적용). 검증: [격리 DB 테스트](../verify/retention.test.mjs) · [QA-134](acceptance.md#qa-134) |
 | DEV-095 · 12월 22일 | [위치 후보](../db/store-location-candidates.sql) · `store_location_candidates` 추가, 바로 등록 때 지도에서 확인한 좌표를 후보로 저장하는 `food_diary_register_store_at`, 위치 검토 `food_diary_location`에 최신 후보·개수 추가. 확정 좌표 `store_locations`·위치 인증은 그대로 | **12월 22일 운영 SQL 실행 완료**(Ryan 실행, 관리 API 읽기 조회로 표·함수·검토 함수 후보 표시 확인) · 기존 데이터 영향 없음(새 테이블·함수, 기존 함수 반환에 키 추가). 적용 전에도 Worker가 좌표 없이 등록으로 되돌아감. 복구: 새 함수·테이블 삭제 후 [location-review.sql](../db/location-review.sql)의 `food_diary_location` 재실행. 검증: [격리 DB 테스트](../verify/store-location-candidates.test.mjs) · [QA-131](acceptance.md#qa-131) |
 | STEP-027 · 12월 17일 | SQL에서 관계도·명세·사전을 생성하고 변경 이력을 정리 | 문서와 검증 도구만 변경. 배포·SQL 실행 불필요 |

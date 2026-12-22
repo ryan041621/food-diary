@@ -1,3 +1,5 @@
+import 'page_layout.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
@@ -131,22 +133,20 @@ class _PublicRestaurantSearchState extends State<PublicRestaurantSearch> {
             controller: query,
             enabled: !searching && widget.enabled,
             maxLength: 60,
+            buildCounter: lateCounter,
             textInputAction: TextInputAction.search,
             onSubmitted: (_) => search(),
-            decoration: const InputDecoration(
-              labelText: '식당 이름(일부)',
-              counterText: '',
-            ),
+            decoration: const InputDecoration(labelText: '식당 이름(일부)'),
           ),
           TextField(
             controller: area,
             enabled: !searching && widget.enabled,
             maxLength: 40,
+            buildCounter: lateCounter,
             textInputAction: TextInputAction.search,
             onSubmitted: (_) => search(),
             decoration: const InputDecoration(
               labelText: '동네(선택) · 예: 마포구, 연남동, 시흥대로',
-              counterText: '',
             ),
           ),
           const SizedBox(height: 8),
