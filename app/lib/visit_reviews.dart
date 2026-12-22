@@ -671,6 +671,7 @@ class _VisitReviewsState extends State<VisitReviews> {
                       : () => setState(() => evidence = null),
                   child: const Text('위치 빼고 사진만 사용'),
                 ),
+              const SizedBox(height: 12),
               TextField(
                 controller: body,
                 minLines: 1,

@@ -1289,7 +1289,7 @@ class _HostedVisitsState extends State<HostedVisits> {
               for (final month in months)
                 monthTile(month),
             ]),
-          const SectionTitle(Icons.history,'최근 방문 20건'),
+          const SectionTitle(Icons.history,'최근 방문'),
           TextButton(onPressed: busy ? null : () => run(loadRecent), child: const Text('목록 새로고침')),
           if (recent?.isEmpty == true) const Card(child:Padding(padding:EdgeInsets.all(20),child:Column(children:[
             MealArt(88),SizedBox(height:12),Text('아직 저장한 방문이 없어요.'),Text('방문한 식당을 선택해 첫 기록을 남겨 보세요.',textAlign:TextAlign.center),
