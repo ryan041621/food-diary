@@ -722,10 +722,38 @@ QA-105 · PRIV-01 / OPS-01 · 루트에서 `node --test verify/worker-privacy.te
 QA-106·107·108 · [출시 준비 목록](../BACKLOG.md)
 
 - **모바일 웹 자동 검사** — Flutter 웹 릴리스 빌드 후 Playwright Python과 Chromium이 있는 환경에서 루트의 `python3 scripts/check_admin_web.py`를 실행합니다. 로컬 빌드와 가상 API를 사용하고 실제 로그인·외부 요청은 하지 않습니다. 일반 회원은 관리 도구가 없고 감사자는 읽기 전용이며, 검토자는 메뉴 목록을 본 뒤 403 응답이 오면 해당 내용이 사라져야 합니다.
-- **Android 설치형 앱** — 앱 디렉터리에서 `flutter build apk --debug --no-pub`에 운영 API 주소를 `--dart-define=FOOD_DIARY_API_ORIGIN=…`으로 지정합니다. 현재 프로젝트는 웹을 배포하고 있습니다. Android SDK와 플랫폼 프로젝트가 있어야 APK를 검증할 수 있습니다. [시작 코드](../app/lib/main.dart)의 웹 외 기본 주소는 로컬입니다. [촬영](../app/lib/capture_stub.dart)·[위치](../app/lib/store_position_stub.dart)·[지도](../app/lib/naver_frame_stub.dart)·[외부 링크](../app/lib/external_stub.dart)는 웹 외 구현이 비어 있으므로 빌드 성공만으로 통과시키지 않습니다.
+- **Android 설치형 앱** — [빌드 방법과 확인 결과](#android-설치형-앱)를 따릅니다. 빌드 성공만으로 통과시키지 않습니다.
 - **비공개 테스트 시작 전** — 테스트 계정과 데이터 정리 담당자, 개인정보 처리방침·약관, 문제 접수 방법, 실패 시 복구할 버전을 확인합니다. 실제 회원 정보나 요청 본문을 수집하지 않습니다. 모집·스토어 제출은 별도 결정입니다.
 - **실기기 확인** — [한 번에 확인할 항목](../BACKLOG.md#2-sql-및-휴대폰-확인-대기)을 기준으로 기기·브라우저 버전, 화면, 기대 동작과 관찰 결과를 남깁니다. 사진·위치 권한을 거절해도 일반 기록으로 돌아올 수 있어야 합니다. 테스트를 위해 별도 운영 권한을 부여하지 않습니다.
 - **중단 및 재개** — 타인 기록 노출, 중복 보상, 정상 저장 후 기록 손실이 발견되면 해당 흐름을 중단하고 재현 조건과 버전을 남깁니다. 접근 차단 및 수정 후 동일 조건과 기존 핵심 흐름을 재검증합니다. 미검증 항목과 남은 위험은 정식 출시 점검(QA-109) 전에 분리해 기록합니다.
+
+### Android 설치형 앱
+
+QA-106 · DEV-099 · 2026-12-22 · [안드로이드 프로젝트](../app/android) · 최소 Android 7.0(API 24)
+
+`app/`에서 빌드합니다. Flutter 3.50.3, JDK 17 이상, Android SDK 36이 필요합니다. 두 값 모두 공개 값이며, 지도 키를 빼면 지도와 지도 버튼이 숨겨집니다.
+
+```sh
+flutter build apk --release --target-platform android-arm64 \
+  --dart-define=FOOD_DIARY_API_ORIGIN=https://food-diary-visits.le850828.workers.dev \
+  --dart-define="NAVER_MAP_KEY_ID=${NAVER_MAP_KEY_ID:?Maps Client ID required}"
+```
+
+서명 정보는 저장소에 올리지 않습니다. `app/android/key.properties`(git 제외)가 없으면 시험 설치용 debug 키로 서명합니다. 빌드한 컴퓨터마다 debug 키가 달라 새 파일이 덮어써지지 않으면 기존 앱을 지우고 설치합니다. 기록은 서버에 있어 사라지지 않습니다.
+
+아래 기기 기능은 Android 11 가상 기기(API 30, WebView 83)에서 기능별 버튼만 있는 시험 화면으로 앱의 실제 함수를 불러 확인했습니다. 로그인한 뒤의 전체 흐름과 실제 휴대폰은 대기입니다.
+
+| TC | 대상 | 확인 | 상태 |
+|---|---|---|---|
+@@ROWS@@
+
+**앱에서 아직 안 되는 것**
+
+- 메뉴판 글자 인식 버튼이 나오지 않습니다. 현재 구현은 [브라우저 전용](../app/lib/menu_ocr_web.dart)입니다. 메뉴 직접 입력은 가능합니다.
+- 소셜 로그인은 앱으로 돌아오는 주소 처리가 없어 숨겨집니다. 이메일 로그인만 됩니다.
+- 앱을 완전히 닫으면 다시 로그인합니다. 토큰을 기기에 저장하지 않는 웹의 정책과 같습니다. 카메라를 쓰는 동안 휴대폰이 메모리 부족으로 앱을 종료해도 같습니다.
+- 가입 인증 메일의 링크는 앱이 아니라 웹에서 열립니다. 인증 후 앱에서 로그인합니다.
+- WebView 84 이하에서는 식당 이름이 붙은 지도 핀이 나오지 않습니다. [지도 페이지](../app/web/naver-map.html)가 쓰는 `replaceAll`이 없습니다. Android System WebView를 업데이트하면 해결됩니다.
 
 ### 모바일 웹 권한 거절과 저장 복구
 
