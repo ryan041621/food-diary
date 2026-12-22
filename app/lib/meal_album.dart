@@ -45,6 +45,7 @@ class _MealAlbumState extends State<MealAlbum> {
                             menuName: review['menuName'],
                             height: box.maxHeight,
                             expandable: true,
+                            fit: BoxFit.contain,
                           ),
                         ),
                       ),

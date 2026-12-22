@@ -116,9 +116,9 @@ void main() {
     expect(nearby, findsOneWidget);
     await tester.enterText(find.byType(TextField).first, 'meal');
     expect(find.text('새 방문 저장'), findsNothing);
-    await Scrollable.ensureVisible(tester.element(find.text('방문한 식당 선택')),alignment:0.5);
+    await Scrollable.ensureVisible(tester.element(find.byTooltip('등록된 식당 검색')),alignment:0.5);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('방문한 식당 선택'));
+    await tester.tap(find.byTooltip('등록된 식당 검색'));
     await tester.pumpAndSettle();
     final external = find.text('네이버 지역 검색에서 따로 보기');
     await Scrollable.ensureVisible(tester.element(external),alignment:0.5);
@@ -140,8 +140,9 @@ void main() {
     await tester.tap(find.text('즐겨찾기'));
     await tester.pumpAndSettle();
     expect(find.text('New Seoul'),findsOneWidget);
-    await tester.tap(find.text('Meal Cafe'));
+    await tester.tap(find.text('방문 기록'));
     await tester.pumpAndSettle();
+    expect(find.textContaining('선택한 식당 · Meal Cafe').hitTestable(),findsOneWidget);
     await Scrollable.ensureVisible(tester.element(find.textContaining('방문 날짜 ·')),alignment:0.35);
     await tester.pumpAndSettle();
     expect(find.textContaining('선택한 식당 · Meal Cafe · New Seoul'),findsOneWidget);

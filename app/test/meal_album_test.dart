@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:food_diary/diary_api.dart';
+import 'package:food_diary/photo_preview.dart';
 import 'package:food_diary/visit_calendar.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -158,6 +159,10 @@ void main() {
       await t.tap(find.text('넘겨보기'));
       await t.pumpAndSettle();
       expect(find.text('Tea · ★ 5'), findsOneWidget);
+      expect(
+        t.widget<PhotoPreview>(find.byType(PhotoPreview).first).fit,
+        BoxFit.contain,
+      );
       await t.drag(find.byType(PageView), const Offset(-650, 0));
       await t.pumpAndSettle();
       expect(find.text('Cake · ★ 4'), findsOneWidget);

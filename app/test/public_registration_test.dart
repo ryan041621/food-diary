@@ -112,7 +112,8 @@ void main() {
           t.widget<TextField>(field(name)).controller!.text;
       await tap('로그인');
       await t.enterText(field('식당 이름, 주소, 메뉴 또는 가격'), '한옥집');
-      await tap('방문한 식당 선택');
+      await t.tap(find.byTooltip('등록된 식당 검색'));
+      await t.pumpAndSettle();
       await tap('새 식당 등록');
       expect(value('식당 이름'), '한옥집');
       const button = '공공데이터에서 식당 찾아 채우기';

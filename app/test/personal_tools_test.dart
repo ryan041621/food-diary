@@ -132,6 +132,20 @@ void main() {
       final api = DiaryApi(
         Uri.parse('https://app.example'),
         MockClient((r) async {
+          if (r.url.path == '/v1/stores/$id')
+            return http.Response(
+              jsonEncode({
+                'store': {
+                  'id': id,
+                  'name': 'Cafe',
+                  'address': 'Road',
+                  'averageRating': null,
+                  'reviewCount': 0,
+                },
+                'menus': [],
+              }),
+              200,
+            );
           expect(r.url.path, '/v1/me/favorite-details');
           final d = jsonDecode(r.body) as Json;
           expect(d['storeId'], id);
@@ -159,6 +173,11 @@ void main() {
         await t.pumpAndSettle();
       }
 
+      await tap('Cafe');
+      expect(find.text('식당 정보'), findsOneWidget);
+      await t.pageBack();
+      await t.pumpAndSettle();
+      expect(find.text('방문 기록'), findsOneWidget);
       await edit();
       await tap('다시 갈래요');
       await t.enterText(
