@@ -125,6 +125,36 @@ class DiaryApi {
 
   void signOut() => _token = null;
 
+  Future<Json> _account(String method, [Json? data]) async {
+    final config = await authConfig();
+    final request = http.Request(method, config.project.resolve('/auth/v1/user'))
+      ..followRedirects = false
+      ..headers.addAll({'apikey':config.key, 'Authorization':'Bearer $_token'});
+    if (data != null) {
+      request.headers['Content-Type'] = 'application/json';
+      request.body = jsonEncode({'data':data});
+    }
+    final response = await client.send(request).then(http.Response.fromStream)
+        .timeout(const Duration(seconds:30));
+    if (response.statusCode != 200) {
+      throw ApiFailure(response.statusCode, 'ACCOUNT_FAILED', '계정 정보를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.');
+    }
+    return jsonDecode(utf8.decode(response.bodyBytes)) as Json;
+  }
+
+  // Email sign-up records consent before the account exists. Social accounts
+  // have none until the member agrees on the first profile screen.
+  Future<bool> hasConsent() async {
+    final metadata = (await _account('GET'))['user_metadata'];
+    return metadata is Map && metadata['ageOver14'] == true &&
+        metadata['termsVersion'] is String && metadata['privacyVersion'] is String;
+  }
+
+  Future<void> recordConsent(String legalVersion) => _account('PUT', {
+    'ageOver14':true, 'termsVersion':legalVersion, 'privacyVersion':legalVersion,
+    'consentedAt':DateTime.now().toUtc().toIso8601String(),
+  });
+
   Future<Json> signIn(String token) {
     _token = token;
     return get('/me');

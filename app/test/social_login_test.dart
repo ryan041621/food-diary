@@ -7,6 +7,7 @@ import 'package:food_diary/hosted_visits.dart';
 import 'package:food_diary/diary_hub.dart';
 import 'package:food_diary/visit_draft.dart';
 import 'package:food_diary/social_login.dart';
+import 'package:food_diary/legal_text.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,6 +21,8 @@ void main() {
   bool configOffline = false;
   bool existingMember = false;
   int withdrawals = 0;
+  final consents = <Json>[], profiles = <Json>[];
+  int accountStatus = 200;
   SocialLogin flow(String path) => SocialLogin(
     origin.resolve(path),
     (value) => stored = value,
@@ -34,6 +37,9 @@ void main() {
   setUp(() {
     calls = cleaned = withdrawals = 0;
     existingMember = false;
+    consents.clear();
+    profiles.clear();
+    accountStatus = 200;
     configOffline = false;
     stored = null;
     api = DiaryApi(
@@ -53,6 +59,10 @@ void main() {
           );
         if (r.url.path == '/v1/me') {
           expect(r.headers['Authorization'], 'Bearer fixture');
+          if (r.method == 'PUT') {
+            profiles.add(jsonDecode(r.body) as Json);
+            return http.Response('{"id":"member","nickname":"me"}', 200);
+          }
           if (existingMember) {
             return http.Response('{"id":"member","nickname":"me"}', 200);
           }
@@ -60,6 +70,22 @@ void main() {
             '{"code":"PROFILE_REQUIRED","message":"nickname"}',
             404,
           );
+        }
+        if (r.url.path == '/auth/v1/user') {
+          expect(r.url.host, 'project.supabase.co');
+          expect(r.headers['Authorization'], 'Bearer fixture');
+          expect(r.headers['apikey'], 'sb_publishable_test');
+          if (r.method == 'PUT') {
+            if (accountStatus != 200) return http.Response('{}', accountStatus);
+            consents.add((jsonDecode(r.body) as Json)['data'] as Json);
+          }
+          return http.Response(
+            '{"id":"member","user_metadata":{"full_name":"me"}}',
+            accountStatus,
+          );
+        }
+        if (r.url.path == '/v1/visits') {
+          return http.Response('{"items":[]}', 200);
         }
         if (r.url.path == '/v1/me/withdrawal') {
           expect(r.method, 'PUT');
@@ -180,6 +206,74 @@ void main() {
     expect(find.text('닉네임 (필수)'), findsOneWidget);
     expect(calls, 1);
   });
+  for (final lookup in [200, 503]) {
+    testWidgets('QA-135 first social login needs consent (lookup $lookup)', (
+      t,
+    ) async {
+      await flow('/').start(api, 'google');
+      accountStatus = lookup;
+      await t.pumpWidget(
+        MaterialApp(
+          home: HostedVisits(api: api, social: flow('/?code=abc')),
+        ),
+      );
+      await t.pumpAndSettle();
+      Future<void> tap(Finder target) async {
+        await t.ensureVisible(target);
+        await t.pumpAndSettle();
+        await t.tap(target);
+        await t.pumpAndSettle();
+      }
+
+      final boxes = find.byType(CheckboxListTile);
+      expect(boxes, findsNWidgets(3));
+      for (final box in t.widgetList<CheckboxListTile>(boxes)) {
+        expect(box.value, false);
+      }
+      await t.enterText(find.byType(TextField).first, 'me');
+      await tap(boxes.at(0));
+      await tap(find.text('프로필 저장'));
+      expect(find.text('이용약관에 동의해 주세요.'), findsOneWidget);
+      expect(find.text('개인정보 처리방침에 동의해 주세요.'), findsOneWidget);
+      expect(consents, isEmpty);
+      expect(profiles, isEmpty);
+      await tap(boxes.at(1));
+      await tap(boxes.at(2));
+      if (lookup != 200) {
+        // The profile is not created while the consent cannot be stored.
+        await tap(find.text('프로필 저장'));
+        expect(profiles, isEmpty);
+        expect(boxes, findsNWidgets(3));
+        accountStatus = 200;
+      }
+      await tap(find.text('프로필 저장'));
+      expect(consents.single['ageOver14'], true);
+      expect(consents.single['termsVersion'], legalVersion);
+      expect(consents.single['privacyVersion'], legalVersion);
+      expect(
+        DateTime.parse(consents.single['consentedAt'] as String).isUtc,
+        true,
+      );
+      expect(profiles.single['nickname'], 'me');
+      expect(boxes, findsNothing);
+    });
+  }
+  testWidgets(
+    'QA-135 existing member signs in with Google without consent again',
+    (t) async {
+      existingMember = true;
+      await flow('/').start(api, 'google');
+      await t.pumpWidget(
+        MaterialApp(
+          home: HostedVisits(api: api, social: flow('/?code=abc')),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(find.text('me님'), findsOneWidget);
+      expect(find.byType(CheckboxListTile), findsNothing);
+      expect(consents, isEmpty);
+    },
+  );
   testWidgets(
     'social reauthentication returns to confirmation without submitting',
     (t) async {
