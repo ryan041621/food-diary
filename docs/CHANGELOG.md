@@ -14,6 +14,7 @@
 
 | 배포 버전 | 코드 | 작업 | 사용자에게 달라진 점 |
 |---|---|---|---|
+| `174d0fd0` | [c8b5adc](https://github.com/ryan041621/food-diary/commit/c8b5adc) | DEV-096 | 가입할 때 만 14세 이상 확인과 이용약관·개인정보 처리방침 동의 필수. 로그인·가입·프로필 수정 화면에서 두 문서 열람(운영자 이름·문의 이메일은 등록 예정) |
 | `e879a703` | [509f1b3](https://github.com/ryan041621/food-diary/commit/509f1b3) | DEV-095 | 지도에서 확인한 위치 문구 아래 간격 추가. 운영 SQL 적용으로 확인한 위치가 후보로 저장됨 |
 | `8ebb317e` | [d5bace8](https://github.com/ryan041621/food-diary/commit/d5bace8bb343c20a5ad9d3c8f7b2ade6366c1799) | DEV-095 | 공공데이터로 채운 바로 등록은 지도에서 위치를 한 번 확인해야 등록, 확인한 위치를 후보로 저장(운영 SQL 적용 전에는 좌표 없이 등록). 관리자 위치 검토에 후보 표시 |
 | `111ca69a` | [665078f](https://github.com/ryan041621/food-diary/commit/665078f306cc5d1fb6bf7a3687fccdf23c4dbec8) | DEV-094 후속 | 검색 화면의 ‘새 식당 등록’ 바로 등록 양식에도 ‘공공데이터에서 식당 찾아 채우기’ 표시, 이름·주소 채움 |

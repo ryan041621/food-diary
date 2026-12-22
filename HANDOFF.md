@@ -2,13 +2,13 @@
 
 다른 PC에서 **“푸드다이어리 이어서 작업해 줘”**라고 요청하면 [작업 규칙](AGENTS.md)에 따라 이 문서부터 확인합니다.
 
-## 현재 지점 · 2026-12-21
+## 현재 지점 · 2026-12-22
 
 - **최신 제품 방향:** 기존 앱명·원안은 **푸드다이어리**로 유지한다. 카드 수집·대전 중심 게임 앱 **먹깨비**는 별도 제품 가설로 분리 기획한다. [기획 방향](docs/PRODUCT_VISION.md)·[결정 이력](DECISIONS.md)·[IDEA-003](docs/IDEAS.md#idea-003-인증-기반-음식-카드) 참조. 밥깨비 통합 명칭 결정은 철회했으며, 기존 앱 코드·운영 환경·백로그 순서는 변경하지 않았다. 먹깨비 신규 저장소·구현 및 연동은 미정.
 
 - **개발 도구 (STEP-030 · 2026-12-19)** — 7일차까지는 Codex, 8일차부터는 **Claude Code**로 개발한다. Claude Code는 `claude/` 브랜치에서 작업하고 `codex/local-worker`로 PR을 열어 병합한다. [결정 이력](DECISIONS.md). 클라우드 환경 변수에 Cloudflare·Supabase 토큰이 있고, DB 조회는 Supabase 관리 API로 한다(5432 직접 접속 차단).
 - 저장소는 [ryan041621/food-diary](https://github.com/ryan041621/food-diary/tree/codex/local-worker), 작업 브랜치는 `codex/local-worker`입니다.
-- ⑤ 실제 개발과 ⑥ 검증을 병행합니다. [운영 웹](https://food-diary-visits.le850828.workers.dev/)에 UI-053·054 코드 `a46f60a`(Cloudflare `994ac527`)를 배포했습니다. [진행 현황](PROGRESS.md)에서 운영 버전과 검증 범위를 확인합니다.
+- ⑤ 실제 개발과 ⑥ 검증을 병행합니다. [운영 웹](https://food-diary-visits.le850828.workers.dev/)에 DEV-096 코드 `c8b5adc`(Cloudflare `174d0fd0`)를 배포했습니다. [진행 현황](PROGRESS.md)에서 운영 버전과 검증 범위를 확인합니다.
 - **최근 개발일지** — [LOG-009 · 12월 21일](docs/reports/2026-12-21.md)에 Claude Code 첫 개발일(뒤로가기 이탈 확인, 매일 백업·복원, 관리 권한 감사, 가입 인증 주소, 처리방침·약관, 메뉴판 글자 인식)을 정리했습니다. 78.40% → 80.60%. [원문·PNG·ZIP 보관함](docs/reports/README.md)
 - **최근 확인** — QA-104 [사진 복원 도구와 격리 실습](docs/photo-recovery.md#서로-다른-시점의-db와-사진-백업)을 `013a866`에 저장했습니다. 누락과 손상으로 첫 복사를 보류한 뒤 3개를 복원하고, 삭제·탈퇴 사진 2개를 제외했습니다. 실제 운영 백업과 복구 시간은 미확인입니다. [출시 판정](docs/mvp-audit.md#qa-109-출시-판정)은 보류 상태입니다.
 - **모바일 개선** — [식당 등록 대조·두 줄 입력과 홈 이탈 확인](docs/acceptance.md#모바일-등록과-홈-뒤로가기)을 운영 웹에 반영했습니다. 네이버 결과 자동 입력·저장은 [약관상 불가로 확인](docs/naver-search-terms.md)(12-21)해 대조 표시와 직접 입력을 유지합니다. 대신 DEV-094로 등록 신청에서 공공데이터(행안부 일반음식점) 상호·주소·좌표를 채우고 지도에서 확인합니다([QA-130](docs/acceptance.md#qa-130)). PWA는 미적용입니다.
@@ -21,8 +21,9 @@
 - **최근 확인 (2026-12-21) · QA-108** — [운영 저장소·인증 확인](docs/acceptance.md#비공개-테스트-전-운영-저장소와-인증-확인): 잔여 파일·탈퇴 잔여 0건. 가입 인증 링크가 localhost로 가던 Site URL을 Ryan 승인 후 운영 주소로 변경. 메일 발송·로그인 유지·보관 기간 결정은 [BACKLOG](BACKLOG.md#1-다음-독립-작업)에 선택지로 정리. 코드·DB·배포 변경 없음.
 - **최근 배포 (2026-12-21) · DEV-093** — [메뉴판 글자 인식](docs/ocr-evaluation.md#앱-적용-dev-093--2026-12-21)을 운영 `4018f6fc`(코드 `e3ae6e3`)에 배포했습니다. 브라우저에서 메뉴·가격을 읽어 제안 입력칸을 채웁니다. 휴대폰 확인은 [QA-129-TC06](docs/acceptance.md#qa-129) 대기.
 - **최근 확인 (2026-12-21) · STEP-031** — [메뉴판 문자 인식 무료 도구 평가](docs/ocr-evaluation.md): 합성 메뉴판 56장에서 PaddleOCR 한국어 모델 메뉴명 89.2%·가격 100%(Tesseract 12.2%, EasyOCR 59.7%). 브라우저 실행으로 입력칸 미리 채우기를 추천하며 구현은 Ryan 확인 대기. 코드·DB·배포 변경 없음.
-- **최근 문서 (2026-12-21) · STEP-020·021** — [개인정보 처리방침](docs/privacy-policy.md)과 [이용약관](docs/terms.md)의 결정 항목을 Ryan 위임으로 확정했습니다([결정](DECISIONS.md)). 운영자 연락처 대기, 앱 게시 전에 가입 화면 만 14세 이상 확인·동의 구현이 필요합니다.
-- **최근 배포 (2026-12-22) · DEV-095** — 바로 등록의 지도 확인 위치를 후보로 저장(운영 `8ebb317e`). 운영 SQL [store-location-candidates.sql](db/store-location-candidates.sql)은 12-22 적용 확인, 백업 schemaFiles에 추가. 남은 확인은 회원 화면 [QA-131-TC07](docs/acceptance.md#qa-131).
+- **최근 문서 (2026-12-21) · STEP-020·021** — [개인정보 처리방침](docs/privacy-policy.md)과 [이용약관](docs/terms.md)의 결정 항목을 Ryan 위임으로 확정했습니다([결정](DECISIONS.md)). 앱 게시와 가입 동의는 DEV-096으로 완료, 운영자 연락처 대기.
+- **최근 배포 (2026-12-22) · DEV-096** — 가입 화면 만 14세 이상 확인·약관 동의와 앱 안 문서 열람(운영 `174d0fd0`, 코드 `c8b5adc`). 운영자 이름·문의 이메일은 [legal-info.json](docs/legal-info.json)만 고치면 됩니다. 다음 작업은 1년 지난 기록 정기 삭제(QA-108), 구글 로그인 연결은 [BACKLOG](BACKLOG.md#3-소셜-로그인-설정-대기) 대기.
+- **이전 배포 (2026-12-22) · DEV-095** — 바로 등록의 지도 확인 위치를 후보로 저장(운영 `8ebb317e`). 운영 SQL [store-location-candidates.sql](db/store-location-candidates.sql)은 12-22 적용 확인, 백업 schemaFiles에 추가. 남은 확인은 회원 화면 [QA-131-TC07](docs/acceptance.md#qa-131).
 - **최근 배포 (2026-12-22) · DEV-094 후속** — 운영은 사진 시범이라 ‘새 식당 등록’이 바로 등록 양식을 열어 공공데이터 찾기 버튼이 없었습니다. 바로 등록 양식에도 붙여 이름·주소를 채우고, 운영 `111ca69a`에서 회원 화면으로 [QA-130-TC06·07](docs/acceptance.md#qa-130)을 확인했습니다. 바로 등록은 좌표를 저장하지 않습니다.
 - **다음 작업** — [QA-108](BACKLOG.md#1-다음-독립-작업). 매일 백업은 [food-diary-backups](https://github.com/ryan041621/food-diary-backups) Actions에서 돌고 12-21 첫 실행 성공. 운영 QA는 사용자가 Chrome에서 로그인해 주면 Claude in Chrome으로 진행할 수 있습니다.
 - **확인 대기** — [평가 태그 SQL](docs/DB_CHANGELOG.md)은 12월 18일 사용자 실행 완료 보고를 받았습니다. 재실행 없이 휴대폰 [QA-126 식당 등록](docs/acceptance.md#qa-126)·[QA-127 뒤로가기](docs/acceptance.md#qa-127) 및 QA-107·125·117·123·124를 [한 번에 확인](BACKLOG.md#2-sql-및-휴대폰-확인-대기)합니다. 소셜 로그인 3종은 설정 대기입니다.
