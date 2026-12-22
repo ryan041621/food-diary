@@ -9,9 +9,9 @@ import {fileURLToPath, pathToFileURL} from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const FORMAT = 'food-diary-db-backup';
-// 운영 Supabase에 적용된 순서(2026-12-21 운영 구조 지문과 일치 확인).
+// 운영 Supabase에 적용된 순서(2026-12-21 운영 구조 지문과 일치 확인, 12-22 DEV-095 위치 후보 적용).
 export const schemaFiles = ['core','supabase-visits','register-store','menu-candidates','visit-calendar','rollout',
-  'guest-search','phase2','photo-pilot','diary-update','nearby','review-tags','enable-naver-search'];
+  'guest-search','phase2','photo-pilot','diary-update','nearby','review-tags','enable-naver-search','store-location-candidates'];
 
 const ident = name => {
   if (!/^[a-z_][a-z0-9_]*$/.test(name)) throw new Error('Unexpected table name');
