@@ -1126,8 +1126,9 @@ class _HostedVisitsState extends State<HostedVisits> {
                 message = '';
               })),
             if (registrationPoint case final point?)
-              Text('지도에서 확인한 위치 · ${point.lat.toStringAsFixed(5)}, ${point.lon.toStringAsFixed(5)}'
-                ' · 운영자가 확인한 뒤 위치 인증에 쓰여요.'),
+              Padding(padding: const EdgeInsets.only(bottom: 10),
+                child: Text('지도에서 확인한 위치 · ${point.lat.toStringAsFixed(5)}, ${point.lon.toStringAsFixed(5)}'
+                  ' · 운영자가 확인한 뒤 위치 인증에 쓰여요.')),
             TextField(key: registrationName, controller: name, enabled: !busy, maxLength: 120, textInputAction: TextInputAction.next,
               decoration: const InputDecoration(labelText: '식당 이름')),
             TextField(controller: address, enabled: !busy, maxLength: 240,
