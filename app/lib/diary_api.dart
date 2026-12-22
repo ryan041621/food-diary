@@ -112,7 +112,7 @@ class DiaryApi {
         // A gateway may return plain text.
       }
       final message = switch (code) {
-        'invalid_credentials' => '음식일기 계정의 이메일과 비밀번호를 다시 확인해 주세요.',
+        'invalid_credentials' => '푸드다이어리 계정의 이메일과 비밀번호를 다시 확인해 주세요.',
         'email_not_confirmed' => '가입 이메일로 받은 인증 링크를 누른 뒤 로그인해 주세요.',
         'user_banned' => '이 계정의 로그인이 제한되어 있어요. 관리자에게 문의해 주세요.',
         _ when auth.statusCode == 429 => '로그인 시도가 많아요. 잠시 후 다시 시도해 주세요.',

@@ -51,6 +51,14 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  Future<void> search(WidgetTester t) async {
+    final f = find.byTooltip('등록된 식당 검색');
+    await Scrollable.ensureVisible(t.element(f), alignment: .45);
+    await t.pumpAndSettle();
+    await t.tap(f);
+    await t.pumpAndSettle();
+  }
+
   testWidgets(
     'mobile signup validates confirmation, handles limits and returns without login',
     (t) async {
@@ -216,10 +224,10 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('방문 기록하기').hitTestable(), findsOneWidget);
       expect(find.text('결제액 (원, 선택)'), findsNothing);
-      await tap(t, '방문한 식당 선택');
+      await search(t);
       await tap(t, 'Cafe');
       await tap(t, '다른 식당 선택');
-      await tap(t, '방문한 식당 선택');
+      await search(t);
       await tap(t, 'Cafe');
       final amount = find.widgetWithText(TextField, '결제액 (원, 선택)');
       final dates = find.byTooltip('방문 날짜 빠른 선택');
@@ -317,7 +325,7 @@ void main() {
         await tap(t, '네이버 지역 검색');
       } else {
         await t.enterText(field('식당 이름, 주소, 메뉴 또는 가격'), 'Cafe');
-        await tap(t, '방문한 식당 선택');
+        await search(t);
         await tap(t, '네이버 지역 검색에서 따로 보기');
       }
       expect(find.text('External'), findsOneWidget);

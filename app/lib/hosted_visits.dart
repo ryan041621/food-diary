@@ -190,15 +190,13 @@ class _HostedVisitsState extends State<HostedVisits> {
     });
     if(store!=null && pageScroll.hasClients){
       pageScroll.jumpTo(0);
-      if(!saved){
-        WidgetsBinding.instance.addPostFrameCallback((_){
-          if(!mounted)return;
-          final target=visitForm.currentContext;
-          if(target!=null)Scrollable.ensureVisible(target,alignment:0.2);
-          ScaffoldMessenger.of(context).showSnackBar(
+      WidgetsBinding.instance.addPostFrameCallback((_){
+        if(!mounted)return;
+        final target=visitForm.currentContext;
+        if(target!=null)Scrollable.ensureVisible(target,alignment:0.2);
+        if(!saved)ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(content:Text("${store['name']} · 오늘 방문을 저장하려면 새 방문 저장을 눌러 주세요.")));
-        });
-      }
+      });
     }
   }
 
@@ -1215,15 +1213,7 @@ class _HostedVisitsState extends State<HostedVisits> {
             return v.text.trim().isEmpty?const SizedBox.shrink():Text(n==null?'0~2,147,483,647원 사이의 정수를 입력해 주세요.':hideCosts?'지출 가림':'저장할 금액 · ${won(n)}');
           }),
           ],
-          if (selected == null)
-            FilledButton(onPressed: busy ? null : () => run(() async {
-              if (stores==null || stores!.isEmpty) await search();
-              if(!mounted)return;
-              final target=searchField.currentContext;
-              if(target!=null)await Scrollable.ensureVisible(target,alignment:0.05);
-              else if(pageScroll.hasClients)pageScroll.jumpTo(0);
-            }), child: const Text('방문한 식당 선택'))
-          else if(savedId==null)
+          if(selected!=null&&savedId==null)
             FilledButton(onPressed: busy ? null : () => run(save), child: const Text('새 방문 저장')),
           if(message.isNotEmpty)notice(),
           if(savedId case final id?)...[

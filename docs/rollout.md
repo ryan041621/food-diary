@@ -1,5 +1,11 @@
 # 운영 반영과 사용자 확인 목록
 
+## DEV-097 정기 삭제 적용
+
+1. 앱과 Worker 배포는 필요 없습니다. Supabase SQL Editor에서 [retention.sql](../db/retention.sql) 전체를 한 번 실행합니다. 한 트랜잭션으로 함수와 예약을 만들며, 이미 지울 대상이 있으면 건수를 표시하고 전부 취소합니다. 이때는 강행하지 말고 대상부터 확인합니다.
+2. [check_retention.sql](../scripts/check_retention.sql)로 예약 1건과 대상 0건을 확인합니다. 적용 확인 후 `scripts/db_backup.mjs`의 schemaFiles에 `retention`을 추가해야 매일 백업의 복원 확인이 통과합니다.
+3. 멈출 때는 `select cron.unschedule('food-diary-retention');`만 실행합니다. 함수는 남아도 스스로 실행되지 않습니다. 지운 기록은 되살릴 수 없습니다(암호화 백업은 30일).
+
 ## DEV-095 바로 등록 위치 후보 적용
 
 1. 새 Worker와 웹 앱을 먼저 배포합니다. SQL 적용 전에는 지도에서 확인한 좌표를 받아도 Worker가 좌표 없이 기존 등록으로 처리합니다.

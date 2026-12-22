@@ -273,7 +273,7 @@ flowchart LR
 | [likes](TABLE_SPEC.md#likes) · `review_id` | [reviews](TABLE_SPEC.md#reviews) · `id` | 1 | 0–N |
 | [reports](TABLE_SPEC.md#reports) · `reporter` | [members](TABLE_SPEC.md#members) · `id` | 1 | 0–N |
 | [sanctions](TABLE_SPEC.md#sanctions) · `member_id` | [members](TABLE_SPEC.md#members) · `id` | 1 | 0–N |
-| [sanctions](TABLE_SPEC.md#sanctions) · `report_id` | [reports](TABLE_SPEC.md#reports) · `id` | 1 | 0–1 |
+| [sanctions](TABLE_SPEC.md#sanctions) · `report_id` | [reports](TABLE_SPEC.md#reports) · `id` | 0–1 | 0–1 |
 | [sanctions](TABLE_SPEC.md#sanctions) · `visit_id` | [visits](TABLE_SPEC.md#visits) · `id` | 0–1 | 0–N |
 
 ## 외래키 없이 연결하는 정보
