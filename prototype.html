@@ -83,6 +83,7 @@ nav button{min-height:44px;border:0;border-radius:8px;background:transparent;col
 </div>
 <script>
 const get=id=>document.getElementById(id);
+const localApi=window.foodDiaryLocal;
 const navButtons=[...document.querySelectorAll("nav button")];
 const starButtons=[...document.querySelectorAll("[data-stars]")];
 let stars=0;
@@ -111,7 +112,7 @@ function setStars(value){
 for(const button of document.querySelectorAll("[data-target]")) button.addEventListener("click",()=>show(button.dataset.target));
 for(const button of starButtons) button.addEventListener("click",()=>setStars(Number(button.dataset.stars)));
 const number=new Intl.NumberFormat("ko-KR");
-get("reviewForm").addEventListener("submit",event=>{
+get("reviewForm").addEventListener("submit",async event=>{
   event.preventDefault();
   get("feedback").textContent="";
   const file=get("food").files[0];
@@ -130,6 +131,38 @@ get("reviewForm").addEventListener("submit",event=>{
   if(!price.validity.valid){
     get("feedback").textContent="결제 금액은 0원 이상의 정수로 입력해 주세요.";
     price.focus();
+    return;
+  }
+  if(localApi){
+    const submit=event.submitter ?? get("reviewForm").querySelector('[type="submit"]');
+    if(submit.disabled) return;
+    submit.disabled=true;
+    const form=event.currentTarget;
+    try {
+      const result=await localApi.save({
+        file,stars,visit,price:price.value,menu:get("menu").value,
+        notes:get("notes").value,visibility:new FormData(form).get("visibility"),
+      });
+      form.reset();
+      setStars(0);
+      const xpMessage={
+        awarded:"+"+result.grantedXp+" XP",
+        already_awarded:"이 방문의 XP는 이미 받았습니다.",
+        daily_limit:"오늘의 방문 XP 한도에 도달했습니다.",
+      }[result.xpStatus] ?? "";
+      const confirmation="기록을 저장했습니다. "+xpMessage;
+      get("confirmation").textContent=confirmation;
+      show("diary");
+      try {
+        await localApi.renderDiary();
+      } catch {
+        get("confirmation").textContent=confirmation+" 다이어리 탭을 눌러 목록을 다시 불러오세요.";
+      }
+    } catch(error) {
+      get("feedback").textContent=error.message;
+    } finally {
+      submit.disabled=false;
+    }
     return;
   }
   const entry=document.createElement("article");
@@ -167,6 +200,7 @@ get("reviewForm").addEventListener("submit",event=>{
   setStars(0);
   show("diary");
 });
+localApi?.initialize();
 </script>
 </body>
 </html>

@@ -1,0 +1,33 @@
+name: food_diary
+description: Food Diary first-visit local client
+publish_to: none
+version: 0.1.0+1
+environment:
+  sdk: ^3.13.0
+dependencies:
+  flutter:
+    sdk: flutter
+  file_selector: ^1.1.0
+  http: ^1.6.0
+  crypto: ^3.0.7
+  web: ^1.1.2
+  material_ui: ^1.13.0
+  url_launcher_android: ^6.3.35
+  url_launcher_platform_interface: ^2.3.2
+  geolocator_android: ^5.3.1
+  geolocator_platform_interface: ^4.5.0
+  image_picker_android: ^0.8.13+25
+  image_picker_platform_interface: ^2.11.2
+  webview_flutter: ^4.14.1
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
+  fonts:
+    - family: DiaryHangul
+      fonts:
+        - asset: assets/fonts/DiaryHangul.otf
+  assets:
+    - assets/fonts/OFL.txt

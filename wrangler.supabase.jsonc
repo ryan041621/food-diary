@@ -1,0 +1,5 @@
+{
+  "name": "food-diary-visits",
+  "main": "worker/supabase.mjs",
+  "compatibility_date": "2026-07-30"
+}

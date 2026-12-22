@@ -28,7 +28,12 @@ test('OpenAPI references, route parameters and review constraints', () => {
       }
       assert.ok(Object.keys(operation.responses).some(status => status.startsWith('2')));
       if (method === 'post') {
-        assert.ok(operation.parameters.some(p => p.name === 'Idempotency-Key' && p.required));
+        const key = operation.parameters?.find(p => p.name === 'Idempotency-Key');
+        if (['registerStore', 'voteStoreMenu'].includes(operation.operationId)) {
+          assert.equal(key, undefined);
+        } else {
+          assert.equal(key?.required, operation.operationId !== 'proposeStoreMenu', path);
+        }
       }
     }
   }

@@ -1,0 +1,7 @@
+# 평가 전용(앱·Worker 의존성 아님). Tesseract는 apt의 tesseract-ocr, tesseract-ocr-kor로 설치
+rapidocr==3.10.1
+onnxruntime
+easyocr==1.7.2
+pillow
+opencv-python-headless
+numpy

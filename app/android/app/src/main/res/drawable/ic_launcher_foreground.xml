@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- app/web/index.html의 아이콘과 같은 그림 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="56" android:viewportHeight="56">
+    <group android:translateX="12" android:translateY="12">
+        <path android:fillColor="#FFF8DF" android:pathData="M4,15H28Q26,26 16,26Q6,26 4,15Z"/>
+        <path android:fillColor="#FFBC62" android:pathData="M12,11a4,4 0,1 1,8 0a4,4 0,1 1,-8 0Z"/>
+    </group>
+</vector>

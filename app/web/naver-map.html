@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="referrer" content="strict-origin">
+<title>네이버 지역 검색 결과 지도</title>
+<style>
+html,body,#map{height:100%;margin:0}
+body{background:#edf4ed;color:#145745;font:15px system-ui}
+#status{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:1em;background:#edf4ed}
+#status[hidden]{display:none}
+.food-name{position:absolute;pointer-events:none;left:50%;transform:translateX(-50%);bottom:33px;max-width:128px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#153d33;background:white;padding:3px 6px;border-radius:6px;box-shadow:0 1px 4px #0003;font:600 12px/16px system-ui;visibility:hidden}
+.food-anchor{display:block;overflow:visible;position:relative;width:30px;height:30px;pointer-events:none}
+.food-anchor.linked::before,.food-anchor.linked::after{content:"";position:absolute;left:15px;top:15px;background:#145745;box-shadow:0 0 0 1px white}
+.food-anchor.linked::before{height:2px;width:var(--length);transform-origin:left center;transform:translateY(-1px) rotate(var(--angle))}
+.food-anchor.linked::after{width:6px;height:6px;border-radius:50%;transform:translate(-50%,-50%)}
+.food-pin{position:relative;transform:translate(var(--dx,0),var(--dy,0));display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#145745;color:white;border:2px solid white;font:bold 15px system-ui}
+button.food-pin{box-sizing:content-box;padding:0;pointer-events:auto;cursor:pointer}
+button.food-pin:focus-visible{outline:3px solid #ffbc62}
+</style>
+<div id="map"></div>
+<div id="status" role="status">지도를 불러오고 있어요.</div>
+<script>
+// Keep the SDK anchor at the store. Move only the number, in screen pixels.
+function layoutPins() {
+  const anchors = Array.from(document.querySelectorAll('#map .food-anchor'));
+  const places = anchors.map(el => {
+    const box = el.getBoundingClientRect();
+    return {el, x:box.left+15, y:box.top+15};
+  });
+  const visible = places.filter(p => p.x>=0 && p.x<=innerWidth && p.y>=0 && p.y<=innerHeight);
+  const labels = [];
+  for (const p of places) {
+    const {el,x,y} = p;
+    const name = el.querySelector('.food-name');
+    if (name) name.style.visibility='hidden';
+    let dx=0, dy=0;
+    const nearby = visible.filter(q => q!==p && Math.hypot(x-q.x,y-q.y)<35);
+    if (visible.includes(p) && nearby.length) {
+      // Start away from the other points. Concentric rings handle identical locations.
+      const angle = Math.atan2(nearby.reduce((sum,q)=>sum+y-q.y,0),
+                               nearby.reduce((sum,q)=>sum+x-q.x,0));
+      search: for (let radius=24; radius<=120; radius+=12) {
+        for (let i=0; i<24; i++) {
+          const a = angle + (i%2 ? 1 : -1)*Math.ceil(i/2)*Math.PI/12;
+          const u = Math.round(radius*Math.cos(a)), v = Math.round(radius*Math.sin(a));
+          const cx=x+u, cy=y+v;
+          if (cx<18 || cy<18 || cx>innerWidth-18 || cy>innerHeight-18) continue;
+          if (labels.some(q=>Math.hypot(cx-q.x,cy-q.y)<35)) continue;
+          if (visible.some(q=>q!==p && Math.hypot(cx-q.x,cy-q.y)<35)) continue;
+          dx=u; dy=v;
+          break search;
+        }
+      }
+    }
+    if (visible.includes(p)) labels.push({x:x+dx,y:y+dy,el});
+    el.classList.toggle('linked',!!(dx||dy));
+    el.style.setProperty('--dx',dx+'px');
+    el.style.setProperty('--dy',dy+'px');
+    el.style.setProperty('--length',Math.hypot(dx,dy)+'px');
+    el.style.setProperty('--angle',Math.atan2(dy,dx)+'rad');
+  }
+  // Give the numbers priority over names when markers are crowded.
+  const taken = labels.map(p=>[p.x-17,p.y-17,p.x+17,p.y+17]);
+  for(const p of labels) {
+    const name=p.el.querySelector('.food-name');
+    if(!name) continue;
+    const half=name.offsetWidth/2+2;
+    for(const below of [false,true]){
+      const left=p.x-half,right=p.x+half;
+      const top=p.y+(below?20:-42),bottom=top+22;
+      if(left<2||right>innerWidth-2||top<2||bottom>innerHeight-26) continue;
+      if(taken.some(([l,t,r,b])=>left<r && right>l && top<b && bottom>t)) continue;
+      name.style.bottom=below?'-29px':'33px';
+      name.style.visibility='visible';
+      taken.push([left,top-2,right,bottom+2]);
+      break;
+    }
+  }
+}
+
+const statusBox = document.getElementById('status');
+let failed = false, picking = false;
+function notifyPicker(value) {
+  window.parent.postMessage('food-location:' + value, new URL(location.href).origin);
+}
+function startPicker(maps, center, reference) {
+  const map = new maps.Map('map', {
+    center: center || new maps.LatLng(36.3, 127.8), zoom: reference ? 18 : center ? 11 : 7, zoomControl: true
+  });
+  // A search hint can never be applied without a separate tap on the map.
+  let hint = reference ? new maps.Marker({
+    map, position:center, clickable:false, icon:{
+      content:'<span style="display:block;pointer-events:none;width:16px;height:16px;border-radius:50%;border:3px solid white;background:#1565c0;box-shadow:0 0 0 2px #1565c0"></span>',
+      anchor:new maps.Point(11,11)
+    }
+  }) : null;
+  let marker;
+  maps.Event.addListener(map, 'click', event => {
+    if (failed || !event.coord) return;
+    const lat = event.coord.lat(), lon = event.coord.lng();
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) ||
+        lat < 32 || lat > 39 || lon < 124 || lon > 132) return;
+    if (map.getZoom() < 16) {
+      if (marker) marker.setMap(null);
+      marker = null;
+      notifyPicker('clear');
+      map.setCenter(event.coord);
+      map.setZoom(Math.min(16, map.getZoom() + 3));
+      return;
+    }
+    if (hint) { hint.setMap(null); hint=null; }
+    if (marker) marker.setPosition(event.coord);
+    else marker = new maps.Marker({map, position: event.coord});
+    notifyPicker(lat.toFixed(6) + ',' + lon.toFixed(6));
+  });
+}
+function fail() {
+  failed = true;
+  statusBox.hidden = false;
+  if (picking) notifyPicker('clear');
+  statusBox.textContent = picking ? '지도 연결 실패 · 취소 후 좌표를 직접 입력해 주세요.' : '지도를 불러오지 못했어요. 목록이나 네이버 지도 검색을 이용해 주세요.';
+}
+window.navermap_authFailure = fail;
+const timer = setTimeout(fail, 10000);
+try {
+  if (window.top === window) throw Error();
+  const {key, points, selectable, picker, reference, names} = JSON.parse(decodeURIComponent(location.hash.slice(1)));
+  if (!/^[A-Za-z0-9_-]{1,80}$/.test(key) || !Array.isArray(points) ||
+      (picker === true ? (selectable === true || points.length > 1 || points.includes(null))
+                       : (points.length > 5 || !points.some(Boolean))) ||
+      !points.every(p => p === null || (Array.isArray(p) && p.length === 2 &&
+        p.every(Number.isFinite) && p[0]>=32 && p[0]<=39 && p[1]>=124 && p[1]<=132))) {
+    throw Error();
+  }
+  picking = picker === true;
+  if (reference === true && (!picking || points.length !== 1)) throw Error();
+  if (selectable === true) {
+    document.getElementById('map').addEventListener('click', event => {
+      const pin = event.target.closest('button.food-pin');
+      if (!pin || !event.isTrusted || failed) return;
+      const index = Number(pin.dataset.index);
+      if (Number.isInteger(index) && points[index]) {
+        window.parent.postMessage('food-pin:' + index, new URL(location.href).origin);
+      }
+    }, true);
+  }
+  const sdk = document.createElement('script');
+  sdk.src = 'https://oapi.map.naver.com/openapi/v3/maps.js?ncpKeyId=' + encodeURIComponent(key);
+  sdk.onerror = fail;
+  sdk.onload = () => {
+    if (failed) return;
+    try {
+      const maps = window.naver.maps;
+      const positions = points.map(p => p && new maps.LatLng(...p));
+      if (picking) {
+        startPicker(maps, positions[0], reference === true);
+        clearTimeout(timer);
+        if (!failed) statusBox.hidden = true;
+        return;
+      }
+      const map = new maps.Map('map', {center: positions.find(Boolean), zoom: 16, zoomControl: true});
+      const bounds = new maps.LatLngBounds();
+      positions.forEach((position, i) => {
+        if (!position) return;
+        bounds.extend(position);
+        const title=Array.isArray(names) && typeof names[i]==='string'
+          ? Array.from(names[i]).slice(0,120).join('').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+          : '';
+        const caption=title ? '<span class="food-name">'+title+'</span>' : '';
+        const label = selectable === true
+          ? '<button type="button" class="food-pin" data-index="'+i+'" aria-label="식당 '+(i+1)+'번">'+(i+1)+caption+'</button>'
+          : '<span class="food-pin">'+(i+1)+caption+'</span>';
+        new maps.Marker({map, position, icon: {
+          content: '<span class="food-anchor">' + label + '</span>', anchor: new maps.Point(15,15)
+        }});
+      });
+      if (new Set(points.filter(Boolean).map(String)).size > 1) map.fitBounds(bounds);
+      let pending;
+      function scheduleLayout() {
+        if (!pending) pending = requestAnimationFrame(() => {
+          pending = null;
+          layoutPins();
+        });
+      }
+      for (const event of ['init','idle','zoom_changed','resize']) {
+        maps.Event.addListener(map,event,scheduleLayout);
+      }
+      window.addEventListener('resize',scheduleLayout);
+      scheduleLayout();
+      clearTimeout(timer);
+      if (!failed) statusBox.hidden = true;
+    } catch { fail(); }
+  };
+  document.head.appendChild(sdk);
+} catch { fail(); }
+</script>
+</html>

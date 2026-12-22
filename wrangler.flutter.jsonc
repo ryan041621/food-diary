@@ -1,0 +1,10 @@
+{
+  "name": "food-diary-visits",
+  "main": "worker/supabase.mjs",
+  "compatibility_date": "2026-07-30",
+  "keep_vars": true,
+  "assets": {
+    "directory": "./app/build/web",
+    "run_worker_first": ["/v1/*", "/visit-check", "/visit-check/*"]
+  }
+}
