@@ -588,7 +588,7 @@ PK는 기본키, FK는 외래키, UQ는 유일 제약에 참여하는 열입니�
 | 열 | SQL 타입 | NULL 조건 | 기본값 또는 생성 방식 | 키 | 의미 |
 |---|---|---|---|---|---|
 | `id` | `uuid` | NOT NULL | `gen_random_uuid()` | PK | 제재 ID |
-| `report_id` | `uuid` | NOT NULL | — | FK·UQ | 근거 신고 ID |
+| `report_id` | `uuid` | NULL 허용 | — | FK·UQ | 근거 신고 ID(처리 완료 1년 후 신고가 삭제되면 NULL) |
 | `member_id` | `uuid` | NOT NULL | — | FK | 대상 회원 ID |
 | `kind` | `text` | NOT NULL | — | — | 경고·제한·XP 회수 구분 |
 | `reason` | `text` | NOT NULL | — | — | 제재 사유 |
