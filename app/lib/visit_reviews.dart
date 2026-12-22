@@ -7,6 +7,7 @@ import 'store_menus.dart';
 import 'photo_preview.dart';
 import 'capture_stub.dart' if (dart.library.js_interop) 'capture_web.dart';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
@@ -166,7 +167,7 @@ class _VisitReviewsState extends State<VisitReviews> {
         message = '위치 오차가 50m를 넘어 사진만 첨부했어요. 다시 촬영하거나 일반 리뷰로 저장해 주세요.';
       } else if (evidence == null) {
         message = switch (position?['locationError']) {
-          1 => '위치 권한이 꺼져 있어 사진만 첨부했어요. 브라우저의 사이트 설정에서 위치를 허용하고 다시 촬영할 수 있어요.',
+          1 => '위치 권한이 꺼져 있어 사진만 첨부했어요. ${kIsWeb ? '브라우저의 사이트 설정' : '휴대폰의 앱 권한 설정'}에서 위치를 허용하고 다시 촬영할 수 있어요.',
           3 => '위치 확인 시간이 지나 사진만 첨부했어요. 신호가 좋은 곳에서 다시 촬영해 주세요.',
           _ => '위치를 확인하지 못해 사진만 첨부했어요. 기기의 위치 설정을 확인해 주세요.',
         };

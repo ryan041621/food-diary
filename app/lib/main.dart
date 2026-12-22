@@ -7,11 +7,16 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
 import 'diary_api.dart';
+import 'favorite_memory.dart' if (dart.library.js_interop) 'favorite_web.dart';
 import 'hosted_visits.dart';
 
 const _fixtureToken = String.fromEnvironment('FOOD_DIARY_FIXTURE_TOKEN');
 
-void main() {
+Future<void> main() async {
+  if (!kIsWeb) {
+    WidgetsFlutterBinding.ensureInitialized();
+    await loadSaved();
+  }
   const configured = String.fromEnvironment('FOOD_DIARY_API_ORIGIN');
   final origin = Uri.parse(
     configured.isNotEmpty

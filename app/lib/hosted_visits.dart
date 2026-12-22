@@ -941,7 +941,7 @@ class _HostedVisitsState extends State<HostedVisits> {
             ? '입력 중인 이름과 주소를 지우고 검색 결과로 돌아가요.'
             : draft
                 ? '저장하지 않은 내용이 사라질 수 있어요.'
-                : '브라우저의 이전 페이지로 돌아가요.'),
+                : kIsWeb ? '브라우저의 이전 페이지로 돌아가요.' : '앱을 닫아요. 다음에 열 때 다시 로그인해요.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),

@@ -10,6 +10,7 @@ import 'won.dart';
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
@@ -192,7 +193,7 @@ class _DiaryHubState extends State<DiaryHub> {
                 Text(
                   widget.saved.remote != null
                       ? '계정에 저장한 식당입니다. 눌러서 방문을 기록하세요.'
-                      : '이 브라우저에서 저장한 식당입니다. 눌러서 방문을 기록하세요.',
+                      : '이 ${kIsWeb ? '브라우저' : '기기'}에서 저장한 식당입니다. 눌러서 방문을 기록하세요.',
                 ),
               ],
             ),
