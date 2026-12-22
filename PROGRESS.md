@@ -17,7 +17,7 @@
 - Ryan 지시(“작업 리스트 전체적으로 다 진행해”)로 1차 이후 남은 화면 개선을 모두 구현했습니다. 화면 기준은 [전체 화면 개선](docs/ui-ux.md#전체-화면-개선)에 정리했습니다. 메뉴 승인 전 비공개 리뷰를 허용했습니다([결정](DECISIONS.md)).
 - **검증** — Flutter 분석 이상 없음, 전체 265건 중 옛 날짜 형식을 기대한 1건을 고쳐 해당 파일 재통과, Node 99건 통과. 가상 회원으로 휴대폰·PC 화면 확인. 실제 지도 그림·카메라·탈퇴는 미확인. [QA-133](docs/acceptance.md#qa-133)
 - **배포** — 1차 운영 `06f7e23d`(코드 `51e6699`, PR #43), 최종 운영 `3991bb06`(코드 `0f2660a`, PR #48). 운영 검사 통과(소셜 로그인 3건 대기).
-- **SQL 대기** — [ui-improvements.sql](db/ui-improvements.sql) 1건을 Ryan이 [순서](docs/rollout.md#ui-055067-화면-개선-sql-적용)대로 실행해야 메뉴 직접 입력, 댓글 수, 제재 대상, 관리 대기 건수, 신고 사진이 나옵니다. DEV-097의 `food_diary_sanctions` 변경을 유지합니다. 적용 확인 후 `scripts/db_backup.mjs` schemaFiles에 추가합니다.
+- **SQL** — [ui-improvements.sql](db/ui-improvements.sql)을 12-22 Ryan 승인으로 Claude가 관리 API로 한 번 실행했습니다. 기존 리뷰 2건의 내용 동일, 새 함수와 권한, 적용 전후 백업의 격리 복원(44개 표 54행)을 확인하고 `scripts/db_backup.mjs` schemaFiles에 추가했습니다. DEV-097의 `food_diary_sanctions` 변경도 유지됩니다. 남은 확인은 운영 회원 화면입니다.
 
 ### DEV-098 · QA-135 · 구글 로그인 준비 후 보류 · 2026-12-22
 
