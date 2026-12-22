@@ -14,6 +14,7 @@ class FoodPhoto extends StatefulWidget {
     this.height = 160,
     this.expandable = false,
     this.publicReview = false,
+    this.fit = BoxFit.cover,
   });
   final DiaryApi api;
   final String id;
@@ -21,6 +22,8 @@ class FoodPhoto extends StatefulWidget {
   final double height;
   final bool publicReview;
   final bool expandable;
+  // Only the expandable preview fills a box, so only it can crop.
+  final BoxFit fit;
 
   @override
   State<FoodPhoto> createState() => _FoodPhotoState();
@@ -68,7 +71,7 @@ class _FoodPhotoState extends State<FoodPhoto> {
           '${widget.menuName} 사진',
           height: widget.height,
           width: double.infinity,
-          fit: BoxFit.cover,
+          fit: widget.fit,
         );
       }
       return Image.memory(
