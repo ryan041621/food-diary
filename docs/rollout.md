@@ -6,6 +6,14 @@
 2. Supabase SQL Editor에서 [ui-improvements.sql](../db/ui-improvements.sql) 전체만 한 번 실행합니다. 한 트랜잭션으로 반영하고 PostgREST 스키마를 갱신합니다. 다시 실행해도 기존 리뷰와 XP는 유지됩니다.
 3. 적용을 확인한 뒤 `scripts/db_backup.mjs`의 `schemaFiles`에 `ui-improvements`를 추가합니다. [QA-133](acceptance.md#qa-133)을 확인합니다.
 
+## DEV-097 정기 삭제 적용
+
+**2026-12-22 운영 적용 완료.** 다시 실행할 필요가 없습니다. 아래는 적용·확인·중지 기록입니다.
+
+1. 앱과 Worker 배포는 필요 없습니다. Supabase SQL Editor에서 [retention.sql](../db/retention.sql) 전체를 한 번 실행합니다. 한 트랜잭션으로 함수와 예약을 만들며, 이미 지울 대상이 있으면 건수를 표시하고 전부 취소합니다. 이때는 강행하지 말고 대상부터 확인합니다.
+2. [check_retention.sql](../scripts/check_retention.sql)로 예약 1건과 대상 0건을 확인합니다. `scripts/db_backup.mjs`의 schemaFiles에도 `retention`을 추가했습니다.
+3. 멈출 때는 `select cron.unschedule('food-diary-retention');`만 실행합니다. 함수는 남아도 스스로 실행되지 않습니다. 지운 기록은 되살릴 수 없습니다(암호화 백업은 30일).
+
 ## DEV-095 바로 등록 위치 후보 적용
 
 1. 새 Worker와 웹 앱을 먼저 배포합니다. SQL 적용 전에는 지도에서 확인한 좌표를 받아도 Worker가 좌표 없이 기존 등록으로 처리합니다.

@@ -76,7 +76,7 @@ void main() {
       expect(uri.hasQuery, isFalse);
       expect(paymentLabel(0), '0원');
       expect(paymentLabel(null), '결제액 미입력');
-      expect(visitLabel(' A   B ', '2026-12-17'), 'A B · 2026-12-17');
+      expect(visitLabel(' A   B ', '2026-12-17'), 'A B · 12월 17일 (목)');
     },
   );
   testWidgets('only the newest registered-store response is selectable', (

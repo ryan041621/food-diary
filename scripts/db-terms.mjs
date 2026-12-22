@@ -337,7 +337,7 @@ export const terms = {
   }},
   sanctions: {group: '공개 활동과 신고', purpose: '신고에 따른 제재와 취소 이력', fields: {
     id: '제재 ID',
-    report_id: '근거 신고 ID',
+    report_id: '근거 신고 ID(처리 완료 1년 후 신고가 삭제되면 NULL)',
     member_id: '대상 회원 ID',
     kind: '경고·제한·XP 회수 구분',
     reason: '제재 사유',

@@ -265,9 +265,9 @@ begin
       when 'comment' then (select jsonb_build_object('type','comment','body',left(c.body,200),'createdAt',c.created_at)
         from food_diary.comments c join food_diary.reviews w on w.id=c.review_id
         where c.id=r.entity_id and w.deleted_at is null and (not admin_input or w.visibility='public'))
-      when 'member' then jsonb_build_object('type','member') end),'version',r.version)
+      when 'member' then jsonb_build_object('type','member') end),'version',coalesce(r.version,1))
     order by s.created_at desc,s.id),'[]'::jsonb))
-    from food_diary.sanctions s join food_diary.reports r on r.id=s.report_id
+    from food_diary.sanctions s left join food_diary.reports r on r.id=s.report_id
     left join food_diary.appeals a on s.id=a.sanction_id
     where case when admin_input then a.id is not null and a.decision is null else s.member_id=food_diary.active_uid() end);
 end

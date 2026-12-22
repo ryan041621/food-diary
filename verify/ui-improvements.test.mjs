@@ -31,7 +31,7 @@ test('typed menu reviews stay private until approval, with counts and sanction t
   await db.exec(await file('phase2'));
   const token='ab'.repeat(32);
   await db.exec((await file('photo-pilot')).replace(/[a-f0-9]{64}/,createHash('sha256').update(token).digest('hex')));
-  for(const name of ['diary-update','review-tags','nearby','guest-search','store-location-candidates'])await db.exec(await file(name));
+  for(const name of ['diary-update','review-tags','nearby','guest-search','store-location-candidates','retention'])await db.exec(await file(name));
   const one=async(q,p=[])=>Object.values((await db.query(q,p)).rows[0]??{x:null})[0];
   const [a,b,mod]=[1,2,3].map(()=>crypto.randomUUID());
   await db.query("insert into members(id,nickname,profile_completed) values($1,'a',true),($2,'b',true),($3,'m',true)",[a,b,mod]);
@@ -120,6 +120,11 @@ test('typed menu reviews stay private until approval, with counts and sanction t
   assert.equal((await get('admin/appeals',mod)).items[0].target,null);
   assert.equal((await get('me/sanctions')).items[0].target.menuName,'된장찌개');
   assert.equal((await get('admin/reports?status=closed',mod)).items[0].photoReviewId,null);
+
+  // DEV-097 may purge the report; the member still sees the sanction.
+  await db.exec('update sanctions set report_id=null');
+  notice=(await get('me/sanctions')).items[0];
+  assert.deepEqual([notice.target,notice.version],[null,1]);
 
   await db.exec('set role authenticated');
   await assert.rejects(one('select custom_menu from food_diary.reviews'),{code:'42501'});
