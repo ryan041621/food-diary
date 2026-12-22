@@ -1,7 +1,6 @@
 import 'diary_navigation.dart';
 import 'registration_help.dart';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
@@ -186,7 +185,7 @@ class _NaverSearchState extends State<NaverSearch> {
                         ),
                       ),
                     ),
-                  if (kIsWeb || widget.locate != null) ...[
+                  if (canLocate || widget.locate != null) ...[
                     TextButton.icon(
                       icon: const Icon(Icons.my_location),
                       onPressed: locating

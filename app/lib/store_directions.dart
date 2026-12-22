@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
@@ -80,7 +79,7 @@ class _StoreDirectionsState extends State<StoreDirections> {
               icon: const Icon(Icons.directions),
               label: const ExternalLabel('네이버 지도 길찾기'),
               onPressed: () {
-                if (kIsWeb) {
+                if (canOpenExternal) {
                   openExternal(uri);
                   return;
                 }

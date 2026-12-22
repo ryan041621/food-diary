@@ -5,6 +5,8 @@ import 'package:web/web.dart' as web;
 
 import 'store_position.dart';
 
+const canLocate = true;
+
 Future<StorePosition?> locateStore() async {
   final result = Completer<StorePosition?>();
   web.window.navigator.geolocation.getCurrentPosition(
