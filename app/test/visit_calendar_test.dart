@@ -68,7 +68,7 @@ void main() {
         await t.pumpAndSettle();
       }
 
-      expect(find.text('월 방문 3건 · 합계 · 1,500원 · 미입력 1건'), findsOneWidget);
+      expect(find.text('월 방문 3건 · 합계 1,500원 · 미입력 1건'), findsOneWidget);
       await tap('목록 검색');
       expect(find.text('결과 3건 · 1,500원'), findsOneWidget);
       await tap('모든 요일');
@@ -82,16 +82,31 @@ void main() {
       expect(find.text('최근순'), findsOneWidget);
       await t.tap(find.byTooltip('기간·금액 필터'));
       await t.pumpAndSettle();
-      await t.enterText(find.widgetWithText(TextField, '종료일'), '30');
-      await tap('적용');
-      expect(find.textContaining('29일 사이'), findsOneWidget);
-      await t.enterText(find.widgetWithText(TextField, '종료일'), '22');
+      await tap('기간 고르기');
+      for (final day in ['5', '22']) {
+        await t.tap(
+          find.descendant(
+            of: find.byType(DateRangePickerDialog),
+            matching: find.text(day),
+          ).first,
+        );
+        await t.pumpAndSettle();
+      }
+      await t.tap(
+        find.descendant(
+          of: find.byType(DateRangePickerDialog),
+          matching: find.text('적용'),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(find.text('2월 5일 ~ 22일'), findsOneWidget);
       await t.enterText(find.widgetWithText(TextField, '최대 금액'), '0');
       await tap('적용');
       expect(find.text('결과 1건 · 0원'), findsOneWidget);
+      expect(find.text('기간·금액 적용 중'), findsOneWidget);
       await tap('결제액 미입력만');
-      expect(find.text('22일 · Deli'), findsNothing);
-      expect(find.text('19일 · Cafe'), findsOneWidget);
+      expect(find.text('2024년 2월 22일 (목) · Deli'), findsNothing);
+      expect(find.text('2024년 2월 19일 (월) · Cafe'), findsOneWidget);
       await tap('지출 수정');
       await t.enterText(find.byType(TextField), '3500');
       await tap('지출 저장');
@@ -103,10 +118,10 @@ void main() {
       expect(find.text('결과 1건 · 3,500원'), findsOneWidget);
       await t.enterText(find.byType(TextField), 'caf');
       await t.pumpAndSettle();
-      await tap('19일 · Cafe');
-      expect(find.text('19일 · 방문 2건'), findsOneWidget);
+      await tap('2024년 2월 19일 (월) · Cafe');
+      expect(find.text('2024년 2월 19일 (월) · 방문 2건'), findsOneWidget);
       expect(find.text('일 합계 · 5,000원'), findsOneWidget);
-      expect(find.text('월 방문 3건 · 합계 · 5,000원 · 미입력 0건'), findsOneWidget);
+      expect(find.text('월 방문 3건 · 합계 5,000원'), findsOneWidget);
       expect(loads, 2);
     },
   );
@@ -201,12 +216,16 @@ void main() {
       await tester.pumpAndSettle();
       await tester.pageBack();
       await tester.pumpAndSettle();
-      expect(find.text('12일 · 방문 1건'), findsOneWidget);
+      expect(find.text('2024년 2월 12일 (월) · 방문 1건'), findsOneWidget);
+      expect(find.text('리뷰 쓰기'), findsOneWidget);
       expect(find.text('Soup'), findsNothing);
       expect(find.text('Salad'), findsNothing);
     },
   );
   testWidgets('leap day, same day visits and empty month', (tester) async {
+    tester.view.physicalSize = const Size(800, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     final api = DiaryApi(
       Uri.parse('https://worker.example'),
       MockClient((request) async {
@@ -244,16 +263,16 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('29일 · 방문 2건'), findsOneWidget);
+    expect(find.text('2024년 2월 29일 (목) · 방문 2건'), findsOneWidget);
     expect(find.text('0원'), findsOneWidget);
     expect(find.text('결제액 미입력'), findsOneWidget);
     await tester.tap(find.byTooltip('이전 기록일'));
     await tester.pumpAndSettle();
-    expect(find.text('1일 · 방문 1건'), findsOneWidget);
+    expect(find.text('2024년 2월 1일 (목) · 방문 1건'), findsOneWidget);
     await tester.tap(find.byTooltip('다음 기록일'));
     await tester.pumpAndSettle();
-    expect(find.text('29일 · 방문 2건'), findsOneWidget);
-    await tester.tap(find.text('2024-02'));
+    expect(find.text('2024년 2월 29일 (목) · 방문 2건'), findsOneWidget);
+    await tester.tap(find.text('2024년 2월'));
     await tester.pumpAndSettle();
     expect(find.text('방문 날짜로 이동'), findsOneWidget);
     Navigator.pop(tester.element(find.byType(DatePickerDialog)));
@@ -264,7 +283,7 @@ void main() {
     expect(find.text('Cafe'), findsNothing);
     await tester.tap(find.text('이전 달'));
     await tester.pumpAndSettle();
-    expect(find.text('2024-01'), findsOneWidget);
+    expect(find.text('2024년 1월'), findsOneWidget);
     expect(find.text('이 달에 저장한 방문이 없어요.'), findsOneWidget);
   });
 }

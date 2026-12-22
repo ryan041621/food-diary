@@ -74,9 +74,9 @@ void main() {
 
     await open(false);
     expect(find.text('대상 XP · 40'), findsOneWidget);
-    await tap('이의 신청');
+    await tap('이의 신청하기');
     await tester.enterText(find.byType(TextField), 'case');
-    await tap('확인');
+    await tap('보내기');
     expect(find.text('심사 대기 중'), findsOneWidget);
     await open(true);
     await tap('이의 수용');

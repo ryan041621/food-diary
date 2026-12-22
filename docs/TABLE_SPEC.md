@@ -2,7 +2,7 @@
 
 [설계 안내](data.md) · [관계도](ERD.md) · [테이블 명세](TABLE_SPEC.md) · [데이터 사전](DATA_DICTIONARY.md) · [변경 이력과 운영 상태](DB_CHANGELOG.md)
 
-저장소 SQL을 빈 로컬 DB에 적용한 `food_diary` 스키마입니다. 테이블 44개(열 263개), 외래키 69개, 뷰 5개(출력 열 13개)를 포함합니다.
+저장소 SQL을 빈 로컬 DB에 적용한 `food_diary` 스키마입니다. 테이블 44개(열 264개), 외래키 69개, 뷰 5개(출력 열 13개)를 포함합니다.
 
 > 운영 적용 대기분까지 포함합니다. 실제 반영 여부는 [변경 이력](DB_CHANGELOG.md)에서 확인하세요. [생성기](../scripts/db-docs.mjs)와 [용어 정의](../scripts/db-terms.mjs)를 수정한 뒤 `node scripts/db-docs.mjs`로 갱신합니다.
 
@@ -110,7 +110,7 @@ RLS 미사용
 
 ### reviews
 
-방문에서 먹은 메뉴 하나에 대한 사진 리뷰 · 테이블 · [열 15개](DATA_DICTIONARY.md#reviews) · 최초 정의 [core.sql](../db/core.sql)
+방문에서 먹은 메뉴 하나에 대한 사진 리뷰 · 테이블 · [열 16개](DATA_DICTIONARY.md#reviews) · 최초 정의 [core.sql](../db/core.sql)
 
 RLS 미사용
 
@@ -120,6 +120,7 @@ RLS 미사용
 - `FOREIGN KEY (hidden_by_report) REFERENCES reports(id)`
 - `FOREIGN KEY (menu_id, store_id) REFERENCES menus(id, store_id)`
 - `FOREIGN KEY (visit_id, member_id, store_id) REFERENCES visits(id, member_id, store_id)`
+- `CHECK ((((menu_id IS NULL) = (custom_menu IS NOT NULL)) AND ((custom_menu IS NULL) OR ((visibility = 'private'::text) AND ((length(TRIM(BOTH FROM custom_menu)) >= 1) AND (length(TRIM(BOTH FROM custom_menu)) <= 120))))))`
 - `CHECK ((length(body) <= 1000))`
 - `CHECK (((stars >= 1) AND (stars <= 5)))`
 - `CHECK ((visibility = ANY (ARRAY['public'::text, 'private'::text])))`
@@ -338,6 +339,7 @@ RLS 사용
 - 인덱스 `CREATE UNIQUE INDEX menu_moderator_key ON food_diary.menu_decisions USING btree (moderator_id, decision_key)`
 - 트리거 `CREATE TRIGGER credit_change AFTER INSERT ON food_diary.menu_decisions FOR EACH ROW EXECUTE FUNCTION credit_menu_change()`
 - 트리거 `CREATE TRIGGER credit_contributor AFTER INSERT ON food_diary.menu_decisions FOR EACH ROW WHEN (new.approved) EXECUTE FUNCTION credit_contributor()`
+- 트리거 `CREATE TRIGGER link_custom_reviews AFTER INSERT ON food_diary.menu_decisions FOR EACH ROW WHEN (new.approved) EXECUTE FUNCTION link_custom_reviews()`
 
 ### menu_votes
 

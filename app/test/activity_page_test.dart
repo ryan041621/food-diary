@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:food_diary/date_label.dart';
 import 'package:food_diary/activity_page.dart';
 import 'package:food_diary/diary_api.dart';
 import 'package:food_diary/diary_style.dart';
@@ -113,7 +114,7 @@ void main() {
         await t.pumpAndSettle();
         expect(find.text('고정한 분석'), findsOneWidget);
         await tap(t, '지출이 큰 날');
-        await tap(t, today);
+        await tap(t, dayLabel(today));
         expect(find.text('Shop1'), findsOneWidget);
         await t.tap(find.byType(Checkbox).first);
         await t.pumpAndSettle();
@@ -210,7 +211,7 @@ void main() {
       await t.tap(box);
       await t.pumpAndSettle();
     }
-    expect(find.text('선택 2건 · 4,000원 · 미입력 0건'), findsOneWidget);
+    expect(find.text('선택 2건 · 4,000원'), findsOneWidget);
     await tap(t, 'CSV 저장');
     expect(find.textContaining('· 방문 2건'), findsOneWidget);
     await tap(t, '취소');
@@ -276,7 +277,9 @@ void main() {
       expect(calls.where((m) => m == month).length, 1);
       expect(
         find.text(
-          '${iso(utcDay(today).subtract(const Duration(days: 89)))} ~ $today',
+          friendlyDates(
+            '${iso(utcDay(today).subtract(const Duration(days: 89)))} ~ $today',
+          ),
         ),
         findsOneWidget,
       );

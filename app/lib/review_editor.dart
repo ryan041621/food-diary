@@ -1,3 +1,5 @@
+import 'page_layout.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
@@ -132,6 +134,7 @@ class _ReviewEditorState extends State<ReviewEditor> {
             controller: body,
             enabled: !busy && !stale,
             maxLength: 1000,
+            buildCounter: lateCounter,
             maxLines: 4,
             decoration: const InputDecoration(labelText: '한줄평 수정'),
           ),

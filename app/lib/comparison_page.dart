@@ -1,4 +1,8 @@
+import 'page_layout.dart';
+import 'date_label.dart';
+import 'pinned_items.dart';
 import 'diary_navigation.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'activity_data.dart';
@@ -36,7 +40,9 @@ class ComparisonPage extends StatefulWidget {
     required this.data,
     required this.saved,
     required this.range,
+    this.member,
   });
+  final String? member;
   final DiaryApi api;
   final ActivityData data;
   final Set<String> saved;
@@ -48,7 +54,7 @@ class ComparisonPage extends StatefulWidget {
 class _ComparisonPageState extends State<ComparisonPage> {
   late final engine = Breakdown(widget.data, widget.saved);
   Comparison c = const Comparison(AxisKey.weekday, Measure.total);
-  final pins = <int>{};
+  late final pins = PinnedItems(widget.member, 'comparisons');
   int minimum = 1;
   String sort = '높은 순';
   ComparisonRow? base;
@@ -194,6 +200,10 @@ class _ComparisonPageState extends State<ComparisonPage> {
     });
     final peak = rows.fold<num>(0, (p, r) => (r.value ?? 0) > p ? r.value! : p);
     final metric = c.metric;
+    final pinned = pins.items
+        .map((id) => Comparison.fromId(int.tryParse(id) ?? 0))
+        .nonNulls
+        .toList();
     return Scaffold(
       bottomNavigationBar: const DetailNavigation(),
       appBar: AppBar(
@@ -203,13 +213,13 @@ class _ComparisonPageState extends State<ComparisonPage> {
             tooltip: '보고서 찾기',
             icon: const Icon(Icons.search),
             onPressed: () => pick(
-              '번호 또는 이름으로 찾기',
+              '이름으로 찾기',
               [
                 for (final a in AxisKey.values)
                   for (final m in Measure.values) Comparison(a, m),
               ],
               (r) => r.name,
-              (r) => '#${r.id}',
+              (r) => r.axis.hint,
               select,
             ),
           ),
@@ -231,13 +241,13 @@ class _ComparisonPageState extends State<ComparisonPage> {
                     padding: const EdgeInsets.all(12),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Text(widget.range),
+                      children: spaced([
+                        Text(friendlyDates(widget.range)),
                         Card(
                           child: Column(
                             children: [
                               ListTile(
-                                title: Text('#${c.id} · ${c.axis.label}'),
+                                title: Text(c.axis.label),
                                 subtitle: Text(c.axis.hint),
                                 trailing: const Icon(Icons.expand_more),
                                 onTap: () => pick(
@@ -295,36 +305,37 @@ class _ComparisonPageState extends State<ComparisonPage> {
                               child: Chip(label: Text('$minimum건 이상')),
                             ),
                             IconButton(
-                              tooltip: pins.contains(c.id)
+                              tooltip: pins.contains('${c.id}')
                                   ? '비교 고정 해제'
-                                  : '이 화면에 고정',
+                                  : '이 비교 고정',
                               onPressed: () => setState(() {
-                                if (!pins.add(c.id)) pins.remove(c.id);
+                                pins.toggle('${c.id}');
                               }),
                               icon: Icon(
-                                pins.contains(c.id)
+                                pins.contains('${c.id}')
                                     ? Icons.push_pin
                                     : Icons.push_pin_outlined,
                               ),
                             ),
                           ],
                         ),
-                        if (pins.isNotEmpty)
+                        if (pinned.isNotEmpty)
                           Wrap(
                             spacing: 6,
                             children: [
-                              for (final id in pins)
+                              for (final p in pinned)
                                 ActionChip(
-                                  label: Text(Comparison.fromId(id)!.name),
-                                  onPressed: () =>
-                                      select(Comparison.fromId(id)!),
+                                  label: Text(p.name),
+                                  onPressed: () => select(p),
                                 ),
                             ],
                           ),
                         if (base != null)
                           TextButton(
                             onPressed: () => setState(() => base = null),
-                            child: Text('비교 기준 해제 · ${base!.label}'),
+                            child: Text(
+                              '비교 기준 해제 · ${friendlyDates(base!.label)}',
+                            ),
                           ),
                         if (rows.isEmpty)
                           Text(
@@ -332,7 +343,7 @@ class _ComparisonPageState extends State<ComparisonPage> {
                                 ? '선택한 기간에 방문이 없어요.'
                                 : '최소 방문 수를 낮춰 보세요.',
                           ),
-                      ],
+                      ], 8),
                     ),
                   ),
                 ),
@@ -344,7 +355,9 @@ class _ComparisonPageState extends State<ComparisonPage> {
                       margin: const EdgeInsets.fromLTRB(12, 0, 12, 10),
                       child: ListTile(
                         onTap: () => open(r),
-                        title: Text('${r.label} · ${metric.format(v)}'),
+                        title: Text(
+                          '${friendlyDates(r.label)} · ${metric.format(v)}',
+                        ),
                         subtitle: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [

@@ -2,7 +2,7 @@
 
 [설계 안내](data.md) · [관계도](ERD.md) · [테이블 명세](TABLE_SPEC.md) · [데이터 사전](DATA_DICTIONARY.md) · [변경 이력과 운영 상태](DB_CHANGELOG.md)
 
-저장소 SQL을 빈 로컬 DB에 적용한 `food_diary` 스키마입니다. 테이블 44개(열 263개), 외래키 69개, 뷰 5개(출력 열 13개)를 포함합니다.
+저장소 SQL을 빈 로컬 DB에 적용한 `food_diary` 스키마입니다. 테이블 44개(열 264개), 외래키 69개, 뷰 5개(출력 열 13개)를 포함합니다.
 
 > 운영 적용 대기분까지 포함합니다. 실제 반영 여부는 [변경 이력](DB_CHANGELOG.md)에서 확인하세요. [생성기](../scripts/db-docs.mjs)와 [용어 정의](../scripts/db-terms.mjs)를 수정한 뒤 `node scripts/db-docs.mjs`로 갱신합니다.
 
@@ -117,7 +117,7 @@ PK는 기본키, FK는 외래키, UQ는 유일 제약에 참여하는 열입니�
 | `member_id` | `uuid` | NOT NULL | — | FK | 방문자이자 사진 소유자인 회원 ID |
 | `store_id` | `uuid` | NOT NULL | — | FK | 방문과 메뉴에 공통인 식당 ID |
 | `visit_id` | `uuid` | NOT NULL | — | FK | 방문 ID |
-| `menu_id` | `uuid` | NOT NULL | — | FK | 평가한 메뉴 ID |
+| `menu_id` | `uuid` | NULL 허용 | — | FK | 평가한 메뉴 ID · 승인 전 이름만 적은 비공개 리뷰는 NULL |
 | `food_asset_id` | `uuid` | NOT NULL | — | FK·UQ | 필수 음식 사진 ID · 재사용 불가 |
 | `stars` | `smallint` | NOT NULL | — | — | 별점 1–5점 |
 | `body` | `text` | NULL 허용 | — | — | 리뷰 본문 |
@@ -128,6 +128,7 @@ PK는 기본키, FK는 외래키, UQ는 유일 제약에 참여하는 열입니�
 | `hidden_at` | `timestamp with time zone` | NULL 허용 | — | — | 관리자 숨김 시각 |
 | `hidden_by_report` | `uuid` | NULL 허용 | — | FK | 숨김 근거가 된 신고 ID |
 | `public_since` | `timestamp with time zone` | NULL 허용 | — | — | 현재 공개 기간의 시작 시각 |
+| `custom_menu` | `text` | NULL 허용 | — | — | 승인 전 직접 적은 메뉴 이름 · 비공개 리뷰에만 저장 |
 
 ### saved_stores
 

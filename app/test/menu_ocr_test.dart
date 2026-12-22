@@ -99,6 +99,7 @@ void main() {
       expect(find.widgetWithText(TextField, '9000'), findsOneWidget);
       // 사용자가 메뉴판과 다르게 고친 값이 제안된다
       await tester.enterText(find.widgetWithText(TextField, '9000'), '9500');
+      await tester.pumpAndSettle();
       await press(tester, find.text('메뉴 제안'));
       expect(posts.single['candidate'], {'name': '김치찌개', 'priceKrw': 9500});
       expect(posts.single['menuBoardUploadIds'], hasLength(1));

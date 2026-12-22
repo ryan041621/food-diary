@@ -129,10 +129,10 @@ String storeLabel(List<Json> rows) => rows.first['storeName'] as String;
 String summary(List<Json> rows) => '${rows.length}건 · ${spend(rows)}';
 int span(List<Json> rows) =>
     utcDay(dayOf(rows.first)).difference(utcDay(dayOf(rows.last))).inDays;
-String dayLabel(Json r) => '${dayOf(r)} · ${r["storeName"]}';
+String visitTitle(Json r) => '${dayOf(r)} · ${r["storeName"]}';
 List<Finding> individual(Iterable<Json> rows) => [
   for (final r in rows)
-    Finding(dayLabel(r), spend([r]), [r], r['paidKrw'] as int? ?? 0),
+    Finding(visitTitle(r), spend([r]), [r], r['paidKrw'] as int? ?? 0),
 ];
 
 List<Report> reports(ActivityData data, Set<String> saved) {
@@ -660,7 +660,7 @@ List<Report> reports(ActivityData data, Set<String> saved) {
         (rs) => rs.length > 1,
         (rs) => rs.length,
         summary,
-      ).map((f) => Finding(dayLabel(f.rows.first), f.value, f.rows)).toList(),
+      ).map((f) => Finding(visitTitle(f.rows.first), f.value, f.rows)).toList(),
     ),
     Report(
       '같은 날 같은 식당 재방문',
@@ -670,7 +670,7 @@ List<Report> reports(ActivityData data, Set<String> saved) {
         (rs) => rs.length > 1,
         (rs) => rs.length,
         summary,
-      ).map((f) => Finding(dayLabel(f.rows.first), f.value, f.rows)).toList(),
+      ).map((f) => Finding(visitTitle(f.rows.first), f.value, f.rows)).toList(),
     ),
     Report(
       '0원 기록 점검',

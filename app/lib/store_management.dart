@@ -1,3 +1,5 @@
+import 'page_layout.dart';
+import 'date_label.dart';
 import 'diary_navigation.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -26,7 +28,9 @@ class _StoreManagementState extends State<StoreManagement> {
       address = TextEditingController();
   List<Json> results = [], history = [];
   Json? source, target;
-  String action = 'merge', key = requestKey(), message = '';
+  // Nothing is preselected: these changes cannot be undone from here.
+  String? action;
+  String key = requestKey(), message = '';
   bool busy = false;
 
   @override
@@ -74,6 +78,7 @@ class _StoreManagementState extends State<StoreManagement> {
   }
 
   void resetForm() {
+    action = null;
     source = null;
     target = null;
     results = [];
@@ -85,7 +90,8 @@ class _StoreManagementState extends State<StoreManagement> {
 
   String describe(Json item) => "${item['name']} · ${item['address']}";
   Future<void> submit() async {
-    if (reason.text.trim().isEmpty ||
+    if (action == null ||
+        reason.text.trim().isEmpty ||
         (action == 'move' && address.text.trim().isEmpty) ||
         (action == 'merge' && target == null)) {
       setState(() => message = '변경 내용과 검토 사유를 입력해 주세요.');
@@ -144,7 +150,7 @@ class _StoreManagementState extends State<StoreManagement> {
         constraints: const BoxConstraints(maxWidth: 520),
         child: ListView(
           padding: const EdgeInsets.all(16),
-          children: [
+          children: spaced([
             if (busy) const LinearProgressIndicator(),
             if (source != null) ...[
               Text(
@@ -194,11 +200,13 @@ class _StoreManagementState extends State<StoreManagement> {
                     ),
                 ],
               ),
+              if (action == null) const Text('어떤 변경인지 골라 주세요.'),
               if (action == 'move')
                 TextField(
                   controller: address,
                   enabled: !busy,
                   maxLength: 240,
+                  buildCounter: lateCounter,
                   decoration: const InputDecoration(labelText: '새 주소'),
                   onChanged: (_) => key = requestKey(),
                 ),
@@ -208,6 +216,7 @@ class _StoreManagementState extends State<StoreManagement> {
                 controller: query,
                 enabled: !busy,
                 maxLength: 120,
+                buildCounter: lateCounter,
                 onSubmitted: (_) => run(search),
                 decoration: InputDecoration(
                   labelText: source == null ? '식당 이름 또는 주소' : '남겨 둘 대표 식당 검색',
@@ -217,7 +226,11 @@ class _StoreManagementState extends State<StoreManagement> {
                 onPressed: busy ? null : () => run(search),
                 child: const Text('검색'),
               ),
-              if (widget.canAct && results.isEmpty && !busy && message.isEmpty)
+              if (widget.canAct &&
+                  source == null &&
+                  results.isEmpty &&
+                  !busy &&
+                  message.isEmpty)
                 const Text('일치하는 영업 중 식당이 없어요.'),
               for (final row in results)
                 ListTile(
@@ -241,11 +254,12 @@ class _StoreManagementState extends State<StoreManagement> {
               if (target != null) Text('대표 식당 · ${describe(target!)}'),
             ],
             if (message.isNotEmpty) Text(message),
-            if (source != null) ...[
+            if (source != null && action != null) ...[
               TextField(
                 controller: reason,
                 enabled: !busy,
                 maxLength: 500,
+                buildCounter: lateCounter,
                 onChanged: (_) => key = requestKey(),
                 decoration: const InputDecoration(labelText: '검토 사유'),
               ),
@@ -253,7 +267,7 @@ class _StoreManagementState extends State<StoreManagement> {
                 onPressed: busy ? null : submit,
                 child: const Text('변경 내용 확인'),
               ),
-            ] else ...[
+            ] else if (source == null) ...[
               const Divider(),
               const Text('최근 변경 내역'),
               if (history.isEmpty && !busy && message.isEmpty)
@@ -267,12 +281,12 @@ class _StoreManagementState extends State<StoreManagement> {
                       if (row['targetName'] != null)
                         "→ ${row['targetName']} · ${row['targetAddress']}",
                       row['reason'],
-                      "${row['reviewer']} · ${koreanDate(DateTime.parse(row['decidedAt'] as String))}",
+                      "${row['reviewer']} · ${dayLabel(koreanDate(DateTime.parse(row['decidedAt'] as String)))}",
                     ].join('\n'),
                   ),
                 ),
             ],
-          ],
+          ]),
         ),
       ),
     ),

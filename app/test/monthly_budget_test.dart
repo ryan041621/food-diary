@@ -125,6 +125,8 @@ void main() {
         expect(find.text('예산을 모두 사용했어요'), findsOneWidget);
         await tap('예산 변경');
         await tap('예산 해제');
+        await t.drag(find.byType(ListView), const Offset(0, 800));
+        await t.pumpAndSettle();
         expect(find.text(open), findsOneWidget);
         expect(amount, isNull);
         expect(writes, trial ? 0 : 5);

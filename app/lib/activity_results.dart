@@ -1,4 +1,6 @@
+import 'date_label.dart';
 import 'diary_navigation.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'activity_data.dart';
@@ -52,6 +54,7 @@ class _EvidenceListState extends State<EvidenceList> {
         .where(
           (r) => [
             dayOf(r),
+            dayLabel(dayOf(r)),
             r['storeName'] as String,
             ...reviewsOf(r).map(menuKey),
           ].any((s) => s.toLowerCase().contains(term)),
@@ -71,7 +74,7 @@ class _EvidenceListState extends State<EvidenceList> {
         : rows.where((r) => selected.contains(r['id'])).toList();
     return Scaffold(
       bottomNavigationBar: const DetailNavigation(),
-      appBar: AppBar(title: Text(widget.title)),
+      appBar: AppBar(title: Text(friendlyDates(widget.title))),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 600),
@@ -94,8 +97,10 @@ class _EvidenceListState extends State<EvidenceList> {
                         prefixIcon: Icon(Icons.search),
                       ),
                     ),
+                    const SizedBox(height: 10),
                     Wrap(
                       spacing: 6,
+                      runSpacing: 6,
                       children: [
                         for (final s in ['최근순', '오래된순', '결제액순', '식당순'])
                           ChoiceChip(
@@ -106,7 +111,7 @@ class _EvidenceListState extends State<EvidenceList> {
                       ],
                     ),
                     Text(
-                      '${selected.isEmpty ? "결과" : "선택"} ${summary(shown)} · 미입력 ${shown.length - amounts(shown).length}건',
+                      '${selected.isEmpty ? "결과" : "선택"} ${summary(shown)}${amounts(shown).length == shown.length || amounts(shown).isEmpty ? '' : ' · 미입력 ${shown.length - amounts(shown).length}건'}',
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     Wrap(
@@ -137,7 +142,7 @@ class _EvidenceListState extends State<EvidenceList> {
                     }),
                   ),
                   title: Text(r['storeName'] as String),
-                  subtitle: Text('${dayOf(r)} · ${spend([r])}'),
+                  subtitle: Text('${dayLabel(dayOf(r))} · ${spend([r])}'),
                   children: [
                     for (final m in reviewsOf(r))
                       ListTile(
@@ -208,7 +213,7 @@ class _ReportViewState extends State<ReportView> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      widget.range,
+                      friendlyDates(widget.range),
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     Text(widget.report.hint),
@@ -234,8 +239,8 @@ class _ReportViewState extends State<ReportView> {
                     foregroundColor: forest,
                     child: Text('$i'),
                   ),
-                  title: Text(f.name),
-                  subtitle: Text(f.value),
+                  title: Text(friendlyDates(f.name)),
+                  subtitle: Text(friendlyDates(f.value)),
                   trailing: f.rows.isEmpty
                       ? null
                       : const Icon(Icons.chevron_right),

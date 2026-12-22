@@ -219,11 +219,11 @@ void main() {
     }
 
     await tap(find.byTooltip('보고서 찾기'));
-    await t.enterText(find.byType(TextField), '1000');
+    await t.enterText(find.byType(TextField), '연속 기록 길이 별점 편차');
     await t.pumpAndSettle();
-    await tap(find.text('#1000'));
+    await tap(find.text('연속 기록 길이 · 별점 편차'));
     expect(find.text('별점 편차'), findsOneWidget);
-    await tap(find.byTooltip('이 화면에 고정'));
+    await tap(find.byTooltip('이 비교 고정'));
     await tap(find.byTooltip('보고서 찾기'));
     await t.enterText(find.byType(TextField), '주말 총 결제액');
     await t.pumpAndSettle();

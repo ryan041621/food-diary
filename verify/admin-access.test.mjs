@@ -12,7 +12,7 @@ test('QA-105 staff permissions through Worker and database', async t => {
   t.after(()=>db.close());
   await db.exec(`create role anon; create role authenticated; create schema auth;
     create function auth.uid() returns uuid language sql as $$select nullif(current_setting('test.subject'),'')::uuid$$;`);
-  for(const file of ['core','supabase-visits','register-store','menu-candidates','visit-calendar','rollout','phase2','photo-pilot','diary-update']){
+  for(const file of ['core','supabase-visits','register-store','menu-candidates','visit-calendar','rollout','phase2','photo-pilot','diary-update','review-tags','store-location-candidates','ui-improvements']){
     await db.exec(await readFile(new URL('../db/'+file+'.sql',import.meta.url),'utf8'));
   }
   const one=async(q,args=[])=>Object.values((await db.query(q,args)).rows[0])[0];
@@ -36,7 +36,7 @@ test('QA-105 staff permissions through Worker and database', async t => {
   const reportPath='reports/'+report+'/actions';
   const menuPath='menus/'+candidate;
   const storePath='store-submissions/'+submission;
-  const reads=['reports','appeals','stores','store-locations/'+store,'store-submissions','menus','revisits'];
+  const reads=['pending','reports','appeals','stores','store-locations/'+store,'store-submissions','menus','revisits'];
   const writes=[
     ['POST',reportPath,dismiss],
     ['POST','appeals/'+id()+'/actions',{...dismiss,action:'accept'}],

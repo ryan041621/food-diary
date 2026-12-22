@@ -197,8 +197,8 @@ void main() {
       if (state == 'no_location')
         expect(find.textContaining('식당 위치가 등록되면'), findsOneWidget);
       await tester.enterText(find.byType(TextField), 'draft');
-      await tester.ensureVisible(find.text('식당 메뉴 제안하기'));
-      await tester.tap(find.text('식당 메뉴 제안하기'));
+      await tester.ensureVisible(find.text('찾는 메뉴가 없어요'));
+      await tester.tap(find.text('찾는 메뉴가 없어요'));
       await tester.pumpAndSettle();
       expect(find.text('Cafe 메뉴'), findsOneWidget);
       await tester.pageBack();

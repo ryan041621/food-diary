@@ -1,3 +1,5 @@
+import 'page_layout.dart';
+import 'date_label.dart';
 import 'diary_navigation.dart';
 import 'registration_help.dart';
 
@@ -156,6 +158,7 @@ class _StoreRequestsState extends State<StoreRequests> {
         content: TextField(
           controller: reason,
           maxLength: 500,
+          buildCounter: lateCounter,
           decoration: const InputDecoration(labelText: '신청자에게 보일 검토 사유'),
         ),
         actions: [
@@ -283,6 +286,7 @@ class _StoreRequestsState extends State<StoreRequests> {
                   controller: fields[i],
                   enabled: !busy,
                   maxLength: [120, 240, 24, 24][i],
+                  buildCounter: lateCounter,
                   keyboardType: i < 2
                       ? TextInputType.text
                       : const TextInputType.numberWithOptions(
@@ -338,7 +342,7 @@ class _StoreRequestsState extends State<StoreRequests> {
                   if (row['reason'] != null) Text("검토 사유 · ${row['reason']}"),
                   if (row['decidedAt'] != null)
                     Text(
-                      "처리일 · ${koreanDate(DateTime.parse(row['decidedAt'] as String))}",
+                      "처리일 · ${dayLabel(koreanDate(DateTime.parse(row['decidedAt'] as String)))}",
                     ),
                   if (row['evidenceUploadId'] case final String id
                       when widget.admin) ...[

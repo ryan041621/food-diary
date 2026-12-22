@@ -1,3 +1,5 @@
+import 'date_label.dart';
+import 'page_layout.dart';
 import 'diary_navigation.dart';
 import 'region_picker.dart';
 import 'public_store.dart';
@@ -187,12 +189,24 @@ class _PublicFeedState extends State<PublicFeed> {
               ],
             ),
             subtitle: Text(
-              "${item['nickname']} · ${koreanDate(DateTime.parse(item['createdAt'] as String))}",
+              "${item['nickname']} · ${dayLabel(koreanDate(DateTime.parse(item['createdAt'] as String)))}",
             ),
             trailing: widget.viewer != null && item['memberId'] != widget.viewer
-                ? TextButton(
-                    onPressed: busy ? null : () => toggleBlock(item),
-                    child: const Text('차단'),
+                ? PopupMenuButton<String>(
+                    tooltip: '더보기',
+                    enabled: !busy,
+                    onSelected: (choice) => choice == 'block'
+                        ? toggleBlock(item)
+                        : reportContent(
+                            context,
+                            widget.api,
+                            'review',
+                            item['id'] as String,
+                          ),
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'report', child: Text('신고')),
+                      PopupMenuItem(value: 'block', child: Text('차단')),
+                    ],
                   )
                 : null,
           ),
@@ -201,7 +215,8 @@ class _PublicFeedState extends State<PublicFeed> {
             id: item['id'] as String,
             menuName: name,
             publicReview: true,
-            height: 220,
+            height: 260,
+            expandable: true,
           ),
           Padding(
             padding: const EdgeInsets.all(16),
@@ -231,11 +246,20 @@ class _PublicFeedState extends State<PublicFeed> {
                                 ),
                               ),
                             ),
-                      child: const Text('댓글'),
+                      child: Text(switch (item['commentCount']) {
+                        final int n when n > 0 => '댓글 $n',
+                        _ => '댓글',
+                      }),
                     ),
                     TextButton(
-                      onPressed: busy || widget.viewer == null
+                      onPressed: busy
                           ? null
+                          : widget.viewer == null
+                          ? () => ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('로그인하면 좋아요를 남길 수 있어요.'),
+                              ),
+                            )
                           : () => react(item, true),
                       child: Text(
                         "${item['liked'] == true ? '좋아요 취소' : '좋아요'} ${item['likeCount'] ?? 0}",
@@ -248,17 +272,6 @@ class _PublicFeedState extends State<PublicFeed> {
                         child: Text(
                           item['following'] == true ? '팔로우 취소' : '팔로우',
                         ),
-                      ),
-                      TextButton(
-                        onPressed: busy
-                            ? null
-                            : () => reportContent(
-                                context,
-                                widget.api,
-                                'review',
-                                item['id'] as String,
-                              ),
-                        child: const Text('신고'),
                       ),
                     ],
                   ],
@@ -305,11 +318,11 @@ class _PublicFeedState extends State<PublicFeed> {
                 child: TextField(
                   controller: query,
                   maxLength: 120,
+                  buildCounter: lateCounter,
                   enabled: !busy,
                   onSubmitted: (_) => load(),
                   decoration: InputDecoration(
                     labelText: '지역, 식당, 메뉴 또는 닉네임',
-                    counterText: '',
                     prefixIcon: IconButton(
                       tooltip: '동네 선택',
                       onPressed: busy ? null : selectNeighborhood,

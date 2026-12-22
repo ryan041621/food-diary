@@ -83,7 +83,12 @@ void main() {
         return;
       }
       await tap('Cafe');
-      if (mode == 'merge') await tap('Bistro');
+      // Nothing irreversible is chosen for the reviewer.
+      expect(find.text('변경 내용 확인'), findsNothing);
+      if (mode == 'merge') {
+        await tap('중복 병합');
+        await tap('Bistro');
+      }
       if (mode == 'close') await tap('폐업');
       if (mode == 'move') {
         await tap('주소 이전');

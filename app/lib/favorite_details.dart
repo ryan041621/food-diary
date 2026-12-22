@@ -1,3 +1,4 @@
+import 'page_layout.dart';
 import 'personal_map.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -6,7 +7,7 @@ import 'diary_api.dart';
 import 'naver_map.dart';
 import 'public_store.dart';
 
-const _plans = {'saved': '기본', 'want': '가고 싶어요', 'again': '다시 갈래요'};
+const _plans = {'saved': '미분류', 'want': '가고 싶어요', 'again': '다시 갈래요'};
 
 class FavoriteDetails extends StatefulWidget {
   const FavoriteDetails({
@@ -81,8 +82,8 @@ class _FavoriteDetailsState extends State<FavoriteDetails> {
       itemBuilder: (context, i) {
         if (i == 0)
           return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: spaced([
               Row(
                 children: [
                   Expanded(
@@ -128,7 +129,8 @@ class _FavoriteDetailsState extends State<FavoriteDetails> {
                     : '${ids.length}곳 · 식당을 누르면 정보를 볼 수 있어요.',
               ),
               if (loading) const LinearProgressIndicator(),
-            ],
+              const SizedBox(height: 6),
+            ]),
           );
         final id = ids[i - 1];
         final d = widget.details[id] as Json;
@@ -146,12 +148,13 @@ class _FavoriteDetailsState extends State<FavoriteDetails> {
                   [
                     if (d['active'] != true) '영업 종료 또는 이전',
                     d['address'],
-                    _plans[d['plan']],
+                    if (d['plan'] != 'saved') _plans[d['plan']],
                     if (d['tags'] != '') d['tags'],
                     if (d['note'] != '') d['note'],
                   ].join('\n'),
                 ),
-                if (d['active'] == true)
+                if (d['active'] == true) ...[
+                  const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
                     crossAxisAlignment: WrapCrossAlignment.center,
@@ -170,6 +173,7 @@ class _FavoriteDetailsState extends State<FavoriteDetails> {
                       NaverMapButton(d['name'] as String),
                     ],
                   ),
+                ],
               ],
             ),
             trailing: IconButton(
@@ -252,7 +256,7 @@ class _FavoriteEditorState extends State<_FavoriteEditor> {
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+        children: spaced([
           if (confirm)
             const Text('즐겨찾기에서 해제하면 분류와 태그, 개인 메모가 삭제돼요. 방문 기록은 유지돼요.')
           else ...[
@@ -273,6 +277,7 @@ class _FavoriteEditorState extends State<_FavoriteEditor> {
               controller: tags,
               enabled: !busy,
               maxLength: 100,
+              buildCounter: lateCounter,
               decoration: const InputDecoration(
                 labelText: '태그 (쉼표로 구분)',
                 hintText: '혼밥, 가족 모임',
@@ -282,13 +287,14 @@ class _FavoriteEditorState extends State<_FavoriteEditor> {
               controller: note,
               enabled: !busy,
               maxLength: 500,
+              buildCounter: lateCounter,
               maxLines: 3,
               decoration: const InputDecoration(labelText: '나만 보는 메모'),
             ),
           ],
           if (error != null) Text(error!),
           if (busy) const LinearProgressIndicator(),
-        ],
+        ]),
       ),
       actions: [
         if (stale)

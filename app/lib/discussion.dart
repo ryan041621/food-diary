@@ -1,3 +1,4 @@
+import 'page_layout.dart';
 import 'diary_navigation.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -82,6 +83,7 @@ class _ReportDialogState extends State<_ReportDialog> {
         enabled: !sending,
         onChanged: (_) => key = requestKey(),
         maxLength: 1000,
+        buildCounter: lateCounter,
         maxLines: 4,
         decoration: InputDecoration(labelText: '신고 사유', errorText: error),
       ),
@@ -265,6 +267,7 @@ class _DiscussionState extends State<Discussion> {
                           controller: draft,
                           enabled: loaded && !busy,
                           maxLength: 500,
+                          buildCounter: lateCounter,
                           maxLines: 2,
                           onChanged: (_) => key = requestKey(),
                           decoration: const InputDecoration(labelText: '댓글 쓰기'),

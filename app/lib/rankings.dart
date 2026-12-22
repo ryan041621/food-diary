@@ -1,3 +1,6 @@
+import 'date_label.dart';
+import 'page_layout.dart';
+import 'diary_style.dart';
 import 'diary_navigation.dart';
 import 'region_picker.dart';
 
@@ -107,7 +110,7 @@ class _RankingsState extends State<Rankings> {
           constraints: const BoxConstraints(maxWidth: 520),
           child: ListView(
             padding: const EdgeInsets.all(16),
-            children: [
+            children: spaced([
               const Text('공개 리뷰가 있는 인증 방문의 XP만 집계해요. 동점은 공동 순위예요.'),
               Wrap(
                 spacing: 6,
@@ -135,8 +138,8 @@ class _RankingsState extends State<Rankings> {
                     Expanded(
                       child: Text(
                         period == 'week'
-                            ? '${date(start)} ~ ${date(end)}'
-                            : date(start).substring(0, 7),
+                            ? '${dayLabel(date(start))} ~ ${dayLabel(date(end))}'
+                            : monthLabel(date(start).substring(0, 7)),
                         textAlign: TextAlign.center,
                       ),
                     ),
@@ -202,15 +205,27 @@ class _RankingsState extends State<Rankings> {
                       for (final row in rows)
                         ListTile(
                           selected: row == mine,
+                          selectedTileColor: mint,
+                          selectedColor: forest,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          leadingAndTrailingTextStyle: Theme.of(context)
+                              .textTheme
+                              .titleMedium,
                           leading: Text("${row['rank']}위"),
-                          title: Text(row['nickname'] as String),
+                          title: Text(
+                            row == mine
+                                ? '${row['nickname']} (나)'
+                                : row['nickname'] as String,
+                          ),
                           trailing: Text("${row['xp']} XP"),
                         ),
                     ],
                   );
                 },
               ),
-            ],
+            ]),
           ),
         ),
       ),

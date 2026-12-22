@@ -99,9 +99,12 @@ void main() {
       await open(null);
       expect(find.text('Clean · Good'), findsOneWidget);
       expect(find.text('차단'), findsNothing);
-      expect(find.text('Writer · 2026-12-12'), findsOneWidget);
+      expect(find.text('Writer · 12월 12일 (토)'), findsOneWidget);
       expect(find.text('Soup · ★ 5점'), findsOneWidget);
       expect(photos, 1);
+      await tap('좋아요 0');
+      expect(find.text('로그인하면 좋아요를 남길 수 있어요.'), findsOneWidget);
+      expect(reactions, isEmpty);
       await tester.enterText(find.byType(TextField), '서울 & 카페');
       await tester.tap(find.byTooltip('리뷰 검색'));
       await tester.pumpAndSettle();
@@ -123,6 +126,9 @@ void main() {
       expect(find.text('Reader'), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
+      expect(find.text('차단'), findsNothing);
+      await tester.tap(find.byTooltip('더보기'));
+      await tester.pumpAndSettle();
       await tap('신고');
       await tester.enterText(find.byType(TextField).last, 'spam');
       await tap('신고 접수');
@@ -131,6 +137,8 @@ void main() {
         'entityId': 'r',
         'reason': 'spam',
       });
+      await tester.tap(find.byTooltip('더보기'));
+      await tester.pumpAndSettle();
       await tap('차단');
       await tap('확인');
       expect(blocked, isTrue);

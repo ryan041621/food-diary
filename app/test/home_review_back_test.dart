@@ -72,7 +72,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.text('로그인'));
     await t.pumpAndSettle();
-    final tile = find.text('김치집 · 2026-12-13');
+    final tile = find.text('김치집 · 12월 13일 (일)');
     await t.scrollUntilVisible(
       tile,
       140,
@@ -117,9 +117,9 @@ void main() {
       t.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, '된장찌개')).selected,
       isTrue,
     );
-    await t.ensureVisible(find.text('식당 메뉴 제안하기'));
+    await t.ensureVisible(find.text('찾는 메뉴가 없어요'));
     await t.pumpAndSettle();
-    await t.tap(find.text('식당 메뉴 제안하기'));
+    await t.tap(find.text('찾는 메뉴가 없어요'));
     await t.pumpAndSettle();
     expect(find.text('김치집 메뉴'), findsOneWidget);
     await t.tap(find.text('홈'));

@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
+import 'page_layout.dart';
 
 class MenuQueue extends StatefulWidget {
   const MenuQueue({super.key, required this.api});
@@ -70,6 +71,7 @@ class _MenuQueueState extends State<MenuQueue> {
         content: TextField(
           controller: reason,
           maxLength: 500,
+          buildCounter: lateCounter,
           decoration: const InputDecoration(labelText: '검토 사유 (필수)'),
         ),
         actions: [
@@ -102,44 +104,46 @@ class _MenuQueueState extends State<MenuQueue> {
         ),
       ],
     ),
-    body: ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        if (busy) const LinearProgressIndicator(),
-        if (message.isNotEmpty) Text(message),
-        if (items.isEmpty && !busy && message.isEmpty)
-          const Text('검토할 메뉴가 없어요.'),
-        for (final item in items)
-          ExpansionTile(
-            key: ValueKey(item['id']),
-            title: Text("${item['storeName']} · ${item['name']}"),
-            subtitle: Text(
-              "${item['address']}\n${item['priceKrw'] == null ? '가격 미입력' : "${won(item['priceKrw'])}"} · 동의 ${item['agreements']} · 이견 ${item['disagreements']}",
-            ),
-            children: [
-              if ((item['storeState'] ?? 'active') != 'active')
-                const Text('이전·병합·폐업 처리된 식당으로 반려만 가능합니다.'),
-              for (final id in item['boardIds'] as List)
-                BoardPreview(
-                  key: ValueKey(id),
-                  api: widget.api,
-                  id: id as String,
-                ),
-              Wrap(
-                children: [
-                  for (final approve in [
-                    false,
-                    if ((item['storeState'] ?? 'active') == 'active') true,
-                  ])
-                    TextButton(
-                      onPressed: busy ? null : () => decide(item, approve),
-                      child: Text(approve ? '승인' : '반려'),
-                    ),
-                ],
+    body: PageWidth(
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          if (busy) const LinearProgressIndicator(),
+          if (message.isNotEmpty) Text(message),
+          if (items.isEmpty && !busy && message.isEmpty)
+            const Text('검토할 메뉴가 없어요.'),
+          for (final item in items)
+            ExpansionTile(
+              key: ValueKey(item['id']),
+              title: Text("${item['storeName']} · ${item['name']}"),
+              subtitle: Text(
+                "${item['address']}\n${item['priceKrw'] == null ? '가격 미입력' : "${won(item['priceKrw'])}"} · 동의 ${item['agreements']} · 이견 ${item['disagreements']}",
               ),
-            ],
-          ),
-      ],
+              children: [
+                if ((item['storeState'] ?? 'active') != 'active')
+                  const Text('이전·병합·폐업 처리된 식당으로 반려만 가능합니다.'),
+                for (final id in item['boardIds'] as List)
+                  BoardPreview(
+                    key: ValueKey(id),
+                    api: widget.api,
+                    id: id as String,
+                  ),
+                Wrap(
+                  children: [
+                    for (final approve in [
+                      false,
+                      if ((item['storeState'] ?? 'active') == 'active') true,
+                    ])
+                      TextButton(
+                        onPressed: busy ? null : () => decide(item, approve),
+                        child: Text(approve ? '승인' : '반려'),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+        ],
+      ),
     ),
   );
 }

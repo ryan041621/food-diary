@@ -76,7 +76,7 @@ void main() {
       expect(uri.hasQuery, isFalse);
       expect(paymentLabel(0), '0원');
       expect(paymentLabel(null), '결제액 미입력');
-      expect(visitLabel(' A   B ', '2026-12-17'), 'A B · 2026-12-17');
+      expect(visitLabel(' A   B ', '2026-12-17'), 'A B · 12월 17일 (목)');
     },
   );
   testWidgets('only the newest registered-store response is selectable', (
@@ -283,7 +283,7 @@ void main() {
       await t.tap(find.text('로그인'));
       await t.pumpAndSettle();
       expect(find.text('관리 도구'), findsNothing);
-      expect(find.text('방문 날짜 · 2025-01-01'), findsOneWidget);
+      expect(find.text('방문 날짜 · 2025년 1월 1일 (수)'), findsOneWidget);
       expect(find.text('저장할 금액 · 12,000원'), findsOneWidget);
       expect(find.text('이 탭에 임시저장됨 · 방문 저장 전'), findsOneWidget);
       await t.tap(find.text('XP · 배지 · 미션 접기'));

@@ -62,10 +62,10 @@ void main() {
         ),
       );
       await t.pumpAndSettle();
-      expect(find.text('3일 · 방문 1건'), findsOneWidget);
+      expect(find.text('12월 3일 (목) · 방문 1건'), findsOneWidget);
       await t.tap(find.text('목록 검색'));
       await t.pumpAndSettle();
-      expect(find.text('3일 · Cafe'), findsOneWidget);
+      expect(find.text('12월 3일 (목) · Cafe'), findsOneWidget);
     },
   );
 }

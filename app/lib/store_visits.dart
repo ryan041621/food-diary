@@ -1,3 +1,5 @@
+import 'date_label.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
@@ -77,7 +79,9 @@ class _HistoryState extends State<_History> with AutomaticKeepAliveClientMixin {
         if (records.cursor > 0 || !records.more) ...[
           if (records.more)
             Text(
-              '${records.months[records.cursor - 1]} – ${records.months.first} 기준',
+              friendlyDates(
+                '${records.months[records.cursor - 1]} – ${records.months.first} 기준',
+              ),
             ),
           widget.body(records.rows, !records.more),
         ],
@@ -128,7 +132,7 @@ class StoreVisits extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '방문 ${visits.length}회 · 최근 ${visits.first["recordedDate"]}',
+                    '방문 ${visits.length}회 · 최근 ${dayLabel(visits.first["recordedDate"] as String)}',
                   ),
                   Text(
                     access.hideCosts()
@@ -174,7 +178,7 @@ class StoreVisits extends StatelessWidget {
                                       overflow: TextOverflow.ellipsis,
                                     ),
                                     Text(
-                                      '${reviews[i].date} · ★ ${r["stars"]}',
+                                      '${dayLabel(reviews[i].date as String)} · ★ ${r["stars"]}',
                                       style: Theme.of(context)
                                           .textTheme
                                           .bodySmall,
@@ -256,7 +260,7 @@ class _FrequentStoresState extends State<FrequentStores> {
                 ListTile(
                   title: Text(displayStoreName(s.value.first['storeName'])),
                   subtitle: Text(
-                    '방문 ${s.value.length}회 · 최근 ${s.value.first["recordedDate"]}',
+                    '방문 ${s.value.length}회 · 최근 ${dayLabel(s.value.first["recordedDate"] as String)}',
                   ),
                   trailing: const Icon(Icons.edit_outlined),
                   onTap: choosing ? null : () => choose(s.key),
@@ -319,7 +323,7 @@ class PastMenus extends StatelessWidget {
               children: [
                 for (final e in prior.entries)
                   ActionChip(
-                    label: Text('${e.key} · ${e.value}'),
+                    label: Text('${e.key} · ${dayLabel(e.value)}'),
                     onPressed: onPick == null
                         ? null
                         : () => onPick!(
