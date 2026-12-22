@@ -135,6 +135,14 @@ export const terms = {
     latitude: '식당 위도(도)',
     longitude: '식당 경도(도)',
   }},
+  store_location_candidates: {group: '식당과 지역', purpose: '바로 등록 때 회원이 지도에서 확인한 식당 위치 후보(위치 인증에는 쓰지 않음)', fields: {
+    store_id: '대상 식당 ID',
+    author: '후보를 남긴 회원 ID(검토 화면에 공개하지 않음)',
+    latitude: '후보 위도(도, 국내 범위)',
+    longitude: '후보 경도(도, 국내 범위)',
+    from_public: '공공데이터 좌표에서 시작했는지 여부',
+    created_at: '후보 저장·갱신 시각',
+  }},
   location_history: {group: '식당과 지역', purpose: '식당 위치 검토 버전마다 남긴 근거', fields: {
     store_id: '식당 ID',
     version: '식당별 위치 검토 버전',

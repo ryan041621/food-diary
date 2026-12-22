@@ -1,5 +1,11 @@
 # 운영 반영과 사용자 확인 목록
 
+## DEV-095 바로 등록 위치 후보 적용
+
+1. 새 Worker와 웹 앱을 먼저 배포합니다. SQL 적용 전에는 지도에서 확인한 좌표를 받아도 Worker가 좌표 없이 기존 등록으로 처리합니다.
+2. Supabase SQL Editor에서 [store-location-candidates.sql](../db/store-location-candidates.sql) 전체만 한 번 실행합니다. 새 표 `store_location_candidates`, 함수 `food_diary_register_store_at`, 위치 검토 함수 `food_diary_location`(후보 표시 추가)을 한 트랜잭션으로 반영하고 PostgREST 스키마를 갱신합니다. 다시 실행해도 기존 후보는 유지됩니다.
+3. [QA-131-TC07](acceptance.md#qa-131)을 확인합니다. 복귀가 필요하면 Worker를 이전 버전으로 돌리고, 새 함수·표를 지운 뒤 [location-review.sql](../db/location-review.sql)의 `food_diary_location` 정의만 다시 실행합니다.
+
 ## DEV-092 평가 태그 적용
 
 1. 기존 사진 시범 기능과 방문 인증이 적용된 프로젝트에서 새 Worker와 웹 앱을 먼저 배포합니다. 이전 DB에서는 태그 없이 리뷰를 저장할 수 있습니다.

@@ -251,6 +251,26 @@ class _StoreLocationState extends State<StoreLocation> {
               if (locationHint != null)
                 Semantics(liveRegion: true, child: Text(locationHint!)),
             ],
+            // DEV-095: a member's map-confirmed point from direct registration, never applied automatically.
+            if (current?['candidate'] case final Json candidate
+                when candidate['latitude'] is num && candidate['longitude'] is num) ...[
+              Text(
+                "회원이 지도에서 확인한 위치 후보 ${candidate['count'] ?? 1}건 · 최근 "
+                "${(candidate['latitude'] as num).toStringAsFixed(6)}, ${(candidate['longitude'] as num).toStringAsFixed(6)}"
+                "${candidate['fromPublic'] == true ? ' (공공데이터 위치에서 시작)' : ''}",
+              ),
+              TextButton(
+                onPressed: busy
+                    ? null
+                    : () => setState(() {
+                        fields['latitude']!.text = (candidate['latitude'] as num).toStringAsFixed(6);
+                        fields['longitude']!.text = (candidate['longitude'] as num).toStringAsFixed(6);
+                        validation = null;
+                        locationHint = '후보 위치를 채웠어요. 아직 저장되지 않았어요. 지도에서 대조하고 확인 근거를 적어 주세요.';
+                      }),
+                child: const Text('후보 위치로 좌표 채우기'),
+              ),
+            ],
             if (current?['reason'] case final String previous)
               Text('이전 확인 근거 · $previous'),
             if (suggested) const Text('등록 주소에서 지역을 채웠어요. 빠진 읍면동은 직접 확인해 주세요.'),

@@ -165,4 +165,51 @@ void main() {
       expect(find.text('재방문 인정'), findsNothing);
     },
   );
+  testWidgets('a member location candidate fills coordinates only on request', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(800, 1600);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    final api = DiaryApi(
+      Uri.parse('https://worker.example'),
+      MockClient((req) async {
+        expect(req.method, 'GET');
+        return http.Response(
+          jsonEncode({
+            'version': 0,
+            'candidate': {
+              'latitude': 37.47612,
+              'longitude': 126.89771,
+              'fromPublic': true,
+              'count': 2,
+            },
+          }),
+          200,
+        );
+      }),
+    );
+    await t.pumpWidget(
+      MaterialApp(
+        home: StoreLocation(
+          api: api,
+          store: const {'id': 'a', 'name': 'Cafe', 'address': 'Here'},
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    String value(String label) => t
+        .widget<TextField>(find.widgetWithText(TextField, label))
+        .controller!
+        .text;
+    expect(value('위도'), isEmpty);
+    expect(find.textContaining('위치 후보 2건'), findsOneWidget);
+    expect(find.textContaining('공공데이터 위치에서 시작'), findsOneWidget);
+    await t.tap(find.text('후보 위치로 좌표 채우기'));
+    await t.pumpAndSettle();
+    expect(value('위도'), '37.476120');
+    expect(value('경도'), '126.897710');
+    expect(find.textContaining('아직 저장되지 않았어요'), findsOneWidget);
+  });
 }

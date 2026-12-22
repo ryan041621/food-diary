@@ -380,6 +380,16 @@ export default {
         return error(400, 'VALIDATION_ERROR', '식당 이름과 주소를 확인해 주세요.');
       }
       payload = {name_input:name, address_input:address};
+      // DEV-095: a map-confirmed point is kept only as a location candidate for review.
+      const {lat, lng, fromPublic} = data;
+      if (lat !== undefined || lng !== undefined || fromPublic !== undefined) {
+        if (![lat,lng].every(v => typeof v === 'number' && Number.isFinite(v))
+          || lat < 33 || lat > 39 || lng < 124 || lng > 132 || typeof fromPublic !== 'boolean') {
+          return error(400, 'VALIDATION_ERROR', '식당 위치를 지도에서 다시 선택해 주세요.');
+        }
+        rpc = 'food_diary_register_store_at';
+        payload = {...payload, lat_input:lat, lng_input:lng, public_input:fromPublic};
+      }
     }
     if (mapStores) {
       if (new URL(request.url).search) return error(400,'INVALID_QUERY','검색 조건은 기기에서만 적용해요.');
@@ -557,11 +567,18 @@ export default {
       if (read) rpc = 'food_diary_visit';
       const signedPilot=pilot && (verify || saveReview || submitMenu || (expense && payload.proof_input));
       if(signedPilot && rpc!=='food_diary_save_tagged_review')rpc=rpc.replace('food_diary_','food_diary_pilot_');
-      const response = await fetch(new URL('/rest/v1/rpc/' + rpc, project.origin), {
+      const call = () => fetch(new URL('/rest/v1/rpc/' + rpc, project.origin), {
         method:'POST', redirect:'manual',
         headers:{...(authorization ? {authorization} : {}),...(signedPilot?{'x-diary-pilot':env.DIARY_PILOT_TOKEN}:{}), apikey:env.SUPABASE_PUBLISHABLE_KEY, 'content-type':'application/json'},
         body:JSON.stringify(payload),
       });
+      let response = await call();
+      if (register && rpc === 'food_diary_register_store_at' && response.status === 404) {
+        // Before store-location-candidates.sql is applied, register without the candidate.
+        rpc = 'food_diary_register_store';
+        payload = {name_input:payload.name_input, address_input:payload.address_input};
+        response = await call();
+      }
       if ((capture || verify) && response.status===409)
         return error(409,'CAPTURE_CONFLICT','오늘 방문과 식당 위치 등록 여부를 확인해 주세요.');
       if ((capture || verify) && response.status===404)

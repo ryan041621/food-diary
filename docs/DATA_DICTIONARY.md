@@ -2,7 +2,7 @@
 
 [설계 안내](data.md) · [관계도](ERD.md) · [테이블 명세](TABLE_SPEC.md) · [데이터 사전](DATA_DICTIONARY.md) · [변경 이력과 운영 상태](DB_CHANGELOG.md)
 
-저장소 SQL을 빈 로컬 DB에 적용한 `food_diary` 스키마입니다. 테이블 43개(열 257개), 외래키 67개, 뷰 5개(출력 열 13개)를 포함합니다.
+저장소 SQL을 빈 로컬 DB에 적용한 `food_diary` 스키마입니다. 테이블 44개(열 263개), 외래키 69개, 뷰 5개(출력 열 13개)를 포함합니다.
 
 > 운영 적용 대기분까지 포함합니다. 실제 반영 여부는 [변경 이력](DB_CHANGELOG.md)에서 확인하세요. [생성기](../scripts/db-docs.mjs)와 [용어 정의](../scripts/db-terms.mjs)를 수정한 뒤 `node scripts/db-docs.mjs`로 갱신합니다.
 
@@ -215,6 +215,19 @@ PK는 기본키, FK는 외래키, UQ는 유일 제약에 참여하는 열입니�
 | `reason` | `text` | NOT NULL | — | — | 결정 사유 |
 | `request_key` | `text` | NOT NULL | — | UQ | 처리 재시도 식별 키 |
 | `decided_at` | `timestamp with time zone` | NOT NULL | `now()` | — | 결정 시각 |
+
+### store_location_candidates
+
+[store_location_candidates](TABLE_SPEC.md#store_location_candidates) · 바로 등록 때 회원이 지도에서 확인한 식당 위치 후보(위치 인증에는 쓰지 않음)
+
+| 열 | SQL 타입 | NULL 조건 | 기본값 또는 생성 방식 | 키 | 의미 |
+|---|---|---|---|---|---|
+| `store_id` | `uuid` | NOT NULL | — | PK·FK | 대상 식당 ID |
+| `author` | `uuid` | NOT NULL | — | PK·FK | 후보를 남긴 회원 ID(검토 화면에 공개하지 않음) |
+| `latitude` | `double precision` | NOT NULL | — | — | 후보 위도(도, 국내 범위) |
+| `longitude` | `double precision` | NOT NULL | — | — | 후보 경도(도, 국내 범위) |
+| `from_public` | `boolean` | NOT NULL | `false` | — | 공공데이터 좌표에서 시작했는지 여부 |
+| `created_at` | `timestamp with time zone` | NOT NULL | `now()` | — | 후보 저장·갱신 시각 |
 
 ### store_locations
 

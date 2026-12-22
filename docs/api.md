@@ -153,6 +153,8 @@ Authorization: Bearer <사용자 액세스 토큰>
 
 월별 `GET /v1/visits?month=YYYY-MM`의 각 방문에는 작성자 전용 `reviews` 배열이 있습니다. 항목은 menuName, stars, foodUploadId로 제한합니다. 연결된 활성 리뷰가 없는 사진은 비공개 GET에서도 404를 반환합니다. 사진 업로드 직후 리뷰를 저장하기 전의 미리보기에는 앱 메모리의 이미지를 사용합니다.
 
+`POST /v1/stores`(DEV-095)는 선택값 `lat`·`lng`(국내 범위 33–39, 124–132)·`fromPublic`을 셋 다 보내거나 모두 생략합니다. 보내면 `food_diary_register_store_at`으로 등록하고 지도에서 확인한 좌표를 위치 후보로만 저장해 `locationCandidate: true`를 돌려줍니다. 후보는 위치 인증·주변 검색에 쓰지 않으며 관리자 `GET /v1/admin/store-locations/{storeId}`의 `candidate`(최근 좌표·후보 수, 작성자 제외)에서 확인합니다. 후보 SQL 적용 전 404면 Worker가 좌표 없이 기존 등록으로 처리합니다.
+
 `GET /v1/stores/{id}/menus`의 storeAverage와 메뉴별 average는 삭제되지 않은 공개 리뷰의 평균입니다. 평가가 없으면 null이며 앱은 0점으로 표시하지 않습니다.
 
 ### 성장 기록

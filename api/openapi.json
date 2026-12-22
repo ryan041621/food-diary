@@ -1809,6 +1809,32 @@
               "string",
               "null"
             ]
+          },
+          "candidate": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "회원이 바로 등록 때 지도에서 확인한 최근 위치 후보와 후보 수. 작성자는 포함하지 않음",
+            "properties": {
+              "latitude": {
+                "type": "number"
+              },
+              "longitude": {
+                "type": "number"
+              },
+              "fromPublic": {
+                "type": "boolean"
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "count": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
           }
         },
         "required": [
@@ -7615,6 +7641,10 @@
                     },
                     "address": {
                       "type": "string"
+                    },
+                    "locationCandidate": {
+                      "type": "boolean",
+                      "description": "위치 후보를 저장했으면 true. 후보 SQL 적용 전이면 없음"
                     }
                   },
                   "required": [
@@ -7683,6 +7713,22 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 240
+                  },
+                  "lat": {
+                    "type": "number",
+                    "minimum": 33,
+                    "maximum": 39,
+                    "description": "지도에서 확인한 식당 위도. lng·fromPublic과 함께 보내며 위치 후보로만 저장(DEV-095)"
+                  },
+                  "lng": {
+                    "type": "number",
+                    "minimum": 124,
+                    "maximum": 132,
+                    "description": "지도에서 확인한 식당 경도"
+                  },
+                  "fromPublic": {
+                    "type": "boolean",
+                    "description": "공공데이터 좌표에서 시작한 핀인지 여부"
                   }
                 },
                 "required": [
