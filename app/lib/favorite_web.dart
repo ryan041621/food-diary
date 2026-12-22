@@ -17,3 +17,6 @@ void writeSession(String key, String? value) {
     web.window.sessionStorage.setItem(key, value);
   }
 }
+
+// localStorage는 바로 읽을 수 있어 미리 준비할 것이 없다.
+Future<void> loadSaved() async {}

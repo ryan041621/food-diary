@@ -1,5 +1,6 @@
 import 'diary_navigation.dart';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
@@ -97,7 +98,7 @@ class _NearbyState extends State<Nearby> {
         !(here.latitude.abs() <= 90 && here.longitude.abs() <= 180)) {
       setState(() {
         busy = false;
-        error = '위치를 확인할 수 없어요. 브라우저 위치 권한을 확인하거나 동네 이름으로 검색해 주세요.';
+        error = '위치를 확인할 수 없어요. ${kIsWeb ? '브라우저' : '앱의'} 위치 권한을 확인하거나 동네 이름으로 검색해 주세요.';
       });
       return;
     }

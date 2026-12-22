@@ -64,6 +64,18 @@ sequenceDiagram
 | 식당 위치 검토 | [핀 선택](../app/lib/store_map_picker.dart)은 검토할 식당의 좌표를 정합니다. 권한을 가진 검토자가 확정하면 위치와 [검토 이력](../db/location-review.sql)이 기록됩니다. |
 | 현장 방문 인증 | 촬영 동의 후 좌표·정확도를 서버에 보내 판정합니다. [보안 문서](SECURITY.md)에서 위치와 로그의 취급 범위를 확인합니다. |
 
+## 안드로이드 설치형 앱
+
+DEV-099 · 스토어에는 올리지 않은 시험 설치용입니다. [같은 화면 코드](../app/lib)를 [안드로이드 프로젝트](../app/android)로 빌드하고 운영 Worker와 Supabase Auth를 그대로 호출합니다. 기기 기능만 웹과 다릅니다. [확인 결과](acceptance.md#android-설치형-앱)
+
+| 기능 | 웹 | 안드로이드 앱 |
+|---|---|---|
+| 촬영 | 브라우저 카메라 | [기기 카메라 앱](../app/lib/capture_stub.dart). 원본은 변환 후 앱 임시 폴더에서 삭제 |
+| 위치 | 브라우저 위치 | [기기 위치](../app/lib/store_position_stub.dart). 사용할 때만 권한 요청 |
+| 지도 | 격리한 iframe의 naver-map.html | [WebView](../app/lib/naver_frame_stub.dart)에서 운영 주소의 같은 페이지를 같은 방식으로 격리 |
+| 외부 링크 | 새 탭 | [네이버 지도 앱 또는 브라우저](../app/lib/external_stub.dart) |
+| CSV | 내려받기 | [저장할 위치 선택 창](../app/android/app/src/main/kotlin/io/github/ryan041621/food_diary/MainActivity.kt) |
+
 ## 개발과 운영의 차이
 
 `npm run dev`의 [로컬 API](../worker/local-api.mjs)와 [로컬 DB](../worker/local-db.mjs)는 개발용입니다. 자동 검사에서는 빈 PGlite, 모의 계정 및 Worker를 사용합니다. 운영 반영은 [배포 기록](../PROGRESS.md), [DB 적용 상태](DB_CHANGELOG.md), [실기기 검증](../BACKLOG.md#2-sql-및-휴대폰-확인-대기)을 따로 확인합니다.

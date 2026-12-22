@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
@@ -21,7 +20,7 @@ Widget naverSourceLink(String label, String raw) {
       raw.contains('\\')) {
     return const SizedBox.shrink();
   }
-  return kIsWeb
+  return canOpenExternal
       ? TextButton(
           onPressed: () => openExternal(uri),
           child: ExternalLabel('$label · ${uri.host}'),

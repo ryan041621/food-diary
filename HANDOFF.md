@@ -26,6 +26,7 @@
 - **이전 배포 (2026-12-22) · DEV-096** — 가입 화면 만 14세 이상 확인·약관 동의와 앱 안 문서 열람(운영 `174d0fd0`, 코드 `c8b5adc`). 운영자 이름·문의 이메일은 [legal-info.json](docs/legal-info.json)만 고치면 됩니다. 1년 지난 기록 정기 삭제는 DEV-097로 [운영에 적용](docs/rollout.md#dev-097-정기-삭제-적용)했습니다(매일 04:30, 대상 0건). 구글 로그인은 [첫 로그인 동의까지 준비](docs/google-login.md)하고 Ryan 요청으로 다음에 진행(버튼 꺼짐, DEV-098 미배포).
 - **이전 배포 (2026-12-22) · DEV-095** — 바로 등록의 지도 확인 위치를 후보로 저장(운영 `8ebb317e`). 운영 SQL [store-location-candidates.sql](db/store-location-candidates.sql)은 12-22 적용 확인, 백업 schemaFiles에 추가. 남은 확인은 회원 화면 [QA-131-TC07](docs/acceptance.md#qa-131).
 - **최근 배포 (2026-12-22) · DEV-094 후속** — 운영은 사진 시범이라 ‘새 식당 등록’이 바로 등록 양식을 열어 공공데이터 찾기 버튼이 없었습니다. 바로 등록 양식에도 붙여 이름·주소를 채우고, 운영 `111ca69a`에서 회원 화면으로 [QA-130-TC06·07](docs/acceptance.md#qa-130)을 확인했습니다. 바로 등록은 좌표를 저장하지 않습니다.
+- **최근 작업 (2026-12-22) · DEV-099** — [안드로이드 설치형 앱](docs/acceptance.md#android-설치형-앱)을 빌드하고 가상 기기에서 확인했습니다. 실제 휴대폰 확인(QA-106-TC07)이 남았고 스토어 제출은 보류입니다.
 - **다음 작업** — [QA-108](BACKLOG.md#1-다음-독립-작업). 매일 백업은 [food-diary-backups](https://github.com/ryan041621/food-diary-backups) Actions에서 돌고 12-21 첫 실행 성공. 운영 QA는 사용자가 Chrome에서 로그인해 주면 Claude in Chrome으로 진행할 수 있습니다.
 - **확인 대기** — [평가 태그 SQL](docs/DB_CHANGELOG.md)은 12월 18일 사용자 실행 완료 보고를 받았습니다. 재실행 없이 휴대폰 [QA-126 식당 등록](docs/acceptance.md#qa-126)·[QA-127 뒤로가기](docs/acceptance.md#qa-127) 및 QA-107·125·117·123·124를 [한 번에 확인](BACKLOG.md#2-sql-및-휴대폰-확인-대기)합니다. 소셜 로그인 3종은 설정 대기입니다.
 

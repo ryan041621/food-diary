@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import 'naver_result.dart';
@@ -28,7 +27,7 @@ class NaverMapButton extends StatelessWidget {
       icon: const Icon(Icons.map_outlined),
       label: const ExternalLabel('네이버 지도에서 검색'),
       onPressed: () {
-        if (kIsWeb) {
+        if (canOpenExternal) {
           openExternal(uri);
         } else {
           showDialog<void>(
