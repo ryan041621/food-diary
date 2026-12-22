@@ -1,3 +1,5 @@
+import 'date_label.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
@@ -176,7 +178,7 @@ class _BudgetDialogState extends State<_BudgetDialog> {
     canPop: !busy,
     child: AlertDialog(
       scrollable: true,
-      title: Text('${widget.month} 식비 예산'),
+      title: Text('${monthLabel(widget.month)} 식비 예산'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,

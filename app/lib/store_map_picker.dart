@@ -1,3 +1,5 @@
+import 'page_layout.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
@@ -226,10 +228,10 @@ class _PickerState extends State<_Picker> {
       enabled: !searching,
       textInputAction: TextInputAction.search,
       maxLength: 120,
+      buildCounter: lateCounter,
       onSubmitted: (_) => search(),
       decoration: InputDecoration(
         labelText: '네이버 지역 검색 · 상호 또는 주소',
-        counterText: '',
         suffixIcon: IconButton(
           tooltip: '위치 검색',
           icon: const Icon(Icons.search),

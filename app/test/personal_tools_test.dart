@@ -94,12 +94,12 @@ void main() {
       await tap('목록 검색');
       expect(find.text('월 전체 · 결제액 미입력 2건 · 리뷰 미작성 2건'), findsOneWidget);
       await tap('리뷰 미작성만');
-      expect(find.text('1일 · A'), findsOneWidget);
-      expect(find.text('1일 · C'), findsNothing);
+      expect(find.text('2024년 2월 1일 (목) · A'), findsOneWidget);
+      expect(find.text('2024년 2월 1일 (목) · C'), findsNothing);
       await tap('결제액 미입력만');
-      expect(find.text('1일 · A'), findsNothing);
+      expect(find.text('2024년 2월 1일 (목) · A'), findsNothing);
       await tap('CSV 저장');
-      expect(find.text('2024-02 · 방문 1건'), findsOneWidget);
+      expect(find.text('2024년 2월 · 방문 1건'), findsOneWidget);
       await tap('취소');
       await t.tap(find.byTooltip('리뷰 작성'));
       await t.pumpAndSettle();

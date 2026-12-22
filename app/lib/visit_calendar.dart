@@ -1,3 +1,4 @@
+import 'date_label.dart';
 import 'entry_tools.dart';
 import 'diary_style.dart';
 import 'visit_filters.dart';
@@ -157,22 +158,24 @@ class _VisitCalendarState extends State<VisitCalendar> {
                         '결과 ${matches.length}건 · ${matches.isEmpty ? "합계 없음" : total(matches)}',
                       ),
                     ),
-                    IconButton(
-                      tooltip: '기간·금액 필터',
-                      onPressed: filter,
-                      icon: Icon(
-                        filters.active
-                            ? Icons.filter_alt
-                            : Icons.filter_alt_outlined,
-                      ),
-                    ),
                     ExportVisits(month: monthText, rows: matches),
                   ],
                 ),
               ),
               Wrap(
                 spacing: 6,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
+                  FilterChip(
+                    tooltip: '기간·금액 필터',
+                    avatar: filters.active
+                        ? null
+                        : const Icon(Icons.filter_alt_outlined, size: 18),
+                    label: Text(filters.active ? '기간·금액 적용 중' : '기간·금액'),
+                    selected: filters.active,
+                    onSelected: (_) => filter(),
+                  ),
                   VisitOrder(order, (o) => setState(() => order = o)),
                   PopupMenuButton<String>(
                     tooltip: '요일 선택',
@@ -266,12 +269,15 @@ class _VisitCalendarState extends State<VisitCalendar> {
             itemCount: matches.length,
             itemBuilder: (context, i) {
               final v = matches[i];
-              final date = DateTime.parse(v['recordedDate'] as String);
+              final day = v['recordedDate'] as String;
+              final date = DateTime.parse(day);
               final menus = objects(v['reviews'] ?? [])
                   .map((r) => r['menuName'])
                   .join(' · ');
               return ListTile(
-                title: Text("${date.day}일 · ${displayStoreName(v['storeName'])}"),
+                title: Text(
+                  "${dayLabel(day)} · ${displayStoreName(v['storeName'])}",
+                ),
                 subtitle: Text(
                   [
                     if (menus.isNotEmpty) menus,
@@ -415,7 +421,7 @@ class _VisitCalendarState extends State<VisitCalendar> {
                       child: TextButton(
                         onPressed: jump,
                         child: Text(
-                          monthText,
+                          monthLabel(monthText),
                           style: Theme.of(context).textTheme.titleLarge,
                         ),
                       ),
@@ -569,7 +575,15 @@ class _VisitCalendarState extends State<VisitCalendar> {
                               borderRadius: BorderRadius.circular(16),
                             ),
                             child: Text(
-                              "월 방문 ${items.length}건 · 합계 · ${total(items)} · 미입력 ${items.where((v) => v['paidKrw'] == null).length}건",
+                              [
+                                '월 방문 ${items.length}건',
+                                items.any((v) => v['paidKrw'] != null)
+                                    ? '합계 ${total(items)}'
+                                    : '결제액 미입력',
+                                if (items.any((v) => v['paidKrw'] != null) &&
+                                    items.any((v) => v['paidKrw'] == null))
+                                  "미입력 ${items.where((v) => v['paidKrw'] == null).length}건",
+                              ].join(' · '),
                               style: const TextStyle(
                                 color: ink,
                                 fontWeight: FontWeight.w700,
@@ -591,7 +605,7 @@ class _VisitCalendarState extends State<VisitCalendar> {
                               ),
                               Expanded(
                                 child: Text(
-                                  '$day일 · 방문 ${visits.length}건',
+                                  '${dayLabel(visits.first['recordedDate'] as String)} · 방문 ${visits.length}건',
                                   textAlign: TextAlign.center,
                                   style: Theme.of(context).textTheme.titleLarge,
                                 ),
@@ -607,16 +621,57 @@ class _VisitCalendarState extends State<VisitCalendar> {
                           ),
                         if (visits.length > 1) Text('일 합계 · ${total(visits)}'),
                         for (final visit in visits) ...[
-                          ListTile(
+                          const SizedBox(height: 10),
+                          InkWell(
+                            borderRadius: BorderRadius.circular(12),
                             onTap: widget.api.reviewsEnabled
                                 ? () => openReviews(visit)
                                 : () => edit(visit),
-                            title: Text(displayStoreName(visit['storeName'])),
-                            subtitle: TextButton(
-                              onPressed: () => edit(visit),
-                              child: const Text('내 지출 수정'),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 6,
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      displayStoreName(visit['storeName']),
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleMedium,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Text(
+                                    paymentLabel(visit['paidKrw']),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium,
+                                  ),
+                                ],
+                              ),
                             ),
-                            trailing: Text(paymentLabel(visit['paidKrw'])),
+                          ),
+                          Wrap(
+                            spacing: 4,
+                            children: [
+                              if (widget.api.reviewsEnabled &&
+                                  unreviewed(visit))
+                                TextButton.icon(
+                                  icon: const Icon(
+                                    Icons.rate_review_outlined,
+                                    size: 18,
+                                  ),
+                                  label: const Text('리뷰 쓰기'),
+                                  onPressed: () => openReviews(visit),
+                                ),
+                              TextButton(
+                                onPressed: () => edit(visit),
+                                child: const Text('내 지출 수정'),
+                              ),
+                            ],
                           ),
                           if (widget.api.reviewsEnabled)
                             for (final review in objects(

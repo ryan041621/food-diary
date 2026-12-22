@@ -54,11 +54,11 @@ void main() {
       expect(find.text('4,000원 · 미입력 3건'), findsOneWidget);
       await t.tap(find.text('선택한 달까지 6개월 지출'));
       await t.pumpAndSettle();
-      expect(find.text('2025-12 · 0원'), findsOneWidget);
-      expect(find.text('2025-11 · 금액 미입력'), findsOneWidget);
-      expect(find.text('2025-10 · 방문 없음'), findsOneWidget);
-      expect(find.textContaining('2025-07'), findsNothing);
-      await t.tap(find.text('2025-12 · 0원'));
+      expect(find.text('2025년 12월 · 0원'), findsOneWidget);
+      expect(find.text('2025년 11월 · 금액 미입력'), findsOneWidget);
+      expect(find.text('2025년 10월 · 방문 없음'), findsOneWidget);
+      expect(find.textContaining('2025년 7월'), findsNothing);
+      await t.tap(find.text('2025년 12월 · 0원'));
       await t.pumpAndSettle();
       expect(selected, -1);
     },

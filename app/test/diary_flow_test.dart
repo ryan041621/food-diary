@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:food_diary/date_label.dart';
 import 'package:food_diary/diary_api.dart';
 import 'package:food_diary/hosted_visits.dart';
 import 'package:food_diary/legal_page.dart';
@@ -246,17 +247,17 @@ void main() {
       final next = find.widgetWithText(TextField, '다른 식당 검색');
       expect(t.widget<TextField>(next).controller!.text, isEmpty);
       await tap(t, '같은 식당 재방문');
-      expect(find.textContaining('선택한 식당 · Cafe'), findsOneWidget);
+      expect(find.byTooltip('식당 정보 및 공유'), findsOneWidget);
       expect(t.widget<TextField>(amount).controller!.text, isEmpty);
       expect(find.text('방금 저장한 방문 열기'), findsNothing);
-      expect(find.text('방문 날짜 · $today'), findsOneWidget);
+      expect(find.text('방문 날짜 · ${dayLabel(today)}'), findsOneWidget);
       expect(saves, 1);
       await tap(t, '새 방문 저장');
       await t.enterText(next, 'Bakery');
       await t.testTextInput.receiveAction(TextInputAction.search);
       await t.pumpAndSettle();
       await tap(t, 'Bread');
-      expect(find.textContaining('선택한 식당 · Bread'), findsOneWidget);
+      expect(find.text('Bread'), findsOneWidget);
       expect(t.widget<TextField>(amount).controller!.text, isEmpty);
       expect(saves, 2);
       expect(keys.whereType<String>(), hasLength(2));
@@ -379,15 +380,15 @@ void main() {
         expect(writes, [
           {'name': 'My Cafe', 'address': 'City'},
         ]);
-        expect(find.textContaining('선택한 식당 · My Cafe'), findsOneWidget);
+        expect(find.text('My Cafe'), findsOneWidget);
       }
-      expect(searches, mode == 'direct' ? 2 : 1);
+      expect(searches, {'direct': 3, 'review': 2}[mode] ?? 1);
       if (mode == 'direct') {
         await t.binding.handlePopRoute();
         await t.pumpAndSettle();
         expect(find.text('푸드다이어리를 나갈까요?'), findsOneWidget);
         await tap(t, '계속 작성');
-        expect(find.textContaining('선택한 식당 · My Cafe'), findsOneWidget);
+        expect(find.text('My Cafe'), findsOneWidget);
       }
     });
   }

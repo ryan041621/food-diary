@@ -51,6 +51,7 @@ void main() {
       await tester.pumpWidget(MaterialApp(home: HostedVisits(api: api)));
       Future<void> tap(String text) async {
         await tester.ensureVisible(find.text(text));
+        await tester.pumpAndSettle();
         await tester.tap(find.text(text));
         await tester.pumpAndSettle();
       }

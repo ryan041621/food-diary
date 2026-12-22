@@ -156,7 +156,7 @@ void main() {
       await t.tap(find.text('Cafe'));
       await t.pumpAndSettle();
       expect(find.text('이 달 합계 12,500원'), findsOneWidget);
-      expect(find.text('2026-01-02'), findsNWidgets(2));
+      expect(find.text('1월 2일 (금)'), findsNWidgets(2));
       await t.ensureVisible(find.text('Cafe'));
       await t.pumpAndSettle();
       await t.tap(find.text('Cafe'));
@@ -169,7 +169,7 @@ void main() {
       expect(find.text('★ 4.0'), findsOneWidget);
       await t.tap(find.text('Soup'));
       await t.pumpAndSettle();
-      expect(find.text('2026-01-03'), findsOneWidget);
+      expect(find.text('1월 3일 (토)'), findsOneWidget);
       expect(find.text('★ 3'), findsOneWidget);
       await t.ensureVisible(find.text('별점순'));
       await t.tap(find.text('별점순'));

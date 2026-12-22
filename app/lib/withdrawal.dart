@@ -1,3 +1,5 @@
+import 'page_layout.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
@@ -93,7 +95,7 @@ class _WithdrawalState extends State<Withdrawal> {
           constraints: const BoxConstraints(maxWidth: 480),
           child: ListView(
             padding: const EdgeInsets.all(24),
-            children: [
+            children: spaced([
               const Text(
                 '탈퇴하면 계정 접근이 차단되고 프로필, 방문 기록, 결제액, 리뷰와 댓글이 삭제됩니다. 되돌릴 수 없습니다.',
               ),
@@ -151,7 +153,7 @@ class _WithdrawalState extends State<Withdrawal> {
                 onPressed: busy ? null : () => Navigator.pop(context, false),
                 child: const Text('취소'),
               ),
-            ],
+            ]),
           ),
         ),
       ),

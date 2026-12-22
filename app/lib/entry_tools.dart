@@ -13,6 +13,7 @@ int? parsePayment(String raw) {
 
 Future<int?> splitPayment(BuildContext context, String amount) {
   var total = parsePayment(amount), people = 2;
+  var touched = amount.trim().isNotEmpty;
   return showDialog<int>(
     context: context,
     builder: (ctx) => StatefulBuilder(
@@ -30,8 +31,12 @@ Future<int?> splitPayment(BuildContext context, String amount) {
                 initialValue: amount,
                 keyboardType: TextInputType.number,
                 decoration: const InputDecoration(labelText: '전체 결제액'),
-                onChanged: (s) => update(() => total = parsePayment(s)),
+                onChanged: (s) => update(() {
+                  touched = true;
+                  total = parsePayment(s);
+                }),
               ),
+              const SizedBox(height: 12),
               TextFormField(
                 initialValue: '2',
                 keyboardType: TextInputType.number,
@@ -39,8 +44,11 @@ Future<int?> splitPayment(BuildContext context, String amount) {
                 onChanged: (s) =>
                     update(() => people = int.tryParse(s, radix: 10) ?? 0),
               ),
+              const SizedBox(height: 12),
               Text(
-                !valid
+                !touched
+                    ? '전체 결제액을 입력하면 한 사람 몫을 계산해요.'
+                    : !valid
                     ? '총액과 인원 수(2~999명)를 확인해 주세요.'
                     : extra == 0
                     ? '모두 ${won(share)}씩 내요.'

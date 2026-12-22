@@ -1,3 +1,6 @@
+import 'page_layout.dart';
+import 'date_label.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'activity_data.dart';
@@ -32,9 +35,29 @@ class _ActivityStreaksState extends State<ActivityStreaks> {
         ? runs(data.dates.map(iso).where((d) => !active.contains(d)))
         : streaks;
     final week = data.dates.reversed.take(7).toList().reversed;
+    Widget period(Run r) => ListTile(
+      title: Text(
+        r.length == 1
+            ? dayLabel(iso(r.start))
+            : '${dayLabel(iso(r.start))} ~ ${dayLabel(iso(r.end))}',
+      ),
+      subtitle: Text(
+        '${r.length}일${!gaps && r.length > 1 && r.length == best ? " · 최장" : ""}',
+      ),
+      onTap: () => widget.open(
+        '${r.length}일 구간',
+        data.rows
+            .where(
+              (v) =>
+                  dayOf(v).compareTo(iso(r.start)) >= 0 &&
+                  dayOf(v).compareTo(iso(r.end)) <= 0,
+            )
+            .toList(),
+      ),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
+      children: spaced([
         const SectionTitle(Icons.local_fire_department_outlined, '연속 기록'),
         Wrap(
           spacing: 5,
@@ -127,7 +150,7 @@ class _ActivityStreaksState extends State<ActivityStreaks> {
         for (final month in data.dates.map(ym).toSet().toList().reversed)
           ExpansionTile(
             key: PageStorageKey(month),
-            title: Text(month),
+            title: Text(monthLabel(month)),
             subtitle: Text(
               '${active.where((s) => s.startsWith(month)).length}일 달성',
             ),
@@ -189,25 +212,16 @@ class _ActivityStreaksState extends State<ActivityStreaks> {
           value: gaps,
           onChanged: (v) => setState(() => gaps = v),
         ),
-        for (final r in periods.reversed)
-          ListTile(
-            title: Text('${iso(r.start)} ~ ${iso(r.end)}'),
-            subtitle: Text(
-              '${r.length}일${!gaps && r.length == best ? " · 최장" : ""}',
-            ),
-            onTap: () => widget.open(
-              '${r.length}일 구간',
-              data.rows
-                  .where(
-                    (v) =>
-                        dayOf(v).compareTo(iso(r.start)) >= 0 &&
-                        dayOf(v).compareTo(iso(r.end)) <= 0,
-                  )
-                  .toList(),
-            ),
+        for (final r in periods.reversed.where((r) => r.length > 1)) period(r),
+        if (periods.where((r) => r.length == 1).toList().reversed.toList()
+            case final single when single.isNotEmpty)
+          ExpansionTile(
+            key: PageStorageKey('single-$mode-$gaps'),
+            title: Text('하루짜리 구간 ${single.length}개'),
+            children: [for (final r in single) period(r)],
           ),
         if (periods.isEmpty) const Text('이 조건에 해당하는 구간이 없어요.'),
-      ],
+      ], 8),
     );
   }
 }

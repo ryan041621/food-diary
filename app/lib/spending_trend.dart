@@ -1,3 +1,5 @@
+import 'date_label.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
@@ -42,7 +44,9 @@ class SpendingTrend extends StatelessWidget {
       key: ValueKey(month),
       tilePadding: EdgeInsets.zero,
       title: Text('선택한 달까지 ${series.length}개월 지출'),
-      subtitle: Text('${count == 0 ? "입력액 없음" : won(sum)} · 미입력 $missing건'),
+      subtitle: Text(
+        '${count == 0 ? "입력액 없음" : won(sum)}${missing == 0 ? '' : ' · 미입력 $missing건'}',
+      ),
       children: [
         const Text('입력한 금액만 합산해요. 다른 달을 누르면 그 달의 통계가 열려요.'),
         for (final (index, m) in series.indexed)
@@ -50,7 +54,7 @@ class SpendingTrend extends StatelessWidget {
             contentPadding: EdgeInsets.zero,
             onTap: index == 0 ? null : () => onSelect(-index),
             title: Text(
-              '${m.label} · ${m.visits == 0
+              '${monthLabel(m.label)} · ${m.visits == 0
                   ? "방문 없음"
                   : m.count == 0
                   ? "금액 미입력"
@@ -61,11 +65,13 @@ class SpendingTrend extends StatelessWidget {
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('방문 ${m.visits}건 · 미입력 ${m.visits - m.count}건'),
+                      Text(
+                        '방문 ${m.visits}건${m.count == 0 || m.count == m.visits ? '' : ' · 미입력 ${m.visits - m.count}건'}',
+                      ),
                       if (m.count > 0)
                         LinearProgressIndicator(
                           value: peak == 0 ? 0 : m.sum / peak,
-                          semanticsLabel: '최대 월 지출 대비 ${m.label}',
+                          semanticsLabel: '최대 월 지출 대비 ${monthLabel(m.label)}',
                         ),
                     ],
                   ),

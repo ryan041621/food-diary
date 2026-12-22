@@ -1,3 +1,5 @@
+import 'date_label.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
@@ -27,7 +29,7 @@ class PersonalMapButton extends StatelessWidget {
   Widget build(BuildContext context) {
     if (names.isEmpty) return const SizedBox.shrink();
     final title = visits == null ? '즐겨찾기 지도' : '방문 식당 지도';
-    return FilledButton.icon(
+    return OutlinedButton.icon(
       icon: const Icon(Icons.map_outlined),
       label: Text(title),
       onPressed: () => Navigator.push<void>(
@@ -132,7 +134,8 @@ class _PersonalMapState extends State<_PersonalMap> {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        if (widget.source.period case final period?) Text(period),
+        if (widget.source.period case final period?)
+          Text(friendlyDates(period)),
         if (snapshot.hasError) ...[
           const Text('지도 위치를 불러오지 못했어요. 식당 목록은 계속 볼 수 있어요.'),
           TextButton(

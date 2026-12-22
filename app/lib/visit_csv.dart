@@ -1,3 +1,4 @@
+import 'date_label.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
@@ -48,7 +49,7 @@ class ExportVisits extends StatelessWidget {
             context: context,
             builder: (ctx) => AlertDialog(
               scrollable: true,
-              title: Text('$month · 방문 ${rows.length}건'),
+              title: Text('${friendlyDates(month)} · 방문 ${rows.length}건'),
               content: const Text(
                 '현재 검색 결과의 방문일, 식당명, 결제액, 리뷰 수, 메뉴와 별점을 이 기기에 저장해요. 사진과 메모는 포함하지 않아요. 공용 기기에서는 파일 관리에 주의해 주세요.',
               ),

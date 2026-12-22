@@ -1,3 +1,5 @@
+import 'date_label.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
@@ -57,7 +59,7 @@ class _MealAlbumState extends State<MealAlbum> {
                         overflow: TextOverflow.ellipsis,
                       ),
                       subtitle: Text(
-                        "${visit['recordedDate']} · ${visit['storeName']}",
+                        "${dayLabel(visit['recordedDate'] as String)} · ${visit['storeName']}",
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -129,8 +131,10 @@ class _MealAlbumState extends State<MealAlbum> {
                           ),
                   ),
                 ),
+                const SizedBox(height: 10),
                 Wrap(
                   spacing: 6,
+                  runSpacing: 6,
                   children: [
                     PopupMenuButton<String>(
                       tooltip: '사진 정렬',
@@ -185,7 +189,7 @@ class _MealAlbumState extends State<MealAlbum> {
               final (:visit, :review) = photos[index];
               final menu = review['menuName'] as String;
               final id = review['foodUploadId'] as String;
-              final day = (visit['recordedDate'] as String).substring(8);
+              final day = dayLabel(visit['recordedDate'] as String);
               return Material(
                 key: ValueKey(id),
                 color: Colors.white,
@@ -232,7 +236,7 @@ class _MealAlbumState extends State<MealAlbum> {
                                 children: [
                                   Expanded(
                                     child: Text(
-                                      "$day일 · ★ ${review['stars']}",
+                                      "$day · ★ ${review['stars']}",
                                       style: const TextStyle(color: forest),
                                     ),
                                   ),

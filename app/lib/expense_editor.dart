@@ -1,3 +1,4 @@
+import 'date_label.dart';
 import 'diary_navigation.dart';
 
 import 'dart:typed_data';
@@ -192,7 +193,7 @@ class _ExpenseEditorState extends State<ExpenseEditor> {
                       children: [
                         if (visit != null) ...[
                           Text(
-                            "${visit!['storeName']} · ${visit!['recordedDate']}",
+                            "${visit!['storeName']} · ${dayLabel(visit!['recordedDate'] as String)}",
                             style: Theme.of(context).textTheme.titleMedium,
                           ),
                           if (visit!.containsKey('canMove'))

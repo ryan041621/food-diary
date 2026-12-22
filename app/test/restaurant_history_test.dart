@@ -104,7 +104,7 @@ void main() {
         findsOneWidget,
       );
       await tap('방문 식당 지도');
-      expect(find.text('2026-01 – 2026-03'), findsOneWidget);
+      expect(find.text('2026년 1월 – 2026년 3월'), findsOneWidget);
       expect(find.text('전체 1곳 · 위치 확인 0곳'), findsOneWidget);
       expect(find.textContaining('방문 3회'), findsOneWidget);
       expect(find.textContaining('지도에 표시할 식당이 아직'), findsOneWidget);
@@ -113,7 +113,7 @@ void main() {
       expect(find.text('soup'), findsOneWidget);
       await tap('Cafe');
       expect(reads, 0);
-      await tap('2026-03-01 · 1,000원');
+      await tap('3월 1일 (일) · 1,000원');
       expect(find.text('private'), findsOneWidget);
       expect(reads, 1);
       await tap('다시 방문 기록하기');

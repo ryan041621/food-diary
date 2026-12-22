@@ -283,7 +283,7 @@ void main() {
       await t.tap(find.text('로그인'));
       await t.pumpAndSettle();
       expect(find.text('관리 도구'), findsNothing);
-      expect(find.text('방문 날짜 · 2025-01-01'), findsOneWidget);
+      expect(find.text('방문 날짜 · 2025년 1월 1일 (수)'), findsOneWidget);
       expect(find.text('저장할 금액 · 12,000원'), findsOneWidget);
       expect(find.text('이 탭에 임시저장됨 · 방문 저장 전'), findsOneWidget);
       await t.tap(find.text('XP · 배지 · 미션 접기'));

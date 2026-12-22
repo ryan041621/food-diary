@@ -1,3 +1,5 @@
+import 'date_label.dart';
+import 'pinned_items.dart';
 import 'diary_navigation.dart';
 import 'comparison_page.dart';
 
@@ -38,9 +40,16 @@ class _ActivityPageState extends State<ActivityPage> {
   ActivityData? data;
   String? pending;
   bool failed = false, refreshHistory = false;
-  final pinned = <String>{};
+  late final pinned = PinnedItems(widget.profile['id'] as String?, 'reports');
   final search = TextEditingController();
   int request = 0;
+  late final presets = [
+    ('이번 달', DateTime.utc(today.year, today.month)),
+    for (final n in [7, 30, 90, 365])
+      ('$n일', today.subtract(Duration(days: n - 1))),
+  ];
+  String? get preset =>
+      end != today ? null : presets.where((p) => p.$2 == start).firstOrNull?.$1;
   String get range => '${iso(start)} ~ ${iso(end)}';
   @override
   void initState() {
@@ -158,7 +167,7 @@ class _ActivityPageState extends State<ActivityPage> {
     String totals(List<Json> ms) {
       final count = sum(ms.map((m) => m['visitCount'] as int)),
           paid = sum(ms.map((m) => m['withAmount'] as int));
-      return '방문 $count회 · ${paid == 0 ? "입력액 없음" : won(sum(amounts(ms)))} · 미입력 ${count - paid}건';
+      return '방문 $count회 · ${paid == 0 ? "입력액 없음" : won(sum(amounts(ms)))}${paid == 0 || paid == count ? '' : ' · 미입력 ${count - paid}건'}';
     }
 
     final completed = a.rows
@@ -216,13 +225,14 @@ class _ActivityPageState extends State<ActivityPage> {
                   Text(totals(months)),
                   if (months.isNotEmpty)
                     Text(
-                      '첫 기록 월 ${months.last["month"]} · 최근 ${months.first["month"]}',
+                      '첫 기록 ${monthLabel(months.last["month"] as String)} · 최근 ${monthLabel(months.first["month"] as String)}',
                     ),
                 ],
               ),
             ),
           ),
         ),
+        const SizedBox(height: 10),
         Wrap(
           spacing: 6,
           runSpacing: 6,
@@ -279,7 +289,7 @@ class _ActivityPageState extends State<ActivityPage> {
           }.where((i) => i <= a.rows.length))
             ListTile(
               title: Text('기간 내 $i번째 방문일'),
-              subtitle: Text(dayOf(a.rows[a.rows.length - i])),
+              subtitle: Text(dayLabel(dayOf(a.rows[a.rows.length - i]))),
               onTap: () {
                 final key = dayOf(a.rows[a.rows.length - i]);
                 open(key, a.days[key]!);
@@ -305,7 +315,7 @@ class _ActivityPageState extends State<ActivityPage> {
               ),
               for (final m in e.value)
                 ListTile(
-                  title: Text(m['month'] as String),
+                  title: Text(monthLabel(m['month'] as String)),
                   subtitle: Text(totals([m])),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () {
@@ -337,7 +347,7 @@ class _ActivityPageState extends State<ActivityPage> {
           pinned.contains(r.title) ? Icons.push_pin : Icons.push_pin_outlined,
         ),
         onPressed: () => setState(() {
-          if (!pinned.add(r.title)) pinned.remove(r.title);
+          pinned.toggle(r.title);
         }),
       ),
     );
@@ -363,6 +373,7 @@ class _ActivityPageState extends State<ActivityPage> {
                   ),
           ),
         ),
+        const SizedBox(height: 10),
         OutlinedButton.icon(
           onPressed: () => push(
             ComparisonPage(
@@ -370,6 +381,7 @@ class _ActivityPageState extends State<ActivityPage> {
               data: a,
               saved: widget.saved,
               range: range,
+              member: widget.profile['id'] as String?,
             ),
           ),
           icon: const Icon(Icons.bar_chart),
@@ -379,14 +391,14 @@ class _ActivityPageState extends State<ActivityPage> {
           Text('검색 결과 ${filtered.length}개'),
           for (final r in filtered) tile(r),
         ] else ...[
-          if (pinned.isNotEmpty) ...[
+          if (pinned.items.isNotEmpty) ...[
             const SectionTitle(Icons.push_pin_outlined, '고정한 분석'),
             for (final r in items.where((r) => pinned.contains(r.title)))
               tile(r),
           ],
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 12),
-            child: Text('핀을 눌러 자주 보는 분석을 이 화면에 고정하세요. 내 활동을 닫으면 초기화돼요.'),
+            child: Text('핀을 눌러 자주 보는 분석을 이 화면에 고정하세요. 고정한 분석은 이 기기에 남아요.'),
           ),
           for (final (i, title) in topics.indexed)
             Card(
@@ -461,31 +473,27 @@ class _ActivityPageState extends State<ActivityPage> {
                       OutlinedButton.icon(
                         onPressed: pick,
                         icon: const Icon(Icons.date_range),
-                        label: Text(range),
+                        label: Text(friendlyDates(range)),
                       ),
+                      const SizedBox(height: 8),
                       Wrap(
                         spacing: 6,
+                        runSpacing: 6,
                         children: [
-                          ActionChip(
-                            label: const Text('이번 달'),
-                            onPressed: () => change(
-                              DateTime.utc(today.year, today.month),
-                              today,
-                            ),
-                          ),
-                          for (final n in [7, 30, 90, 365])
-                            ActionChip(
-                              label: Text('$n일'),
-                              onPressed: () => change(
-                                today.subtract(Duration(days: n - 1)),
-                                today,
-                              ),
+                          for (final (label, from) in presets)
+                            ChoiceChip(
+                              label: Text(label),
+                              selected: label == preset,
+                              onSelected: (_) => change(from, today),
                             ),
                         ],
                       ),
+                      const SizedBox(height: 8),
                       if (failed)
                         ListTile(
-                          title: Text('$pending 기록을 가져오지 못했어요.'),
+                          title: Text(
+                            '${monthLabel(pending ?? '')} 기록을 가져오지 못했어요.',
+                          ),
                           subtitle: const Text('이전 달까지 받은 기록은 유지돼요.'),
                           trailing: TextButton(
                             onPressed: () => load(),
@@ -494,7 +502,7 @@ class _ActivityPageState extends State<ActivityPage> {
                         )
                       else if (a == null) ...[
                         const LinearProgressIndicator(),
-                        Text('$pending 불러오는 중…'),
+                        Text('${monthLabel(pending ?? '')} 불러오는 중…'),
                       ] else ...[
                         TextButton.icon(
                           onPressed: a.rows.isEmpty

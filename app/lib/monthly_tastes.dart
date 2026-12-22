@@ -1,3 +1,5 @@
+import 'date_label.dart';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
@@ -116,7 +118,7 @@ class _MenuRankingState extends State<MenuRanking> {
                     dense: true,
                     contentPadding: EdgeInsets.zero,
                     title: Text(e.store),
-                    subtitle: Text(e.date),
+                    subtitle: Text(dayLabel(e.date)),
                     trailing: Text('★ ${e.stars}'),
                   ),
               ],

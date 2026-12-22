@@ -85,7 +85,8 @@ class Comparison {
   final AxisKey axis;
   final Measure metric;
   int get id => 131 + axis.index * Measure.values.length + metric.index;
-  String get name => '${axis.label} · ${metric.label}';
+  String get name =>
+      '${axis.label}${axis.label.endsWith('별') ? ' ' : ' · '}${metric.label}';
   static Comparison? fromId(int n) {
     final offset = n - 131;
     final size = Measure.values.length;

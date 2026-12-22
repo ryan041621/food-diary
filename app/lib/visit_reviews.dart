@@ -1,3 +1,5 @@
+import 'date_label.dart';
+import 'page_layout.dart';
 import 'store_visits.dart';
 import 'diary_navigation.dart';
 import 'diary_panels.dart';
@@ -50,6 +52,15 @@ class _VisitReviewsState extends State<VisitReviews> {
   String message = '';
   String? storeNote, gpsStatus;
   bool reload = false;
+  final customName = TextEditingController();
+  // Older servers do not accept a hand-typed menu name.
+  bool customEnabled = false, typing = false, adding = false;
+  bool get custom => customEnabled && (typing || menus?.isEmpty == true);
+  bool get menuChosen =>
+      custom ? customName.text.trim().isNotEmpty : menuId != null;
+  bool get canWrite =>
+      menus?.isNotEmpty == true || (menus != null && customEnabled);
+  bool get formOpen => reviews.isEmpty || adding || hasDraft();
   String phase = '';
   void progress(String value) {
     if (mounted) setState(() => phase = value);
@@ -64,6 +75,7 @@ class _VisitReviewsState extends State<VisitReviews> {
   @override
   void dispose() {
     body.dispose();
+    customName.dispose();
     super.dispose();
   }
 
@@ -91,6 +103,7 @@ class _VisitReviewsState extends State<VisitReviews> {
     final items = await widget.api.get("/visits/${widget.visit['id']}/reviews");
     if (!mounted) return;
     reviews = objects(items['items']);
+    customEnabled = items['customMenu'] == true;
     tagOptions = List<String>.from(items['tagOptions'] ?? []);
     if (tags.difference(tagOptions.toSet()).isNotEmpty) {
       tags.retainAll(tagOptions);
@@ -123,6 +136,22 @@ class _VisitReviewsState extends State<VisitReviews> {
     }[catalog['state']];
     storeNote = state == null ? null : "${catalog['address']} · $state 전 방문 기록";
     reload = false;
+  }
+
+  Future<void> proposeMenu() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => StoreMenus(
+          api: widget.api,
+          store: {
+            'id': widget.visit['storeId'],
+            'name': widget.visit['storeName'],
+          },
+        ),
+      ),
+    );
+    if (mounted) await run(load);
   }
 
   Future<void> selectPhoto() async {
@@ -177,13 +206,13 @@ class _VisitReviewsState extends State<VisitReviews> {
   }
 
   Future<void> save() async {
-    if (menuId == null || stars == 0 || photo == null) {
+    if (!menuChosen || stars == 0 || photo == null) {
       message = '대표 메뉴, 별점과 사진 한 장을 선택해 주세요.';
       return;
     }
     final data = {
       'visitId': widget.visit['id'],
-      'menuId': menuId,
+      if (custom) 'menuName': customName.text.trim() else 'menuId': menuId,
       'foodUploadId': photoId,
       'stars': stars,
       'body': body.text.trim(),
@@ -209,6 +238,8 @@ class _VisitReviewsState extends State<VisitReviews> {
     body.clear();
     photo = null;
     menuId = null;
+    customName.clear();
+    typing = adding = false;
     stars = 0;
     tags.clear();
     if (proof != null) {
@@ -309,14 +340,23 @@ class _VisitReviewsState extends State<VisitReviews> {
             id: id,
             menuName: review['menuName'] as String,
           ),
+          if (review['menuPending'] == true)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+              child: Text(
+                '직접 적은 메뉴라 나만 볼 수 있어요. 식당 메뉴로 승인되면 공개할 수 있어요.',
+                style: const TextStyle(color: muted),
+              ),
+            ),
           Wrap(
             children: [
-              TextButton(
-                onPressed: busy
-                    ? null
-                    : () => change(review, isPrivate ? 'public' : 'private'),
-                child: Text(isPrivate ? '공개로 변경' : '비공개로 변경'),
-              ),
+              if (review['menuPending'] != true)
+                TextButton(
+                  onPressed: busy
+                      ? null
+                      : () => change(review, isPrivate ? 'public' : 'private'),
+                  child: Text(isPrivate ? '공개로 변경' : '비공개로 변경'),
+                ),
               TextButton(
                 onPressed: busy ? null : () => change(review, null),
                 child: const Text('삭제'),
@@ -335,6 +375,7 @@ class _VisitReviewsState extends State<VisitReviews> {
   bool hasDraft() =>
       tags.isNotEmpty ||
       menuId != null ||
+      customName.text.trim().isNotEmpty ||
       stars != 0 ||
       photo != null ||
       body.text.trim().isNotEmpty;
@@ -403,8 +444,8 @@ class _VisitReviewsState extends State<VisitReviews> {
         child: ListView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.all(16),
-          children: [
-            Text("방문 날짜 · ${widget.visit['recordedDate']}"),
+          children: spaced([
+            Text("방문 날짜 · ${dayLabel(widget.visit['recordedDate'] as String)}"),
             if (storeNote != null) Text(storeNote!),
             if (busy) const LinearProgressIndicator(),
             if (reload && !busy)
@@ -412,46 +453,55 @@ class _VisitReviewsState extends State<VisitReviews> {
                 onPressed: () => run(load),
                 child: const Text('다시 불러오기'),
               ),
-            if (widget.api.photoPilot)
-              const Text('사진 테스트 · 긴 변을 최대 512px로 줄여 저장해요. 민감한 정보는 가려 주세요.'),
-            if (menus?.isEmpty == true)
-              const Text('등록된 메뉴가 없어요. 식당 메뉴에서 제안한 뒤 승인되면 리뷰를 남길 수 있어요.'),
-            if (menus != null && storeNote == null)
-              OutlinedButton(
-                onPressed: busy
-                    ? null
-                    : () async {
-                        await Navigator.push(
-                          context,
-                          MaterialPageRoute<void>(
-                            builder: (_) => StoreMenus(
-                              api: widget.api,
-                              store: {
-                                'id': widget.visit['storeId'],
-                                'name': widget.visit['storeName'],
-                              },
-                            ),
-                          ),
-                        );
-                        if (mounted) await run(load);
-                      },
-                child: const Text('식당 메뉴 제안하기'),
+            if (reviews.isNotEmpty) ...[
+              SectionTitle(
+                Icons.rate_review_outlined,
+                '이 방문에 남긴 리뷰 ${reviews.length}개',
               ),
-            if (menus?.isNotEmpty == true) ...[
-              if (VisitAccess.of(context, widget.api) case final member?)
-                PastMenus(
-                  access: member,
-                  visit: widget.visit,
-                  menus: menus!,
-                  onPick: busy
-                      ? null
-                      : (id) => setState(() {
-                          menuId = id;
-                          key = requestKey();
-                        }),
+              for (final review in reviews)
+                KeyedSubtree(key: ValueKey(review['id']), child: saved(review)),
+              if (!formOpen && menus != null) ...[
+                const SizedBox(height: 8),
+                if (canWrite)
+                  OutlinedButton.icon(
+                    icon: const Icon(Icons.add),
+                    label: const Text('다른 메뉴 리뷰 추가'),
+                    onPressed: busy
+                        ? null
+                        : () => setState(() => adding = true),
+                  ),
+              ] else
+                const Divider(height: 32),
+            ],
+            if (menus?.isEmpty == true && !customEnabled) ...[
+              const Text('등록된 메뉴가 없어요. 식당 메뉴에서 제안한 뒤 승인되면 리뷰를 남길 수 있어요.'),
+              const SizedBox(height: 10),
+              if (storeNote == null)
+                OutlinedButton(
+                  onPressed: busy ? null : proposeMenu,
+                  child: const Text('식당 메뉴 제안하기'),
                 ),
+            ],
+            if (canWrite && formOpen) ...[
+              if (widget.api.photoPilot) ...[
+                const Text('사진은 긴 변을 최대 512px로 줄여 저장해요.'),
+                const SizedBox(height: 8),
+              ],
+              if (menus!.isNotEmpty)
+                if (VisitAccess.of(context, widget.api) case final member?)
+                  PastMenus(
+                    access: member,
+                    visit: widget.visit,
+                    menus: menus!,
+                    onPick: busy
+                        ? null
+                        : (id) => setState(() {
+                            menuId = id;
+                            key = requestKey();
+                          }),
+                  ),
               Checklist({
-                '메뉴': menuId != null,
+                '메뉴': menuChosen,
                 '별점': stars > 0,
                 '사진': photo != null,
               }),
@@ -470,11 +520,50 @@ class _VisitReviewsState extends State<VisitReviews> {
                           ? null
                           : (_) => setState(() {
                               menuId = menu['id'] as String;
+                              typing = false;
                               key = requestKey();
                             }),
                     ),
+                  if (menus!.isNotEmpty && storeNote == null)
+                    ActionChip(
+                      avatar: const Icon(Icons.edit_outlined, size: 18),
+                      label: const Text('찾는 메뉴가 없어요'),
+                      onPressed: busy
+                          ? null
+                          : customEnabled
+                          ? () => setState(() {
+                              typing = true;
+                              menuId = null;
+                              key = requestKey();
+                            })
+                          : proposeMenu,
+                    ),
                 ],
               ),
+              if (custom) ...[
+                const SizedBox(height: 10),
+                TextField(
+                  controller: customName,
+                  enabled: !busy,
+                  maxLength: 120,
+                  buildCounter: lateCounter,
+                  onChanged: (_) => setState(() => key = requestKey()),
+                  decoration: const InputDecoration(
+                    labelText: '먹은 메뉴 이름',
+                    hintText: '예) 고기국수',
+                  ),
+                ),
+                const SizedBox(height: 6),
+                const Text('나만 보는 리뷰로 바로 저장돼요. 공개하려면 식당 메뉴에 제안해 승인받아 주세요.'),
+                if (storeNote == null)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      onPressed: busy ? null : proposeMenu,
+                      child: const Text('식당 메뉴 제안하기'),
+                    ),
+                  ),
+              ],
               const SizedBox(height: 8),
               Text(
                 stars == 0
@@ -499,6 +588,7 @@ class _VisitReviewsState extends State<VisitReviews> {
                     ),
                 ],
               ),
+              const SizedBox(height: 8),
               if (tagOptions.isNotEmpty)
                 ReviewTags(
                   options: tagOptions,
@@ -555,14 +645,20 @@ class _VisitReviewsState extends State<VisitReviews> {
                               koreanDate(DateTime.now()))) &&
                   storeNote == null &&
                   status == 'general') ...[
-                const Text(
-                  '선택 사항 · 촬영 시 위치를 한 번 확인해요. 식당에서 100m 이내, 위치 오차 50m 이내일 때 인증할 수 있어요. 촬영 시작 후 5분 안에 저장해 주세요.',
-                ),
-                TextButton(
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.photo_camera_outlined),
                   onPressed: busy ? null : () => run(takePhoto),
-                  child: const Text('위치 사용에 동의하고 촬영'),
+                  label: const Text('위치 사용에 동의하고 촬영'),
                 ),
-                const Text('위치는 저장 시 거리 판정에만 사용해요. 권한을 거부해도 사진으로 기록할 수 있어요.'),
+                const Text(
+                  '선택 사항 · 식당에서 찍으면 방문을 인증할 수 있어요.',
+                  textAlign: TextAlign.center,
+                ),
+                const FoldedNote([
+                  '식당에서 100m 이내, 위치 오차 50m 이내일 때 인증돼요.',
+                  '촬영을 시작한 뒤 5분 안에 저장해 주세요.',
+                  '위치는 저장할 때 거리 판정에만 한 번 사용해요. 권한을 거부해도 사진으로 기록할 수 있어요.',
+                ]),
                 if (evidence != null)
                   const Text('위치 확인 완료 · 리뷰를 저장하면 인증 결과를 알려드려요.'),
                 const SizedBox(height: 4),
@@ -580,10 +676,18 @@ class _VisitReviewsState extends State<VisitReviews> {
                 maxLines: 4,
                 enabled: !busy,
                 maxLength: 1000,
+                buildCounter: lateCounter,
                 onChanged: (_) => key = requestKey(),
                 decoration: const InputDecoration(labelText: '한줄평 (선택)'),
               ),
-              const Text('먼저 나만 볼 수 있게 저장해요. 저장 후 공개로 변경할 수 있어요.'),
+              const SizedBox(height: 10),
+              Text(
+                custom
+                    ? '나만 볼 수 있게 저장해요.'
+                    : '나만 볼 수 있게 저장해요. 저장 후 공개로 바꿀 수 있어요.',
+                style: const TextStyle(color: muted),
+              ),
+              const SizedBox(height: 8),
               if (phase.isNotEmpty)
                 Semantics(liveRegion: true, child: Text(phase)),
               FilledButton(
@@ -614,11 +718,7 @@ class _VisitReviewsState extends State<VisitReviews> {
                 child: const Text('인증 재시도 취소'),
               ),
             ],
-            const Divider(),
-            Text('이 방문에 남긴 리뷰 ${reviews.length}개'),
-            for (final review in reviews)
-              KeyedSubtree(key: ValueKey(review['id']), child: saved(review)),
-          ],
+          ], 8),
         ),
       ),
     ),

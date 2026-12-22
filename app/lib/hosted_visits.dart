@@ -22,6 +22,9 @@ import 'welcome.dart';
 import 'favorite_memory.dart' if (dart.library.js_interop) 'favorite_web.dart';
 import 'won.dart';
 import 'guest_search.dart';
+import 'date_label.dart';
+import 'naver_inline.dart';
+import 'page_layout.dart';
 import 'public_store.dart';
 import 'diary_hub.dart';
 import 'naver_search.dart';
@@ -663,10 +666,10 @@ class _HostedVisitsState extends State<HostedVisits> {
       controller: query,
       enabled: !busy,
       maxLength: 120,
+      buildCounter: lateCounter,
       textInputAction: TextInputAction.search,
       decoration: InputDecoration(
         labelText: savedId == null ? '식당 이름, 주소, 메뉴 또는 가격' : '다른 식당 검색',
-        counterText: '',
         suffixIcon: IconButton(
           tooltip: '등록된 식당 검색',
           icon: const Icon(Icons.search),
@@ -694,13 +697,21 @@ class _HostedVisitsState extends State<HostedVisits> {
     if (mounted) {
       stores = objects(result['stores']);
       registering = false;
+      // Results open under the box; lift it so they are not behind the menu bar.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final box = searchField.currentContext;
+        if (mounted && box != null)
+          Scrollable.ensureVisible(box, alignment: .04, duration: const Duration(milliseconds: 200));
+      });
     }
   }
 
+  // Saved results read as done, not as the amber warnings used for problems.
+  bool get succeeded=>message.startsWith('방문을 저장했')||message.startsWith('방문 기록을 갱신');
   Widget notice()=>Semantics(liveRegion:true,child:Container(
-    decoration:BoxDecoration(color:const Color(0xffffefce),borderRadius:BorderRadius.circular(12)),
+    decoration:BoxDecoration(color:succeeded?mint:const Color(0xffffefce),borderRadius:BorderRadius.circular(12)),
     padding:const EdgeInsets.all(12),margin:const EdgeInsets.symmetric(vertical:8),
-    child:Row(children:[const Icon(Icons.info_outline,size:19,color:ink),const SizedBox(width:10),
+    child:Row(children:[Icon(succeeded?Icons.check_circle:Icons.info_outline,size:19,color:succeeded?forest:ink),const SizedBox(width:10),
       Expanded(child:Text(message,style:const TextStyle(color:ink)))])));
 
   Widget monthTile(Json data,{bool current=false}){
@@ -712,8 +723,8 @@ class _HostedVisitsState extends State<HostedVisits> {
     if(current)return Padding(padding:const EdgeInsets.symmetric(vertical:6),child:Column(children:[
       ListTile(
         contentPadding:const EdgeInsets.symmetric(horizontal:20,vertical:4),
-        title:Text('$month · 방문 $visits건',style:const TextStyle(color:Color(0xffc5e7d1),fontWeight:FontWeight.w600)),
-        subtitle:Padding(padding:const EdgeInsets.only(top:6),child:Text(hideCosts?'지출 가림':entered==0?amount:'지출 $amount · 미입력 $missing건',
+        title:Text('${monthLabel(month)} · 방문 $visits건',style:const TextStyle(color:Color(0xffc5e7d1),fontWeight:FontWeight.w600)),
+        subtitle:Padding(padding:const EdgeInsets.only(top:6),child:Text(hideCosts?'지출 가림':entered==0?amount:'지출 $amount${missing==0?'':' · 미입력 $missing건'}',
           style:const TextStyle(color:Colors.white,fontSize:19,fontWeight:FontWeight.bold))),
         trailing:const MealArt(52),
         onTap:busy?null:()=>openCalendar(month)),
@@ -724,7 +735,7 @@ class _HostedVisitsState extends State<HostedVisits> {
     ]));
     return Column(children:[
       ListTile(
-        title: Text(hideCosts?'$month · 지출 가림':'$month · $amount'),
+        title: Text(hideCosts?'${monthLabel(month)} · 지출 가림':'${monthLabel(month)} · $amount'),
         subtitle: Text('방문 ${visits}건 중 결제액 입력 $entered건'),
         trailing:const Icon(Icons.chevron_right),
         onTap:busy?null:()=>openCalendar(month)),
@@ -833,7 +844,7 @@ class _HostedVisitsState extends State<HostedVisits> {
         setState(()=>confirmingVisit=true);
         final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
           title:const Text('같은 날 방문한 식당이에요'),
-          content:Text("${selected!['name']} · $recordedDate\n별도 방문으로 추가할까요?"),
+          content:Text("${selected!['name']} · ${dayLabel(recordedDate)}\n별도 방문으로 추가할까요?"),
           actions:[
             TextButton(onPressed:()=>Navigator.pop(ctx,false),child:const Text('취소')),
             FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:const Text('추가 저장')),
@@ -880,29 +891,35 @@ class _HostedVisitsState extends State<HostedVisits> {
     final paid = visit['paidKrw'];
     setState(() => busy = false);
     FocusManager.instance.primaryFocus?.unfocus();
+    final reviewCount=visit['reviewCount'] as int?;
+    var reveal=!hideCosts;
     final action = await showDialog<_VisitAction>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('방문 상세'),
+      builder: (dialogContext) => StatefulBuilder(builder:(dialogContext,update)=>AlertDialog(
+        title: Text(displayStoreName(visit['storeName'])),
         scrollable: true,
         content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(displayStoreName(visit['storeName'])),
-          if (visit['storeAddress'] case final String address) Text(address),
-          Text("방문 날짜 · ${visit['recordedDate']}"),
+          Text(dayLabel(visit['recordedDate'] as String),style:Theme.of(context).textTheme.titleMedium),
+          if(reveal)Text(paid == null ? '결제액 미입력' : '결제액 · ${won(paid)}',style:Theme.of(context).textTheme.titleMedium)
+          else TextButton.icon(style:TextButton.styleFrom(padding:EdgeInsets.zero),
+            icon:const Icon(Icons.visibility_outlined,size:18),label:const Text('가린 지출 보기'),
+            onPressed:()=>update(()=>reveal=true)),
+          if(visit['privateNote'] case final String note)Padding(padding:const EdgeInsets.only(top:8),child:Text('개인 메모 · $note')),
+          const Divider(height:24),
+          if (visit['storeAddress'] case final String address) Text(address,style:const TextStyle(color:muted)),
           if (visit['storeName'] case final String name)
             NaverMapButton(name),
-          if(visit['privateNote'] case final String note)Text('개인 메모 · $note'),
-          Text(paid == null ? '결제액 미입력' : '결제액 · ${won(paid)}'),
         ]),
         actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('닫기')),
           if (visit['expenseVersion'] != null)
             TextButton(onPressed: () => Navigator.pop(dialogContext, _VisitAction.edit),
               child: Text(visit.containsKey('canMove')?'방문 · 지출 수정':'내 지출 수정')),
           if (widget.api.reviewsEnabled)
-            TextButton(onPressed: () => Navigator.pop(dialogContext, _VisitAction.reviews),
-              child: const Text('메뉴 리뷰')),
-          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('닫기'))],
-      ),
+            FilledButton(onPressed: () => Navigator.pop(dialogContext, _VisitAction.reviews),
+              child: Text(switch(reviewCount){null=>'메뉴 리뷰',0=>'리뷰 쓰기',_=>'리뷰 $reviewCount개 보기'})),
+        ],
+      )),
     );
     if (!mounted || action == null) return;
     if (action == _VisitAction.reviews) {
@@ -975,6 +992,11 @@ class _HostedVisitsState extends State<HostedVisits> {
     child: homePage(),
   );
 
+  void openRankings() => Navigator.push(context, MaterialPageRoute<void>(
+    builder: (_) => Rankings(api: widget.api, viewer: profile?['id'] as String?)));
+  void openFeed() => Navigator.push(context, MaterialPageRoute<void>(
+    builder: (_) => PublicFeed(api: widget.api, viewer: profile?['id'] as String?)));
+
   Widget homePage() => Scaffold(
     bottomNavigationBar: signedIn && profile!=null && !editing
         ? DiaryNavigation(current:DiarySection.home,record:jumpToRecord,
@@ -983,14 +1005,11 @@ class _HostedVisitsState extends State<HostedVisits> {
     appBar: AppBar(title: const FittedBox(fit:BoxFit.scaleDown, child:Row(children:[
       CircleAvatar(backgroundColor:forest,radius:17,child:Icon(Icons.restaurant_menu,color:Colors.white,size:20)),
       SizedBox(width:9),Text('푸드 다이어리')])), actions: [
-      if (!signedIn || profile != null)
+      if (profile != null)
         IconButton(tooltip: '방문 랭킹', icon: const Icon(Icons.leaderboard_outlined),
-          onPressed: busy ? null : () => Navigator.push(context, MaterialPageRoute<void>(
-            builder: (_) => Rankings(api: widget.api, viewer: profile?['id'] as String?)))),
-      if (!signedIn || profile != null)
-        TextButton(onPressed: busy ? null : () => Navigator.push(context,
-          MaterialPageRoute<void>(builder: (_) => PublicFeed(api: widget.api, viewer: profile?['id'] as String?))),
-          child: const Text('공개 리뷰')),
+          onPressed: busy ? null : openRankings),
+      if (profile != null)
+        TextButton(onPressed: busy ? null : openFeed, child: const Text('공개 리뷰')),
     ]),
     body: !signedIn ? Welcome(fields:[
           TextField(controller: email, textInputAction:TextInputAction.next, enabled: !busy, autofillHints: const [AutofillHints.username], keyboardType: TextInputType.emailAddress,
@@ -1014,14 +1033,24 @@ class _HostedVisitsState extends State<HostedVisits> {
           if (!busy && widget.social?.retryConfig == true)
             OutlinedButton(onPressed: () => run(initializeSocial),
               child: const Text('소셜 로그인 다시 시도')),
-          TextButton(onPressed:busy?null:signup,child:const Text('이메일로 회원가입')),
-          const Divider(),
-          TextButton.icon(onPressed:busy?null:()=>Navigator.push(context,
-            MaterialPageRoute<void>(builder:(_)=>GuestSearch(api:widget.api))),
-            icon:const Icon(Icons.search),label:const Text('로그인 없이 식당 찾기')),
           for (final provider in widget.social?.providers ?? const <String>[])
             OutlinedButton(onPressed: busy ? null : () => run(() => widget.social!.start(widget.api, provider)),
               child: Text('${providerNames[provider]}로 로그인')),
+          const SizedBox(height:14),
+          const Text('처음이신가요?',textAlign:TextAlign.center,style:TextStyle(color:muted)),
+          const SizedBox(height:4),
+          OutlinedButton(onPressed:busy?null:signup,child:const Text('이메일로 회원가입')),
+          const Divider(height:28),
+          const Text('로그인 없이 둘러보기',textAlign:TextAlign.center,style:TextStyle(color:muted)),
+          Wrap(alignment:WrapAlignment.center,children:[
+            TextButton.icon(onPressed:busy?null:()=>Navigator.push(context,
+              MaterialPageRoute<void>(builder:(_)=>GuestSearch(api:widget.api))),
+              icon:const Icon(Icons.search,size:19),label:const Text('식당 찾기')),
+            TextButton.icon(onPressed:busy?null:openFeed,
+              icon:const Icon(Icons.rate_review_outlined,size:19),label:const Text('공개 리뷰')),
+            TextButton.icon(onPressed:busy?null:openRankings,
+              icon:const Icon(Icons.leaderboard_outlined,size:19),label:const Text('방문 랭킹')),
+          ]),
           const LegalLinks(),
     ]):Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 520),
       child: ListView(controller: pageScroll, keyboardDismissBehavior:ScrollViewKeyboardDismissBehavior.onDrag, padding: const EdgeInsets.all(16), children: [
@@ -1029,19 +1058,25 @@ class _HostedVisitsState extends State<HostedVisits> {
         if (editing) ...[
           JournalHeader(profile == null ? '어떤 이름으로 기록할까요?' : '내 프로필', '닉네임만 입력해도 돼요'),
           const SizedBox(height:18),
-          TextField(controller: nickname, enabled: !busy, maxLength: 30,
+          TextField(controller: nickname, enabled: !busy, maxLength: 30, buildCounter: lateCounter,
             decoration: const InputDecoration(labelText: '닉네임 (필수)')),
-          TextField(controller: food, enabled: !busy, maxLength: 80,
+          const SizedBox(height:12),
+          TextField(controller: food, enabled: !busy, maxLength: 80, buildCounter: lateCounter,
             decoration: const InputDecoration(labelText: '관심 음식 (선택)')),
-          TextField(controller: region, enabled: !busy, maxLength: 80,
+          const SizedBox(height:12),
+          TextField(controller: region, enabled: !busy, maxLength: 80, buildCounter: lateCounter,
             decoration: const InputDecoration(labelText: '주요 활동 지역 (선택)', hintText: '예) 서울 마포구')),
+          const SizedBox(height:16),
           FilledButton(onPressed: busy ? null : () => run(saveProfile), child: const Text('프로필 저장')),
           if (profile != null)
             TextButton(onPressed: busy ? null : () => setState(() { editing = false; message = ''; }), child: const Text('취소'))
           else
             TextButton(onPressed: busy ? null : () => setState(() { logout(); message = ''; }), child: const Text('로그아웃')),
-          TextButton(onPressed: busy ? null : () => withdraw(), child: const Text('회원 탈퇴')),
+          const Divider(height:36),
           const LegalLinks(),
+          Center(child:TextButton(style:TextButton.styleFrom(foregroundColor:muted,
+              textStyle:const TextStyle(fontSize:12,fontWeight:FontWeight.w400)),
+            onPressed: busy ? null : () => withdraw(), child: const Text('회원 탈퇴'))),
         ] else if (profile == null) ...[
           if (!busy) OutlinedButton(onPressed: () => run(loadProfile), child: const Text('프로필 다시 불러오기')),
           TextButton(onPressed: busy ? null : () => setState(() { logout(); message = ''; }), child: const Text('로그아웃')),
@@ -1087,22 +1122,7 @@ class _HostedVisitsState extends State<HostedVisits> {
           if(!suggesting&&stores==null&&recent?.isNotEmpty==true&&!busy)
             FrequentStores(key:ValueKey(growthVersion),api:widget.api,months:historyMonths()),
           NearbyButton(api:widget.api,onPick:busy?null:pickStore,onRegister:(request)=>openRegistration('',request.reference)),
-          if(stores!=null || selected!=null)const SizedBox(height:10),
-          if (stores?.isEmpty == true) const Text('검색된 식당이 없어요. 이름을 줄여 검색하거나 새 식당을 등록해 보세요.'),
-          if (!busy && stores != null && query.text.trim().isNotEmpty)
-            NaverMapButton(query.text),
-          if (widget.api.naverEnabled && stores != null && query.text.trim().isNotEmpty)
-            TextButton(onPressed: busy ? null : openNaverSearch,
-              child: const Text('네이버 지역 검색에서 따로 보기')),
-          if (widget.api.reviewsEnabled && !widget.api.photoPilot) ...[
-            TextButton(onPressed: busy ? null : () => Navigator.push(context, MaterialPageRoute<void>(
-              builder: (_) => StoreRequests(api: widget.api))), child: const Text('내 식당 신청')),
-            if (stores != null)
-              TextButton(onPressed: busy ? null : () => Navigator.push(context, MaterialPageRoute<void>(
-                builder: (_) => StoreRequests(api: widget.api, initialName: query.text.trim()))), child: const Text('새 식당 등록')),
-          ] else if (stores != null && !registering)
-            TextButton(onPressed: busy ? null : () => openRegistration(query.text.trim()),
-              child: const Text('새 식당 등록')),
+          if(stores!=null)const SizedBox(height:10),
           if (registering) ...[
             RegistrationHelp(key: registrationHelp, reference: registrationReference,
               name: name, address: address, enabled: !busy),
@@ -1130,23 +1150,58 @@ class _HostedVisitsState extends State<HostedVisits> {
               Padding(padding: const EdgeInsets.only(bottom: 10),
                 child: Text('지도에서 확인한 위치 · ${point.lat.toStringAsFixed(5)}, ${point.lon.toStringAsFixed(5)}'
                   ' · 운영자가 확인한 뒤 위치 인증에 쓰여요.')),
-            TextField(key: registrationName, controller: name, enabled: !busy, maxLength: 120, textInputAction: TextInputAction.next,
+            TextField(key: registrationName, controller: name, enabled: !busy, maxLength: 120, buildCounter: lateCounter, textInputAction: TextInputAction.next,
               decoration: const InputDecoration(labelText: '식당 이름')),
-            TextField(controller: address, enabled: !busy, maxLength: 240,
+            const SizedBox(height:12),
+            TextField(controller: address, enabled: !busy, maxLength: 240, buildCounter: lateCounter,
               decoration: const InputDecoration(labelText: '식당 주소')),
+            const SizedBox(height:12),
             FilledButton(onPressed: busy ? null : () => run(register), child: const Text('등록하고 선택')),
             TextButton(onPressed: busy ? null : () => setState(cancelRegistration), child: const Text('등록 취소')),
+            if (widget.api.naverEnabled && query.text.trim().isNotEmpty)
+              TextButton(onPressed:busy?null:openNaverSearch,
+                child:const Text('네이버 지역 검색에서 따로 보기')),
           ],
-          if (stores?.isNotEmpty == true) Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Text('검색 결과 ${stores!.length}곳 · 방문한 식당을 눌러 선택하세요.')),
-          for (final store in stores ?? <Json>[])
-            StoreResult(store,trailing:star(store),onTap:busy?null:()=>pickSearchResult(store)),
+          if(!registering&&stores!=null)...[
+            if (stores!.isNotEmpty) Padding(padding:const EdgeInsets.symmetric(vertical:8),
+              child:Text('검색 결과 ${stores!.length}곳 · 방문한 식당을 눌러 선택하세요.')),
+            for (final store in stores!)
+              StoreResult(store,trailing:star(store),onTap:busy?null:()=>pickSearchResult(store)),
+            if (stores!.isEmpty)
+              if (widget.api.naverEnabled && query.text.trim().isNotEmpty)
+                NaverInline(key:ObjectKey(stores),api:widget.api,term:query.text.trim(),
+                  empty:'검색된 식당이 없어요. 이름을 줄여 검색하거나 새 식당을 등록해 보세요.',
+                  onOpen:busy?null:openNaverSearch)
+              else const Text('검색된 식당이 없어요. 이름을 줄여 검색하거나 새 식당을 등록해 보세요.'),
+            if (!busy) Padding(padding:const EdgeInsets.only(top:14),child:Column(
+              crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+                Text('찾는 식당이 없나요?',textAlign:TextAlign.center,style:Theme.of(context).textTheme.titleMedium),
+                const SizedBox(height:6),
+                OutlinedButton.icon(icon:const Icon(Icons.add),label:const Text('새 식당 등록'),
+                  onPressed:()=>widget.api.reviewsEnabled&&!widget.api.photoPilot
+                    ?Navigator.push(context,MaterialPageRoute<void>(builder:(_)=>
+                      StoreRequests(api:widget.api,initialName:query.text.trim())))
+                    :openRegistration(query.text.trim())),
+                if (query.text.trim().isNotEmpty) ...[
+                  if (widget.api.naverEnabled) TextButton(onPressed:openNaverSearch,
+                    child:const Text('네이버 지역 검색에서 따로 보기')),
+                  NaverMapButton(query.text),
+                ],
+              ])),
+          ],
+          if (widget.api.reviewsEnabled && !widget.api.photoPilot)
+            TextButton(onPressed: busy ? null : () => Navigator.push(context, MaterialPageRoute<void>(
+              builder: (_) => StoreRequests(api: widget.api))), child: const Text('내 식당 신청')),
           ],
           if (selected != null&&savedId==null)Align(alignment:Alignment.centerRight,child:TextButton.icon(
             icon:const Icon(Icons.search),label:const Text('다른 식당 선택'),onPressed:busy?null:()=>setState((){
               selected=null;stores=null;query.clear();savedId=null;message='';suggesting=false;persistVisit();
             }))),
           if (selected != null)
-            Material(color:mint,borderRadius:BorderRadius.circular(16),child:Padding(padding:const EdgeInsets.fromLTRB(14,6,4,6),child:Row(key:visitForm,children:[Expanded(child:Text(['선택한 식당', displayStoreName(selected!['name']), if (selected!['address'] != null) selected!['address']].join(' · ' ))),IconButton(tooltip:'식당 정보 및 공유',icon:const Icon(Icons.info_outline),
+            Material(color:mint,borderRadius:BorderRadius.circular(16),child:Padding(padding:const EdgeInsets.fromLTRB(14,6,4,6),child:Row(key:visitForm,children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+              Text(displayStoreName(selected!['name']),style:Theme.of(context).textTheme.titleMedium),
+              if(selected!['address'] case final String address)Text(address,style:const TextStyle(color:muted)),
+            ])),IconButton(tooltip:'식당 정보 및 공유',icon:const Icon(Icons.info_outline),
               onPressed: busy ? null : () => openPublicStore(context,widget.api,selected!['id'] as String)),star(selected!)]))),
           if (widget.api.reviewsEnabled && !widget.api.photoPilot && selected?['address'] != null)
             TextButton(onPressed: busy ? null : () => Navigator.push(context, MaterialPageRoute<void>(
@@ -1164,7 +1219,7 @@ class _HostedVisitsState extends State<HostedVisits> {
             if(mounted&&ok==true&&restoreDraft!=null)setState(restoreDraft!);
           }),
           if(selected!=null&&savedId==null)...[
-          Row(children:[Expanded(child:OutlinedButton.icon(onPressed: busy ? null : chooseDate, icon:const Icon(Icons.calendar_today_outlined,size:18),label: Text('방문 날짜 · $recordedDate'))),
+          Row(children:[Expanded(child:OutlinedButton.icon(onPressed: busy ? null : chooseDate, icon:const Icon(Icons.calendar_today_outlined,size:18),label: Text('방문 날짜 · ${dayLabel(recordedDate)}'))),
             PopupMenuButton<int>(tooltip:'방문 날짜 빠른 선택',enabled:!busy,icon:const Icon(Icons.history),
               onSelected:(n)=>setState((){recordedDate=koreanDate(DateTime.now().subtract(Duration(days:n)));persistVisit();}),
               itemBuilder:(_)=>[for(final e in {0:'오늘',1:'어제',2:'그제',7:'일주일 전'}.entries)PopupMenuItem(value:e.key,child:Text(e.value))])]),
@@ -1217,13 +1272,13 @@ class _HostedVisitsState extends State<HostedVisits> {
             MealArt(88),SizedBox(height:12),Text('아직 저장한 방문이 없어요.'),Text('방문한 식당을 선택해 첫 기록을 남겨 보세요.',textAlign:TextAlign.center),
           ]))),
           if(recent?.isNotEmpty==true)TextField(controller:recentSearch,onTapOutside:(_)=>FocusManager.instance.primaryFocus?.unfocus(),decoration:InputDecoration(labelText:'최근 식당 검색',
-            suffixIcon:IconButton(tooltip:'최근 검색 지우기',icon:const Icon(Icons.clear),onPressed:()=>setState((){recentSearch.clear();recentTerm='';}))),
+            suffixIcon:recentSearch.text.isEmpty?null:IconButton(tooltip:'최근 검색 지우기',icon:const Icon(Icons.clear),onPressed:()=>setState((){recentSearch.clear();recentTerm='';}))),
             onChanged:(s)=>setState(()=>recentTerm=s.trim().toLowerCase())),
-          if(recent?.isNotEmpty==true)Wrap(spacing:6,children:[
+          if(recent?.isNotEmpty==true)Padding(padding:const EdgeInsets.symmetric(vertical:8),child:Wrap(spacing:6,runSpacing:6,children:[
             VisitOrder(recentOrder,(o)=>setState(()=>recentOrder=o)),
             for(final filter in ['전체','오늘 방문','금액 미입력'])
               ChoiceChip(label:Text(filter),selected:recentFilter==filter,onSelected:(_)=>setState(()=>recentFilter=filter)),
-          ]),
+          ])),
           if(recent?.isNotEmpty==true && !recent!.any(showRecent))const Text('최근 20건 중 해당하는 방문이 없어요.'),
           for (final visit in orderedVisits((recent ?? <Json>[]).where(showRecent),recentOrder))
             Card(margin:const EdgeInsets.only(bottom:8),child:ListTile(

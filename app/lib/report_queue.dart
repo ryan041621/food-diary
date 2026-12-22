@@ -1,3 +1,7 @@
+import 'date_label.dart';
+import 'page_layout.dart';
+import 'food_photo.dart';
+import 'diary_style.dart';
 import 'diary_navigation.dart';
 
 import 'package:material_ui/material_ui.dart';
@@ -25,13 +29,28 @@ const _targets = {
   'menu': '메뉴',
 };
 
-String _time(String value) =>
-    DateTime.parse(value)
-        .toUtc()
-        .add(const Duration(hours: 9))
-        .toIso8601String()
-        .substring(0, 16)
-        .replaceFirst('T', ' ');
+String _time(String value) {
+  final local = DateTime.parse(value).toUtc().add(const Duration(hours: 9));
+  final text = local.toIso8601String();
+  return '${dayLabel(text.substring(0, 10))} ${text.substring(11, 16)}';
+}
+
+/// What a warning or restriction was about, so an appeal can answer it.
+String? _about(Json item) {
+  final target = item['target'];
+  if (target is! Json) return null;
+  final written = target['createdAt'];
+  final body = (target['body'] as String? ?? '').trim();
+  return [
+    [
+      _targets[target['type']] ?? '대상',
+      target['storeName'],
+      target['menuName'],
+      if (written is String) '${_time(written)} 작성',
+    ].whereType<String>().join(' · '),
+    if (body.isNotEmpty) '“$body”',
+  ].join('\n');
+}
 
 class ReportQueue extends StatefulWidget {
   const ReportQueue({super.key, required this.api, required this.canAct});
@@ -171,6 +190,59 @@ class _ReportQueueState extends State<ReportQueue> {
       ? reports
       : reports.where((r) => r['entityType'] == target).toList();
 
+  /// Closing without action stays apart from penalties; heavy ones are red.
+  List<Widget> actions(Json item, String kind, bool held) {
+    final open = !closed && item['content'] != null;
+    final penalties = [
+      if (open && (kind == 'review' || kind == 'comment')) 'hide',
+      if (open && ['review', 'comment', 'member'].contains(kind)) 'warn',
+      if (!held && open && kind == 'review') 'hold_xp',
+      if (open && ['review', 'comment', 'member'].contains(kind)) 'restrict',
+      if (open && kind == 'review') 'revoke_xp',
+    ];
+    final red = Theme.of(context).colorScheme.error;
+    return [
+      const SizedBox(height: 12),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final action in [
+            if (!closed) 'dismiss',
+            if (held) 'release_xp',
+            if (closed && item['canRestore'] == true) 'restore',
+          ])
+            FilledButton.tonal(
+              onPressed: busy ? null : () => decide(item, action),
+              child: Text(_actions[action]!),
+            ),
+        ],
+      ),
+      if (penalties.isNotEmpty) ...[
+        const Divider(height: 28),
+        const Text('제재', style: TextStyle(color: muted)),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final action in penalties)
+              OutlinedButton(
+                style: ['restrict', 'revoke_xp'].contains(action)
+                    ? OutlinedButton.styleFrom(
+                        foregroundColor: red,
+                        side: BorderSide(color: red),
+                      )
+                    : null,
+                onPressed: busy ? null : () => decide(item, action),
+                child: Text(_actions[action]!),
+              ),
+          ],
+        ),
+      ],
+    ];
+  }
+
   Widget entry(Json item) {
     final kind = item['entityType'];
     final history = objects(item['history']);
@@ -189,6 +261,19 @@ class _ReportQueueState extends State<ReportQueue> {
             Text("신고 사유 · ${item['reason']}"),
             const Divider(),
             Text(item['content'] as String? ?? '비공개 또는 삭제된 콘텐츠입니다.'),
+            if (item['photoReviewId'] case final String photo
+                when kind == 'review') ...[
+              const SizedBox(height: 10),
+              FoodPhoto(
+                api: widget.api,
+                id: photo,
+                menuName: '신고된 리뷰',
+                publicReview: true,
+                height: 200,
+                expandable: true,
+                fit: BoxFit.contain,
+              ),
+            ],
             if (held) const Text('방문 XP 보류 중 · 신고 종결 시 보류가 끝납니다.'),
             if (item['photoComparison'] case final Json pair
                 when widget.canAct && !closed)
@@ -213,37 +298,7 @@ class _ReportQueueState extends State<ReportQueue> {
                     ),
                 ],
               ),
-            if (widget.canAct)
-              Wrap(
-                spacing: 8,
-                children: [
-                  for (final action in [
-                    if (!closed &&
-                        (kind == 'review' || kind == 'comment') &&
-                        item['content'] != null)
-                      'hide',
-                    if (!closed &&
-                        ['review', 'comment', 'member'].contains(kind) &&
-                        item['content'] != null) ...[
-                      'warn',
-                      'restrict',
-                      if (kind == 'review') 'revoke_xp',
-                    ],
-                    if (held)
-                      'release_xp'
-                    else if (!closed &&
-                        kind == 'review' &&
-                        item['content'] != null)
-                      'hold_xp',
-                    if (!closed) 'dismiss',
-                    if (closed && item['canRestore'] == true) 'restore',
-                  ])
-                    OutlinedButton(
-                      onPressed: busy ? null : () => decide(item, action),
-                      child: Text(_actions[action]!),
-                    ),
-                ],
-              ),
+            if (widget.canAct) ...actions(item, kind as String, held),
           ],
         ),
       ),
@@ -436,11 +491,18 @@ class _DecisionState extends State<_Decision> {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-    title: Text('${_actions[widget.action]} 처리할까요?'),
+    title: Text(
+      widget.action == 'appeal'
+          ? '이의 신청하기'
+          : '${_actions[widget.action]} 처리할까요?',
+    ),
     content: SingleChildScrollView(
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        children: [
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: spaced([
+          if (widget.action == 'appeal')
+            if (_about(widget.item) case final String about) Text(about),
           if (widget.action == 'restrict') ...[
             const Text('공개 리뷰 등록과 공개 전환, 댓글, 팔로우, 좋아요를 제한합니다.'),
             TextField(
@@ -471,6 +533,7 @@ class _DecisionState extends State<_Decision> {
             controller: reason,
             enabled: !busy,
             maxLength: 1000,
+            buildCounter: lateCounter,
             maxLines: 4,
             onChanged: (_) => key = requestKey(),
             decoration: InputDecoration(
@@ -478,7 +541,7 @@ class _DecisionState extends State<_Decision> {
               errorText: error,
             ),
           ),
-        ],
+        ]),
       ),
     ),
     actions: [
@@ -486,7 +549,10 @@ class _DecisionState extends State<_Decision> {
         onPressed: busy ? null : () => Navigator.pop(context),
         child: const Text('취소'),
       ),
-      FilledButton(onPressed: busy ? null : submit, child: const Text('확인')),
+      FilledButton(
+        onPressed: busy ? null : submit,
+        child: Text(widget.action == 'appeal' ? '보내기' : '확인'),
+      ),
     ],
   );
 }
@@ -573,6 +639,11 @@ class _SanctionsPageState extends State<SanctionsPage> {
                           "${_actions[item['kind']]} · ${_time(item['createdAt'] as String)}",
                           style: Theme.of(context).textTheme.titleMedium,
                         ),
+                        if (_about(item) case final String about)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: Text(about),
+                          ),
                         Text("사유 · ${item['reason']}"),
                         if (item['expiresAt'] case final String expires)
                           Text("제한 종료 · ${_time(expires)} (한국 시간)"),
@@ -596,7 +667,7 @@ class _SanctionsPageState extends State<SanctionsPage> {
                         else if (item['appealId'] == null)
                           TextButton(
                             onPressed: () => open(item, 'appeal'),
-                            child: const Text('이의 신청'),
+                            child: const Text('이의 신청하기'),
                           )
                         else
                           const Text('심사 대기 중'),
