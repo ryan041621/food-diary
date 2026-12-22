@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:food_diary/diary_api.dart';
 import 'package:food_diary/diary_style.dart';
 import 'package:food_diary/hosted_visits.dart';
+import 'package:food_diary/naver_map.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,6 +18,8 @@ void main() {
       await t.binding.setSurfaceSize(const Size(400, 1400));
       addTearDown(() => t.binding.setSurfaceSize(null));
       final writes = <Object>[];
+      MapPoint? center;
+      late ValueChanged<MapPoint?> choose;
       final searches = <Uri>[];
       final client = MockClient((r) async {
         switch (r.url.path) {
@@ -72,7 +75,7 @@ void main() {
               headers: utf8Json,
             );
           case '/v1/stores':
-            writes.add(jsonDecode(r.body));
+            writes.add(jsonDecode(r.body) as Object);
             return http.Response(
               '{"id":"s","name":"한옥집 숯불갈비","address":"서울특별시 금천구 시흥대로141길 71"}',
               201,
@@ -87,6 +90,11 @@ void main() {
           theme: diaryTheme(),
           home: HostedVisits(
             api: DiaryApi(Uri.parse('https://worker.example'), client),
+            mapBuilder: (c, change) {
+              center = c;
+              choose = change;
+              return const SizedBox(height: 200);
+            },
           ),
         ),
       );
@@ -121,8 +129,26 @@ void main() {
       expect(value('식당 주소'), '서울특별시 금천구 시흥대로141길 71');
       expect(writes, isEmpty);
       await tap('등록하고 선택');
+      expect(writes, isEmpty);
+      expect(find.textContaining('실제 식당 위치를 한 번 확인'), findsOneWidget);
+      await tap('지도에서 위치 선택');
+      expect(center, (lat: 37.476078, lon: 126.897673));
+      choose((lat: 37.47612, lon: 126.89771));
+      await t.pumpAndSettle();
+      await tap('이 위치 사용');
+      expect(
+        find.textContaining('지도에서 확인한 위치 · 37.47612, 126.89771'),
+        findsOneWidget,
+      );
+      await tap('등록하고 선택');
       expect(writes, [
-        {'name': '한옥집 숯불갈비', 'address': '서울특별시 금천구 시흥대로141길 71'},
+        {
+          'name': '한옥집 숯불갈비',
+          'address': '서울특별시 금천구 시흥대로141길 71',
+          'lat': 37.47612,
+          'lng': 126.89771,
+          'fromPublic': true,
+        },
       ]);
     });
   }

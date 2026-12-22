@@ -4,10 +4,11 @@
 
 ## 현재 상태
 
-**2026-12-18 한국 시간 기준** · 운영 반영 대기 SQL은 0건입니다. DEV-092는 [사용자의 실행 완료 보고](../PROGRESS.md)를 근거로 기록했습니다. 운영 DB 직접 조회와 [휴대폰 검증](../BACKLOG.md#2-sql-및-휴대폰-확인-대기)은 별개입니다.
+**2026-12-22 한국 시간 기준** · 운영 반영 대기 SQL은 1건([DEV-095 위치 후보](../db/store-location-candidates.sql))입니다. 그 전 대기는 0건이었고 DEV-092는 [사용자의 실행 완료 보고](../PROGRESS.md)를 근거로 기록했습니다. 운영 DB 직접 조회와 [휴대폰 검증](../BACKLOG.md#2-sql-및-휴대폰-확인-대기)은 별개입니다.
 
 | 작업 | 저장소 변경 | 운영 상태와 확인 근거 |
 |---|---|---|
+| DEV-095 · 12월 22일 | [위치 후보](../db/store-location-candidates.sql) · `store_location_candidates` 추가, 바로 등록 때 지도에서 확인한 좌표를 후보로 저장하는 `food_diary_register_store_at`, 위치 검토 `food_diary_location`에 최신 후보·개수 추가. 확정 좌표 `store_locations`·위치 인증은 그대로 | **운영 SQL 실행 대기** · 기존 데이터 영향 없음(새 테이블·함수, 기존 함수 반환에 키 추가). 적용 전에도 Worker가 좌표 없이 등록으로 되돌아감. 복구: 새 함수·테이블 삭제 후 [location-review.sql](../db/location-review.sql)의 `food_diary_location` 재실행. 검증: [격리 DB 테스트](../verify/store-location-candidates.test.mjs) · [QA-131](acceptance.md#qa-131) |
 | STEP-027 · 12월 17일 | SQL에서 관계도·명세·사전을 생성하고 변경 이력을 정리 | 문서와 검증 도구만 변경. 배포·SQL 실행 불필요 |
 | DEV-092 · 12월 17일 | [평가 태그](../db/review-tags.sql) · 기존 `reviews.tags` 활용, `review_requests.initial_tags` 추가, 태그 검증·저장·편집·조회 함수 변경 | **12월 18일 운영 SQL 실행 완료 보고** · 실기기 저장·수정·재조회 확인 대기. [적용·복귀 절차](rollout.md#dev-092-평가-태그-적용) 및 [QA-125](acceptance.md#리뷰와-뒤로가기) |
 | DEV-073 · 12월 16일 | [주변 식당](../db/nearby.sql) · 확인된 식당 위치를 반올림해 읽는 RPC 추가 | 적용 완료 기록 · 비회원 요청 HTTP 200. 새 테이블 없음 |

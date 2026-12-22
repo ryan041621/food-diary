@@ -2,7 +2,7 @@
 
 [설계 안내](data.md) · [관계도](ERD.md) · [테이블 명세](TABLE_SPEC.md) · [데이터 사전](DATA_DICTIONARY.md) · [변경 이력과 운영 상태](DB_CHANGELOG.md)
 
-저장소 SQL을 빈 로컬 DB에 적용한 `food_diary` 스키마입니다. 테이블 43개(열 257개), 외래키 67개, 뷰 5개(출력 열 13개)를 포함합니다.
+저장소 SQL을 빈 로컬 DB에 적용한 `food_diary` 스키마입니다. 테이블 44개(열 263개), 외래키 69개, 뷰 5개(출력 열 13개)를 포함합니다.
 
 > 운영 적용 대기분까지 포함합니다. 실제 반영 여부는 [변경 이력](DB_CHANGELOG.md)에서 확인하세요. [생성기](../scripts/db-docs.mjs)와 [용어 정의](../scripts/db-terms.mjs)를 수정한 뒤 `node scripts/db-docs.mjs`로 갱신합니다.
 
@@ -103,6 +103,9 @@ flowchart LR
     store_events -->|"actor"| members
     store_events -->|"source_id"| stores
     store_events -->|"target_id"| stores
+    store_location_candidates["store_location_candidates"]
+    store_location_candidates -->|"author"| members
+    store_location_candidates -->|"store_id"| stores
     store_locations["store_locations"]
     store_locations -->|"store_id"| stores
     store_submissions["store_submissions"]
@@ -128,6 +131,8 @@ flowchart LR
 | [store_events](TABLE_SPEC.md#store_events) · `actor` | [members](TABLE_SPEC.md#members) · `id` | 1 | 0–N |
 | [store_events](TABLE_SPEC.md#store_events) · `source_id` | [stores](TABLE_SPEC.md#stores) · `id` | 1 | 0–1 |
 | [store_events](TABLE_SPEC.md#store_events) · `target_id` | [stores](TABLE_SPEC.md#stores) · `id` | 0–1 | 0–N |
+| [store_location_candidates](TABLE_SPEC.md#store_location_candidates) · `author` | [members](TABLE_SPEC.md#members) · `id` | 1 | 0–N |
+| [store_location_candidates](TABLE_SPEC.md#store_location_candidates) · `store_id` | [stores](TABLE_SPEC.md#stores) · `id` | 1 | 0–N |
 | [store_locations](TABLE_SPEC.md#store_locations) · `store_id` | [stores](TABLE_SPEC.md#stores) · `id` | 1 | 0–1 |
 | [store_submissions](TABLE_SPEC.md#store_submissions) · `author` | [members](TABLE_SPEC.md#members) · `id` | 1 | 0–N |
 | [store_submissions](TABLE_SPEC.md#store_submissions) · `correction_id` | [stores](TABLE_SPEC.md#stores) · `id` | 0–1 | 0–N |

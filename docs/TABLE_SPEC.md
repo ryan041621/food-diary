@@ -2,7 +2,7 @@
 
 [설계 안내](data.md) · [관계도](ERD.md) · [테이블 명세](TABLE_SPEC.md) · [데이터 사전](DATA_DICTIONARY.md) · [변경 이력과 운영 상태](DB_CHANGELOG.md)
 
-저장소 SQL을 빈 로컬 DB에 적용한 `food_diary` 스키마입니다. 테이블 43개(열 257개), 외래키 67개, 뷰 5개(출력 열 13개)를 포함합니다.
+저장소 SQL을 빈 로컬 DB에 적용한 `food_diary` 스키마입니다. 테이블 44개(열 263개), 외래키 69개, 뷰 5개(출력 열 13개)를 포함합니다.
 
 > 운영 적용 대기분까지 포함합니다. 실제 반영 여부는 [변경 이력](DB_CHANGELOG.md)에서 확인하세요. [생성기](../scripts/db-docs.mjs)와 [용어 정의](../scripts/db-terms.mjs)를 수정한 뒤 `node scripts/db-docs.mjs`로 갱신합니다.
 
@@ -16,7 +16,7 @@ RLS는 행 수준 보안 설정입니다. 접근 가능 여부는 스키마·테
 
 - **회원과 계정** · [members](#members) · [staff](#staff) · [withdrawal_challenges](#withdrawal_challenges) · [withdrawals](#withdrawals)
 - **방문과 개인 기록** · [deleted_keys](#deleted_keys) · [monthly_budgets](#monthly_budgets) · [receipts](#receipts) · [review_requests](#review_requests) · [reviews](#reviews) · [saved_stores](#saved_stores) · [visits](#visits)
-- **식당과 지역** · [location_history](#location_history) · [naver_budget](#naver_budget) · [regions](#regions) · [store_events](#store_events) · [store_locations](#store_locations) · [store_submissions](#store_submissions) · [stores](#stores) · [visit_regions](#visit_regions)
+- **식당과 지역** · [location_history](#location_history) · [naver_budget](#naver_budget) · [regions](#regions) · [store_events](#store_events) · [store_location_candidates](#store_location_candidates) · [store_locations](#store_locations) · [store_submissions](#store_submissions) · [stores](#stores) · [visit_regions](#visit_regions)
 - **메뉴와 가격 제안** · [menu_boards](#menu_boards) · [menu_candidates](#menu_candidates) · [menu_decisions](#menu_decisions) · [menu_votes](#menu_votes) · [menus](#menus)
 - **사진과 인증** · [captures](#captures) · [food_assets](#food_assets) · [photo_signing](#photo_signing) · [pilot_objects](#pilot_objects) · [retired_objects](#retired_objects) · [revisit_decisions](#revisit_decisions)
 - **경험치와 미션** · [contribution_credits](#contribution_credits) · [record_mission_credits](#record_mission_credits) · [visit_xp_days](#visit_xp_days) · [visit_xp_ledger](#visit_xp_ledger) · [visit_xp_slots](#visit_xp_slots)
@@ -224,6 +224,18 @@ RLS 미사용
 - `FOREIGN KEY (target_id) REFERENCES stores(id)`
 - `CHECK ((action = ANY (ARRAY['merge'::text, 'move'::text, 'close'::text])))`
 - `CHECK (((length(TRIM(BOTH FROM reason)) >= 1) AND (length(TRIM(BOTH FROM reason)) <= 500)))`
+
+### store_location_candidates
+
+바로 등록 때 회원이 지도에서 확인한 식당 위치 후보(위치 인증에는 쓰지 않음) · 테이블 · [열 6개](DATA_DICTIONARY.md#store_location_candidates) · 최초 정의 [store-location-candidates.sql](../db/store-location-candidates.sql)
+
+RLS 미사용
+
+- `PRIMARY KEY (store_id, author)`
+- `FOREIGN KEY (author) REFERENCES members(id)`
+- `FOREIGN KEY (store_id) REFERENCES stores(id)`
+- `CHECK (((latitude >= (33)::double precision) AND (latitude <= (39)::double precision)))`
+- `CHECK (((longitude >= (124)::double precision) AND (longitude <= (132)::double precision)))`
 
 ### store_locations
 

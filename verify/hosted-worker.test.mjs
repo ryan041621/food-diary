@@ -588,3 +588,41 @@ test('public restaurant search is unavailable without a key', async t=>{
   assert.equal(response.status,503);
   assert.equal((await response.json()).code,'PROVIDER_UNAVAILABLE');
 });
+
+test('direct registration sends a map-confirmed point as a candidate and falls back before the SQL', async t=>{
+  const calls=[];
+  let missing=false;
+  const worker=new Miniflare({
+    compatibilityDate:'2026-07-30',
+    modules:await Promise.all(['supabase.mjs','food-photos.mjs','naver.mjs','public-restaurants.mjs','photo-cleanup.mjs','visit-check.html'].map(async path=>({
+      type:path.endsWith('.html')?'Text':'ESModule',path,contents:await readFile(new URL('../worker/'+path,import.meta.url),'utf8')
+    }))),
+    bindings:{SUPABASE_URL:'https://project.example',SUPABASE_PUBLISHABLE_KEY:'sb_publishable_test'},
+    outboundService:async request=>{
+      const url=new URL(request.url);
+      calls.push({path:url.pathname,body:await request.json()});
+      if(missing && url.pathname.endsWith('_at')) return Response.json({code:'PGRST202'},{status:404});
+      return Response.json({id:'s',name:'A',address:'B',...(url.pathname.endsWith('_at')?{locationCandidate:true}:{})});
+    }
+  });
+  t.after(()=>worker.dispose());
+  const post=body=>worker.dispatchFetch('http://localhost/v1/stores',{method:'POST',
+    headers:{Authorization:'Bearer user','content-type':'application/json','idempotency-key':crypto.randomUUID()},body:JSON.stringify(body)});
+  for(const bad of [{lat:37.4},{lat:37.4,lng:126.9},{lat:'37',lng:126.9,fromPublic:true},{lat:40,lng:126.9,fromPublic:false},
+    {lat:37.4,lng:133,fromPublic:true},{lat:37.4,lng:126.9,fromPublic:'yes'}])
+    assert.equal((await post({name:'A',address:'B',...bad})).status,400,JSON.stringify(bad));
+  assert.equal(calls.length,0);
+  assert.equal((await (await post({name:'A',address:'B'})).json()).locationCandidate,undefined);
+  assert.deepEqual(calls.pop(),{path:'/rest/v1/rpc/food_diary_register_store',body:{name_input:'A',address_input:'B'}});
+  const saved=await post({name:'A',address:'B',lat:37.476078,lng:126.897673,fromPublic:true});
+  assert.equal(saved.status,200);
+  assert.equal((await saved.json()).locationCandidate,true);
+  assert.deepEqual(calls.pop(),{path:'/rest/v1/rpc/food_diary_register_store_at',
+    body:{name_input:'A',address_input:'B',lat_input:37.476078,lng_input:126.897673,public_input:true}});
+  missing=true;
+  const fallback=await post({name:'A',address:'B',lat:37.476078,lng:126.897673,fromPublic:false});
+  assert.equal(fallback.status,200);
+  assert.equal((await fallback.json()).locationCandidate,undefined);
+  assert.deepEqual(calls.slice(-2).map(c=>c.path),['/rest/v1/rpc/food_diary_register_store_at','/rest/v1/rpc/food_diary_register_store']);
+  assert.deepEqual(calls.at(-1).body,{name_input:'A',address_input:'B'});
+});

@@ -27,7 +27,10 @@ import 'naver_search.dart';
 import 'nearby.dart';
 import 'naver_map.dart';
 import 'withdrawal.dart';
+import 'naver_frame_stub.dart'
+    if (dart.library.js_interop) 'naver_frame_web.dart';
 import 'public_restaurant_search.dart';
+import 'store_map_picker.dart';
 import 'store_requests.dart';
 import 'social_login.dart';
 import 'package:material_ui/material_ui.dart';
@@ -44,8 +47,9 @@ import 'visit_reviews.dart';
 enum _VisitAction { edit, reviews }
 
 class HostedVisits extends StatefulWidget {
-  const HostedVisits({super.key, required this.api, this.social, this.onRemoteLogout});
+  const HostedVisits({super.key, required this.api, this.social, this.onRemoteLogout, this.mapBuilder});
   final VoidCallback? onRemoteLogout;
+  final PickerMap? mapBuilder;
   final SocialLogin? social;
   final DiaryApi api;
 
@@ -551,6 +555,15 @@ class _HostedVisitsState extends State<HostedVisits> {
   final registrationName = GlobalKey();
   final registrationHelp = GlobalKey();
 
+  // DEV-095: the public-data point opens the map; only a pin the member confirms is sent.
+  MapPoint? publicPoint, registrationPoint;
+  bool registrationFromPublic = false, registrationMapNeeded = false;
+  bool get canCheckMap => hasNaverMap || widget.mapBuilder != null;
+  void clearRegistrationPoint() {
+    publicPoint = registrationPoint = null;
+    registrationFromPublic = registrationMapNeeded = false;
+  }
+
   void openRegistration(String initialName, [StoreReference? reference]) {
     if (!mounted || busy) return;
     if (registering) {
@@ -561,6 +574,7 @@ class _HostedVisitsState extends State<HostedVisits> {
         registrationReference = reference;
         name.text = initialName;
         address.clear();
+        clearRegistrationPoint();
         message = '';
       });
     }
@@ -584,9 +598,16 @@ class _HostedVisitsState extends State<HostedVisits> {
       message = '식당 이름과 주소를 입력해 주세요.';
       return;
     }
+    if (registrationMapNeeded) {
+      message = '‘지도에서 위치 선택’으로 실제 식당 위치를 한 번 확인해 주세요.';
+      return;
+    }
+    final point = registrationPoint;
     final store = await widget.api.post('/stores', {
       'name': name.text.trim(), 'address': address.text.trim(),
+      if (point != null) ...{'lat': point.lat, 'lng': point.lon, 'fromPublic': registrationFromPublic},
     }, requestKey());
+    clearRegistrationPoint();
     if (!mounted) return;
     selected = store;
     suggesting=false;persistVisit();
@@ -942,6 +963,7 @@ class _HostedVisitsState extends State<HostedVisits> {
 
   void cancelRegistration() {
     registering = false;
+    clearRegistrationPoint();
     name.clear();
     address.clear();
     message = '';
@@ -1088,8 +1110,24 @@ class _HostedVisitsState extends State<HostedVisits> {
                 onPick: (row) => setState(() {
                   name.text = row.name;
                   address.text = row.address;
-                  message = '공공데이터의 이름과 주소를 채웠어요. 간판과 맞는지 확인하고 등록해 주세요.';
+                  publicPoint = row.point;
+                  registrationPoint = null;
+                  registrationFromPublic = row.point != null;
+                  registrationMapNeeded = canCheckMap;
+                  message = canCheckMap
+                      ? '공공데이터의 이름과 주소를 채웠어요. 지도에서 위치를 한 번 확인해 주세요.'
+                      : '공공데이터의 이름과 주소를 채웠어요. 간판과 맞는지 확인하고 등록해 주세요.';
                 })),
+            StoreMapButton(api: widget.api, storeName: () => name.text, address: () => address.text,
+              mapBuilder: widget.mapBuilder, initial: () => publicPoint,
+              onApply: busy ? null : (point) => setState(() {
+                registrationPoint = point;
+                registrationMapNeeded = false;
+                message = '';
+              })),
+            if (registrationPoint case final point?)
+              Text('지도에서 확인한 위치 · ${point.lat.toStringAsFixed(5)}, ${point.lon.toStringAsFixed(5)}'
+                ' · 운영자가 확인한 뒤 위치 인증에 쓰여요.'),
             TextField(key: registrationName, controller: name, enabled: !busy, maxLength: 120, textInputAction: TextInputAction.next,
               decoration: const InputDecoration(labelText: '식당 이름')),
             TextField(controller: address, enabled: !busy, maxLength: 240,
