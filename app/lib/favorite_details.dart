@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
 import 'naver_map.dart';
+import 'public_store.dart';
 
 const _plans = {'saved': '기본', 'want': '가고 싶어요', 'again': '다시 갈래요'};
 
@@ -124,7 +125,7 @@ class _FavoriteDetailsState extends State<FavoriteDetails> {
               Text(
                 ids.isEmpty
                     ? '조건에 맞는 식당이 없어요.'
-                    : '${ids.length}곳 · 식당을 누르면 방문을 준비해요.',
+                    : '${ids.length}곳 · 식당을 누르면 정보를 볼 수 있어요.',
               ),
               if (loading) const LinearProgressIndicator(),
             ],
@@ -136,11 +137,7 @@ class _FavoriteDetailsState extends State<FavoriteDetails> {
           child: ListTile(
             onTap: loading || d['active'] != true
                 ? null
-                : () => Navigator.pop(context, <String, dynamic>{
-                    'id': id,
-                    'name': d['name'],
-                    'address': d['address'],
-                  }),
+                : () => openPublicStore(context, widget.api, id),
             title: Text(d['name'] as String),
             subtitle: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -154,7 +151,25 @@ class _FavoriteDetailsState extends State<FavoriteDetails> {
                     if (d['note'] != '') d['note'],
                   ].join('\n'),
                 ),
-                if (d['active'] == true) NaverMapButton(d['name'] as String),
+                if (d['active'] == true)
+                  Wrap(
+                    spacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      FilledButton.tonalIcon(
+                        icon: const Icon(Icons.edit_calendar_outlined),
+                        label: const Text('방문 기록'),
+                        onPressed: loading
+                            ? null
+                            : () => Navigator.pop(context, <String, dynamic>{
+                                'id': id,
+                                'name': d['name'],
+                                'address': d['address'],
+                              }),
+                      ),
+                      NaverMapButton(d['name'] as String),
+                    ],
+                  ),
               ],
             ),
             trailing: IconButton(

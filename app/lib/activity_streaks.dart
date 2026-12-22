@@ -59,7 +59,7 @@ class _ActivityStreaksState extends State<ActivityStreaks> {
           color: forest,
           child: Padding(
             padding: const EdgeInsets.all(16),
-            child: DefaultTextStyle(
+            child: DefaultTextStyle.merge(
               style: const TextStyle(color: Colors.white, height: 1.6),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
