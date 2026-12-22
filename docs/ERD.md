@@ -2,7 +2,7 @@
 
 [설계 안내](data.md) · [관계도](ERD.md) · [테이블 명세](TABLE_SPEC.md) · [데이터 사전](DATA_DICTIONARY.md) · [변경 이력과 운영 상태](DB_CHANGELOG.md)
 
-저장소 SQL을 빈 로컬 DB에 적용한 `food_diary` 스키마입니다. 테이블 44개(열 263개), 외래키 69개, 뷰 5개(출력 열 13개)를 포함합니다.
+저장소 SQL을 빈 로컬 DB에 적용한 `food_diary` 스키마입니다. 테이블 44개(열 264개), 외래키 69개, 뷰 5개(출력 열 13개)를 포함합니다.
 
 > 운영 적용 대기분까지 포함합니다. 실제 반영 여부는 [변경 이력](DB_CHANGELOG.md)에서 확인하세요. [생성기](../scripts/db-docs.mjs)와 [용어 정의](../scripts/db-terms.mjs)를 수정한 뒤 `node scripts/db-docs.mjs`로 갱신합니다.
 
@@ -81,7 +81,7 @@ flowchart LR
 | [review_requests](TABLE_SPEC.md#review_requests) · `member_id` | [members](TABLE_SPEC.md#members) · `id` | 1 | 0–N |
 | [reviews](TABLE_SPEC.md#reviews) · `food_asset_id, member_id` | [food_assets](TABLE_SPEC.md#food_assets) · `id, member_id` | 1 | 0–1 |
 | [reviews](TABLE_SPEC.md#reviews) · `hidden_by_report` | [reports](TABLE_SPEC.md#reports) · `id` | 0–1 | 0–N |
-| [reviews](TABLE_SPEC.md#reviews) · `menu_id, store_id` | [menus](TABLE_SPEC.md#menus) · `id, store_id` | 1 | 0–N |
+| [reviews](TABLE_SPEC.md#reviews) · `menu_id, store_id` | [menus](TABLE_SPEC.md#menus) · `id, store_id` | 0–1 | 0–N |
 | [reviews](TABLE_SPEC.md#reviews) · `visit_id, member_id, store_id` | [visits](TABLE_SPEC.md#visits) · `id, member_id, store_id` | 1 | 0–N |
 | [saved_stores](TABLE_SPEC.md#saved_stores) · `member_id` | [members](TABLE_SPEC.md#members) · `id` | 1 | 0–N |
 | [saved_stores](TABLE_SPEC.md#saved_stores) · `store_id` | [stores](TABLE_SPEC.md#stores) · `id` | 1 | 0–N |

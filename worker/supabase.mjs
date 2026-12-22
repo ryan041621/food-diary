@@ -14,9 +14,9 @@ const validTags = tags => Array.isArray(tags) && tags.length <= 6 &&
 // Only return the public contract even if an RPC later adds private fields.
 function publicReview(item, request) {
   const {id, memberId, nickname, storeId, storeName, menuId, menuName, stars,
-    tags, body, liked, likeCount, following, visibility, createdAt} = item;
+    tags, body, liked, likeCount, commentCount, following, visibility, createdAt} = item;
   return {id, memberId, nickname, storeId, storeName, menuId, menuName, stars,
-    tags, body, liked, likeCount, following, visibility, createdAt,
+    tags, body, liked, likeCount, commentCount, following, visibility, createdAt,
     photoUrl:new URL('/v1/reviews/'+id+'/photo',request.url).href};
 }
 
@@ -98,6 +98,7 @@ export default {
     if (block && !uuid.test(block)) return error(400,'VALIDATION_ERROR','대상을 확인해 주세요.');
     const adminList = request.method==='GET' && path==='/v1/admin/reports';
     const moderate = request.method==='POST' && /^\/v1\/admin\/reports\/([^/]+)\/actions$/.exec(path)?.[1];
+    const pendingCounts=request.method==='GET' && path==='/v1/admin/pending';
     const notices=request.method==='GET' && ['/v1/me/sanctions','/v1/admin/appeals'].includes(path);
     const appeal=request.method==='POST' && path==='/v1/appeals';
     const resolveAppeal=request.method==='POST' && /^\/v1\/admin\/appeals\/([^/]+)\/actions$/.exec(path)?.[1];
@@ -109,7 +110,7 @@ export default {
     const favoriteDetails=request.method==='PUT' && path==='/v1/me/favorite-details';
     const favorites=['GET','PUT'].includes(request.method) && path==='/v1/me/favorites';
     const changeVisit=['PUT','DELETE'].includes(request.method) && path==='/v1/visits/'+id && uuid.test(id);
-    if (!favoriteDetails && !budget && !favorites && !changeVisit && !withdraw && !beginWithdrawal && !evidence && !submitStore && !requests && !decideStore && !location && !revisits && !decideRevisit && !storeDetail && !storeAction && !history && !receipt && !expense && !board && !submitMenu && !menuQueue && !decideMenu && !ranking && !regions && !uuid.test(capture || verify) && !notices && !appeal && !resolveAppeal && !adminList && !moderate && !social && !publicRead && !blocks && !block && !profile && !progress && !reviews && !saveReview && !changeReview && !photo && !menus && !register && !create && !mapStores && !search && !list && !read) return error(404, 'NOT_FOUND', '경로를 확인해 주세요.');
+    if (!favoriteDetails && !budget && !favorites && !changeVisit && !withdraw && !beginWithdrawal && !evidence && !submitStore && !requests && !decideStore && !location && !revisits && !decideRevisit && !storeDetail && !storeAction && !history && !receipt && !expense && !board && !submitMenu && !menuQueue && !decideMenu && !ranking && !regions && !uuid.test(capture || verify) && !notices && !appeal && !resolveAppeal && !adminList && !pendingCounts && !moderate && !social && !publicRead && !blocks && !block && !profile && !progress && !reviews && !saveReview && !changeReview && !photo && !menus && !register && !create && !mapStores && !search && !list && !read) return error(404, 'NOT_FOUND', '경로를 확인해 주세요.');
     const authorization = request.headers.get('authorization');
     if (((!mapStores && !search && !storeDetail && !ranking && !regions && !publicRead && !listComments) || authorization !== null) && !/^Bearer \S+$/i.test(authorization ?? '')) return error(401, 'UNAUTHORIZED', '로그인이 필요합니다.');
     if(pilot && (evidence || submitStore)) return error(503,'PHOTO_DISABLED','식당 사진 심사는 준비 중입니다.');
@@ -226,6 +227,7 @@ export default {
       rpc='food_diary_admin_reports';
       payload={status_input:status,cursor_input:cursor};
     }
+    if (pendingCounts) { rpc='food_diary_admin_pending'; payload={}; }
     if (notices) {
       rpc='food_diary_sanctions';
       payload={admin_input:path==='/v1/admin/appeals'};
@@ -546,9 +548,13 @@ export default {
       if (saveReview) {
         const data = await request.json().catch(()=>null);
         const key = request.headers.get('Idempotency-Key');
-        if (!data || Object.keys(data).some(k=>!['visitId','menuId','foodUploadId','stars','body','visibility','tags'].includes(k))
+        // UI-060: a typed name replaces menuId for a private review only.
+        const typed = data != null && Object.hasOwn(data,'menuName');
+        if (!data || Object.keys(data).some(k=>!['visitId','menuId','menuName','foodUploadId','stars','body','visibility','tags'].includes(k))
           || (Object.hasOwn(data,'tags') && !validTags(data.tags))
-          || ![data.visitId,data.menuId,data.foodUploadId].every(v=>typeof v === 'string' && uuid.test(v))
+          || ![data.visitId,...(typed?[]:[data.menuId]),data.foodUploadId].every(v=>typeof v === 'string' && uuid.test(v))
+          || (typed && (Object.hasOwn(data,'menuId') || data.visibility!=='private' || typeof data.menuName!=='string'
+            || !data.menuName.trim() || [...data.menuName.trim()].length>120))
           || !Number.isInteger(data.stars) || data.stars < 1 || data.stars > 5
           || !['private','public'].includes(data.visibility) || !key || key.length < 16 || key.length > 128
           || (data.body != null && (typeof data.body !== 'string' || data.body.length > 1000)))
@@ -563,10 +569,15 @@ export default {
           rpc='food_diary_save_tagged_review';
           Object.assign(payload,{tags_input:data.tags,pilot_input:!!pilot});
         }
+        if (typed) {
+          rpc='food_diary_save_custom_review';
+          payload = {visit_input:data.visitId,name_input:data.menuName.trim(),photo_input:photoId,...proof,
+            stars_input:data.stars,body_input:data.body ?? null,key_input:key,tags_input:data.tags ?? [],pilot_input:!!pilot};
+        }
       }
       if (read) rpc = 'food_diary_visit';
       const signedPilot=pilot && (verify || saveReview || submitMenu || (expense && payload.proof_input));
-      if(signedPilot && rpc!=='food_diary_save_tagged_review')rpc=rpc.replace('food_diary_','food_diary_pilot_');
+      if(signedPilot && !['food_diary_save_tagged_review','food_diary_save_custom_review'].includes(rpc))rpc=rpc.replace('food_diary_','food_diary_pilot_');
       const call = () => fetch(new URL('/rest/v1/rpc/' + rpc, project.origin), {
         method:'POST', redirect:'manual',
         headers:{...(authorization ? {authorization} : {}),...(signedPilot?{'x-diary-pilot':env.DIARY_PILOT_TOKEN}:{}), apikey:env.SUPABASE_PUBLISHABLE_KEY, 'content-type':'application/json'},
@@ -619,6 +630,9 @@ export default {
       if (moderate && response.status===409)
         return error(409,'STALE_REPORT','이미 처리됐거나 상태가 변경됐어요. 목록을 새로고침해 주세요.');
       if (moderate && response.status===404) return error(404,'NOT_FOUND','신고를 찾을 수 없어요.');
+      if (changeReview && response.status===424)
+        return error(409,'MENU_PENDING','메뉴 승인 전에는 비공개로만 남길 수 있어요. 메뉴가 승인되면 공개로 바꿀 수 있어요.');
+      if (pendingCounts && response.status===404) return error(503,'COUNTS_PENDING','대기 건수를 준비하고 있어요.');
       if(changeReview && response.status===409)return error(409,'REVIEW_CHANGED','다른 곳에서 변경된 리뷰예요. 최신 내용을 확인해 주세요.');
       if (response.status === 409 && saveReview)
         return error(409,'REVIEW_CONFLICT','이미 사용한 사진 또는 요청입니다. 저장된 리뷰를 확인해 주세요.');

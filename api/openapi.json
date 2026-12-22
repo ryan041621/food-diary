@@ -552,6 +552,10 @@
           },
           "canMove": {
             "type": "boolean"
+          },
+          "reviewCount": {
+            "type": "integer",
+            "minimum": 0
           }
         },
         "required": [
@@ -626,6 +630,12 @@
             "type": "string",
             "format": "uuid"
           },
+          "menuName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "아직 승인되지 않은 메뉴 이름. menuId 대신 보내며 비공개만 가능"
+          },
           "foodUploadId": {
             "type": "string",
             "format": "uuid"
@@ -655,12 +665,28 @@
         },
         "required": [
           "visitId",
-          "menuId",
           "foodUploadId",
           "stars",
           "visibility"
         ],
-        "additionalProperties": false
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "required": [
+              "menuId"
+            ]
+          },
+          {
+            "required": [
+              "menuName"
+            ],
+            "properties": {
+              "visibility": {
+                "const": "private"
+              }
+            }
+          }
+        ]
       },
       "ReviewPatch": {
         "oneOf": [
@@ -797,6 +823,10 @@
           "photoUrl": {
             "type": "string",
             "format": "uri"
+          },
+          "commentCount": {
+            "type": "integer",
+            "minimum": 0
           }
         },
         "required": [
@@ -1204,6 +1234,14 @@
               "pending",
               "closed"
             ]
+          },
+          "photoReviewId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid",
+            "description": "공개 상태인 리뷰의 사진을 확인할 때 쓰는 리뷰 ID"
           }
         },
         "required": [
@@ -2018,6 +2056,38 @@
           "version": {
             "type": "integer",
             "minimum": 0
+          },
+          "target": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "조치 대상. 삭제됐거나 관리자에게 비공개면 null",
+            "properties": {
+              "type": {
+                "enum": [
+                  "review",
+                  "comment",
+                  "member"
+                ]
+              },
+              "storeName": {
+                "type": "string"
+              },
+              "menuName": {
+                "type": "string"
+              },
+              "body": {
+                "type": "string"
+              },
+              "createdAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "type"
+            ]
           }
         },
         "required": [
@@ -6873,6 +6943,80 @@
         }
       }
     },
+    "/admin/pending": {
+      "get": {
+        "operationId": "adminPending",
+        "summary": "관리 화면 대기 건수",
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "reports": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "appeals": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "menus": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "revisits": {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    "stores": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "reports",
+                    "appeals"
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "인증 필요",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "대기 건수 준비 중",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/reports": {
       "get": {
         "operationId": "listReports",
@@ -7158,6 +7302,10 @@
                           },
                           "tags": {
                             "$ref": "#/components/schemas/ReviewTags"
+                          },
+                          "menuPending": {
+                            "type": "boolean",
+                            "description": "메뉴 승인 전이라 공개할 수 없음"
                           }
                         },
                         "required": [
@@ -7187,6 +7335,10 @@
                         "verified",
                         "pending"
                       ]
+                    },
+                    "customMenu": {
+                      "type": "boolean",
+                      "const": true
                     }
                   },
                   "required": [

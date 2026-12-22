@@ -1,5 +1,11 @@
 # 운영 반영과 사용자 확인 목록
 
+## UI-055–067 화면 개선 SQL 적용
+
+1. 새 Worker와 웹 앱을 먼저 배포합니다. SQL 적용 전에는 메뉴 직접 입력, 댓글 수, 조치 대상, 관리 대기 건수를 표시하지 않고 기존처럼 동작합니다.
+2. Supabase SQL Editor에서 [ui-improvements.sql](../db/ui-improvements.sql) 전체만 한 번 실행합니다. 한 트랜잭션으로 반영하고 PostgREST 스키마를 갱신합니다. 다시 실행해도 기존 리뷰와 XP는 유지됩니다.
+3. 적용을 확인한 뒤 `scripts/db_backup.mjs`의 `schemaFiles`에 `ui-improvements`를 추가합니다. [QA-133](acceptance.md#qa-133)을 확인합니다.
+
 ## DEV-095 바로 등록 위치 후보 적용
 
 1. 새 Worker와 웹 앱을 먼저 배포합니다. SQL 적용 전에는 지도에서 확인한 좌표를 받아도 Worker가 좌표 없이 기존 등록으로 처리합니다.
