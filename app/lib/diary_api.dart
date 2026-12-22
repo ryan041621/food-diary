@@ -65,7 +65,9 @@ class DiaryApi {
 
   // Signup never replaces a session. Return to the login screen even when
   // the project is configured for automatic email confirmation.
-  Future<void> requestSignup(String email, String password) async {
+  // The member's consent is stored with the auth account (user metadata); its
+  // creation time is the time of consent.
+  Future<void> requestSignup(String email, String password, {required String legalVersion}) async {
     final config = await authConfig();
     final signup = config.project.resolve('/auth/v1/signup');
     final target = origin.scheme == 'https'
@@ -74,7 +76,9 @@ class DiaryApi {
     final request = http.Request('POST', target)
       ..followRedirects = false
       ..headers.addAll({'apikey': config.key, 'Content-Type':'application/json'})
-      ..body = jsonEncode({'email':email.trim(), 'password':password});
+      ..body = jsonEncode({'email':email.trim(), 'password':password, 'data':{
+        'ageOver14':true, 'termsVersion':legalVersion, 'privacyVersion':legalVersion,
+      }});
     final response = await client.send(request).then(http.Response.fromStream)
         .timeout(const Duration(seconds:30));
     if (response.statusCode == 200 || response.statusCode == 201) return;

@@ -24,7 +24,7 @@
 
 | ID | 기능 | 인수 조건 |
 |---|---|---|
-| AUTH-01 | 로그인·프로필 | 카카오·네이버·구글 로그인, iOS 출시 시 애플. 취소·콜백 재시도 시 계정 중복 생성 방지. 첫 로그인에 닉네임 필수. 관심 음식·주요 활동 지역 선택. 비회원은 음식점과 공개 리뷰 조회 가능. |
+| AUTH-01 | 로그인·프로필 | 카카오·네이버·구글 로그인, iOS 출시 시 애플. 취소·콜백 재시도 시 계정 중복 생성 방지. 첫 로그인에 닉네임 필수. 관심 음식·주요 활동 지역 선택. 비회원은 음식점과 공개 리뷰 조회 가능. 가입 전에 만 14세 이상 확인과 이용약관·개인정보 처리방침 동의 필수(미리 체크하지 않음), 두 문서는 비회원도 열람 가능(DEV-096). |
 | HOME-01 | 게임형 홈 | 레벨·다음 레벨까지 XP, 대표 칭호/배지, 오늘 방문 XP 인정 횟수, 지역 순위 및 미션 표시. 권한과 위치 없이도 작성 버튼 접근. |
 | REV-01 | 음식 기록 | 사진 0장·2장, 별점 0·6·소수, 타인 업로드, 다른 음식점 메뉴를 거절. 음식점·대표 메뉴·별점·사진 충족 시 일반 리뷰 등록. 공개 범위 편집과 삭제 지원. |
 | STORE-01 / SEARCH-01 | 탐색·음식점 | 자체 음식점·메뉴·가격·공개 리뷰어 검색, 분리 표시된 네이버 지역 검색, 네이버 지도. 목록으로 전환 가능. 음식점 상세는 별도 메뉴 평균과 가격, 최신 유효 정보 표시. 신규 기록은 독립 입력과 증거, 검토 이력으로 등록. 신청 양식은 저장이 허용된 공공데이터(행정안전부 일반음식점)로 상호·주소·좌표를 미리 채울 수 있고, 채운 좌표는 지도에서 확인 후 신청(DEV-094). 바로 등록(사진 시범)도 같은 찾기로 이름·주소를 채우고 지도에서 확인한 좌표를 위치 후보로 저장하며, 운영자가 위치 검토에서 확정해야 위치 인증에 쓰임(DEV-095). 네이버·카카오·Google 결과는 채우지 않음. 중복 병합·이전·폐업 처리 시 기존 리뷰 유지. |
@@ -55,7 +55,7 @@
 
 | 요구사항 | 우선순위 | 연결 기능 | 관련 화면·상태 |
 |---|---|---|---|
-| AUTH-01 | 필수 | [F-001](FUNCTION_SPEC.md#f-001) · [F-002](FUNCTION_SPEC.md#f-002) · [F-003](FUNCTION_SPEC.md#f-003) · [F-010](FUNCTION_SPEC.md#f-010) | [S-001](SCREEN_SPEC.md#s-001) · [S-002](SCREEN_SPEC.md#s-002) · [S-003](SCREEN_SPEC.md#s-003) · [S-005](SCREEN_SPEC.md#s-005) · [S-009](SCREEN_SPEC.md#s-009) |
+| AUTH-01 | 필수 | [F-001](FUNCTION_SPEC.md#f-001) · [F-002](FUNCTION_SPEC.md#f-002) · [F-003](FUNCTION_SPEC.md#f-003) · [F-010](FUNCTION_SPEC.md#f-010) | [S-001](SCREEN_SPEC.md#s-001) · [S-002](SCREEN_SPEC.md#s-002) · [S-003](SCREEN_SPEC.md#s-003) · [S-005](SCREEN_SPEC.md#s-005) · [S-009](SCREEN_SPEC.md#s-009) · [S-053](SCREEN_SPEC.md#s-053) |
 | HOME-01 | 필수 | [F-005](FUNCTION_SPEC.md#f-005) · [F-006](FUNCTION_SPEC.md#f-006) · [F-021](FUNCTION_SPEC.md#f-021) | [S-005](SCREEN_SPEC.md#s-005) · [S-006](SCREEN_SPEC.md#s-006) · [S-008](SCREEN_SPEC.md#s-008) · [S-014](SCREEN_SPEC.md#s-014) · [S-029](SCREEN_SPEC.md#s-029) · [S-030](SCREEN_SPEC.md#s-030) |
 | REV-01 | 필수 | [F-028](FUNCTION_SPEC.md#f-028) · [F-030](FUNCTION_SPEC.md#f-030) · [F-031](FUNCTION_SPEC.md#f-031) · [F-032](FUNCTION_SPEC.md#f-032) | [S-023](SCREEN_SPEC.md#s-023) · [S-024](SCREEN_SPEC.md#s-024) · [S-037](SCREEN_SPEC.md#s-037) |
 | STORE-01 | 필수 | [F-011](FUNCTION_SPEC.md#f-011) · [F-014](FUNCTION_SPEC.md#f-014) · [F-015](FUNCTION_SPEC.md#f-015) · [F-016](FUNCTION_SPEC.md#f-016) · [F-017](FUNCTION_SPEC.md#f-017) · [F-018](FUNCTION_SPEC.md#f-018) · [F-047](FUNCTION_SPEC.md#f-047) · [F-048](FUNCTION_SPEC.md#f-048) · [F-049](FUNCTION_SPEC.md#f-049) | [S-006](SCREEN_SPEC.md#s-006) · [S-011](SCREEN_SPEC.md#s-011) · [S-012](SCREEN_SPEC.md#s-012) · [S-013](SCREEN_SPEC.md#s-013) · [S-014](SCREEN_SPEC.md#s-014) · [S-016](SCREEN_SPEC.md#s-016) · [S-017](SCREEN_SPEC.md#s-017) · [S-048](SCREEN_SPEC.md#s-048) · [S-049](SCREEN_SPEC.md#s-049) · [S-050](SCREEN_SPEC.md#s-050) |

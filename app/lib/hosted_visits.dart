@@ -13,6 +13,7 @@ import 'diary_navigation.dart';
 import 'leave_guard.dart';
 import 'registration_help.dart';
 import 'signup.dart';
+import 'legal_page.dart';
 import 'diary_panels.dart';
 import 'entry_tools.dart';
 import 'activity_page.dart';
@@ -1023,6 +1024,7 @@ class _HostedVisitsState extends State<HostedVisits> {
           for (final provider in widget.social?.providers ?? const <String>[])
             OutlinedButton(onPressed: busy ? null : () => run(() => widget.social!.start(widget.api, provider)),
               child: Text('${providerNames[provider]}로 로그인')),
+          const LegalLinks(),
     ]):Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 520),
       child: ListView(controller: pageScroll, keyboardDismissBehavior:ScrollViewKeyboardDismissBehavior.onDrag, padding: const EdgeInsets.all(16), children: [
         Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
@@ -1041,6 +1043,7 @@ class _HostedVisitsState extends State<HostedVisits> {
           else
             TextButton(onPressed: busy ? null : () => setState(() { logout(); message = ''; }), child: const Text('로그아웃')),
           TextButton(onPressed: busy ? null : () => withdraw(), child: const Text('회원 탈퇴')),
+          const LegalLinks(),
         ] else if (profile == null) ...[
           if (!busy) OutlinedButton(onPressed: () => run(loadProfile), child: const Text('프로필 다시 불러오기')),
           TextButton(onPressed: busy ? null : () => setState(() { logout(); message = ''; }), child: const Text('로그아웃')),

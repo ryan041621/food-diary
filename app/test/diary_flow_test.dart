@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:food_diary/diary_api.dart';
 import 'package:food_diary/hosted_visits.dart';
+import 'package:food_diary/legal_page.dart';
+import 'package:food_diary/legal_text.dart';
 import 'package:food_diary/social_login.dart';
 import 'package:food_diary/diary_style.dart';
 import 'package:material_ui/material_ui.dart';
@@ -66,6 +68,11 @@ void main() {
           expect(jsonDecode(req.body), {
             'email': 'new@example.org',
             'password': 'sample-password',
+            'data': {
+              'ageOver14': true,
+              'termsVersion': legalVersion,
+              'privacyVersion': legalVersion,
+            },
           });
           attempts++;
           return attempts == 1
@@ -80,6 +87,24 @@ void main() {
       expect(find.text('비밀번호가 일치하지 않아요.'), findsOneWidget);
       expect(attempts, 0);
       await t.enterText(find.byType(TextFormField).last, 'sample-password');
+      // QA-132: nothing is pre-checked and each missing consent blocks signup.
+      await tap(t, '가입 요청');
+      expect(find.text('만 14세 이상만 가입할 수 있어요.'), findsOneWidget);
+      expect(find.text('이용약관에 동의해 주세요.'), findsOneWidget);
+      expect(find.text('개인정보 처리방침에 동의해 주세요.'), findsOneWidget);
+      await tap(t, '만 14세 이상이에요 (필수)');
+      await tap(t, '이용약관에 동의해요 (필수)');
+      await tap(t, '가입 요청');
+      expect(find.text('만 14세 이상만 가입할 수 있어요.'), findsNothing);
+      expect(find.text('개인정보 처리방침에 동의해 주세요.'), findsOneWidget);
+      expect(attempts, 0);
+      await t.tap(find.text('보기').last);
+      await t.pumpAndSettle();
+      expect(find.text('시행일 $legalVersion'), findsOneWidget);
+      expect(find.text('1. 총칙'), findsOneWidget);
+      await t.pageBack();
+      await t.pumpAndSettle();
+      await tap(t, '개인정보 처리방침에 동의해요 (필수)');
       await tap(t, '가입 요청');
       expect(find.textContaining('요청이 많아요'), findsOneWidget);
       await tap(t, '가입 요청');
@@ -92,6 +117,31 @@ void main() {
       expect(attempts, 2);
     },
   );
+  testWidgets('QA-132 legal documents open from login and fit a small phone', (
+    t,
+  ) async {
+    await launch(t, MockClient((_) async => http.Response(config, 200)));
+    await tap(t, '이용약관');
+    expect(find.text('제1조 목적'), findsOneWidget);
+    await t.scrollUntilVisible(
+      find.text('부칙'),
+      600,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await t.pageBack();
+    await t.pumpAndSettle();
+    await tap(t, '개인정보 처리방침');
+    await t.scrollUntilVisible(
+      find.text('13. 처리방침 변경'),
+      600,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(t.takeException(), isNull);
+    for (final document in LegalDocument.values) {
+      expect(document.text, isNot(contains('[')));
+      expect(document.text, isNot(contains('|')));
+    }
+  });
   testWidgets(
     'mobile record shortcut, store selection, save once, open review and start again',
     (t) async {
