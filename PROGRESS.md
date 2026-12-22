@@ -12,6 +12,12 @@
 
 [작업 번호 안내](docs/numbering.md) · [작업 번호 요약표](docs/numbering.csv) · 실제 개발은 ⑤, 기능은 DEV, 화면은 UI, 분석은 RPT, 검증은 QA, 기획은 STEP, 개발일지는 LOG로 기록합니다. 과거 기록의 숫자는 원래 의미를 유지합니다.
 
+### DEV-095 · QA-131 · 바로 등록 위치 후보 · 2026-12-22
+
+- Ryan 결정(“ㅇ”, 좌표까지 저장)으로 운영 바로 등록에서 공공데이터로 채우면 지도 확인을 거쳐 등록하고, 확인한 좌표를 [위치 후보](db/store-location-candidates.sql)로 저장합니다. 위치 인증·주변 검색은 운영자 확정 좌표만 쓰는 원칙을 유지하고, [위치 검토](app/lib/location_review.dart)에 후보를 보여 줍니다. [결정](DECISIONS.md)
+- **검증** — Node 89건([SQL](verify/store-location-candidates.test.mjs)·[Worker](verify/hosted-worker.test.mjs) 추가), Flutter 분석 이상 없음·252건, DB 문서 대조·설계 문서 검사 통과. 운영 `8ebb317e`(코드 `d5bace8`, PR #31), 운영 검사 통과(소셜 로그인 3건 대기).
+- **남은 SQL** — [store-location-candidates.sql](db/store-location-candidates.sql) 운영 실행 대기([절차](docs/rollout.md#dev-095-바로-등록-위치-후보-적용)). 적용 전에는 좌표 없이 등록됩니다. 적용 후 [QA-131-TC07](docs/acceptance.md#qa-131) 확인, `scripts/db_backup.mjs`의 schemaFiles에 추가.
+
 ### DEV-094 후속 · QA-130-TC06·07 · 운영 회원 화면 확인 · 2026-12-22
 
 - Ryan의 Chrome(회원 test1)으로 운영 화면을 확인하다가, 운영은 사진 시범 모드라 ‘새 식당 등록’이 신청 화면이 아니라 검색 화면 안의 바로 등록 양식을 열어 공공데이터 찾기 버튼이 보이지 않는 것을 발견했습니다.

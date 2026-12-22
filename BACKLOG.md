@@ -22,7 +22,7 @@
 
 ## 2. SQL 및 휴대폰 확인 대기
 
-운영 SQL 대기 0건. [DEV-092 실행 기록](docs/DB_CHANGELOG.md)을 확인하고 휴대폰에서는 새로고침 후 아래 7건을 점검합니다.
+운영 SQL 대기 1건: [DEV-095 위치 후보](docs/rollout.md#dev-095-바로-등록-위치-후보-적용)(실행 후 [QA-131-TC07](docs/acceptance.md#qa-131)). [DEV-092 실행 기록](docs/DB_CHANGELOG.md)을 확인하고 휴대폰에서는 새로고침 후 아래 7건을 점검합니다.
 
 [개별 판정표](docs/acceptance.md#실기기-인수)에 실제 기기·버전·관찰 결과를 기록합니다. 아래 목록은 해당 QA의 모든 필수 확인이 끝나면 갱신합니다.
 
