@@ -126,6 +126,8 @@ class _VisitCalendarState extends State<VisitCalendar> {
       }),
       order,
     );
+    final unpaid = items.where((v) => v['paidKrw'] == null).length;
+    final unwritten = items.where(unreviewed).length;
     return CustomScrollView(
       slivers: [
         SliverToBoxAdapter(
@@ -225,9 +227,16 @@ class _VisitCalendarState extends State<VisitCalendar> {
                     ),
                 ],
               ),
-              if (widget.api.reviewsEnabled && items.isNotEmpty)
-                Text(
-                  '월 전체 · 결제액 미입력 ${items.where((v) => v["paidKrw"] == null).length}건 · 리뷰 미작성 ${items.where(unreviewed).length}건',
+              if (widget.api.reviewsEnabled && (unpaid > 0 || unwritten > 0))
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    [
+                      '월 전체',
+                      if (unpaid > 0) '결제액 미입력 $unpaid건',
+                      if (unwritten > 0) '리뷰 미작성 $unwritten건',
+                    ].join(' · '),
+                  ),
                 ),
             ],
           ),

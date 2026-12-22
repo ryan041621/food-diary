@@ -20,8 +20,10 @@ class ReviewTags extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       const Text('평가 태그 (선택)'),
+      const SizedBox(height: 8),
       Wrap(
         spacing: 6,
+        runSpacing: 6,
         children: [
           for (final tag in options)
             FilterChip(
