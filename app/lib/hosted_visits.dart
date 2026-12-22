@@ -27,6 +27,7 @@ import 'naver_search.dart';
 import 'nearby.dart';
 import 'naver_map.dart';
 import 'withdrawal.dart';
+import 'public_restaurant_search.dart';
 import 'store_requests.dart';
 import 'social_login.dart';
 import 'package:material_ui/material_ui.dart';
@@ -1082,6 +1083,13 @@ class _HostedVisitsState extends State<HostedVisits> {
           if (registering) ...[
             RegistrationHelp(key: registrationHelp, reference: registrationReference,
               name: name, address: address, enabled: !busy),
+            if (widget.api.publicRestaurantsEnabled)
+              PublicRestaurantSearch(api: widget.api, name: () => name.text, enabled: !busy,
+                onPick: (row) => setState(() {
+                  name.text = row.name;
+                  address.text = row.address;
+                  message = '공공데이터의 이름과 주소를 채웠어요. 간판과 맞는지 확인하고 등록해 주세요.';
+                })),
             TextField(key: registrationName, controller: name, enabled: !busy, maxLength: 120, textInputAction: TextInputAction.next,
               decoration: const InputDecoration(labelText: '식당 이름')),
             TextField(controller: address, enabled: !busy, maxLength: 240,
