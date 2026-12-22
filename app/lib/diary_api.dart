@@ -112,7 +112,7 @@ class DiaryApi {
         // A gateway may return plain text.
       }
       final message = switch (code) {
-        'invalid_credentials' => '음식일기 계정의 이메일과 비밀번호를 다시 확인해 주세요.',
+        'invalid_credentials' => '푸드다이어리 계정의 이메일과 비밀번호를 다시 확인해 주세요.',
         'email_not_confirmed' => '가입 이메일로 받은 인증 링크를 누른 뒤 로그인해 주세요.',
         'user_banned' => '이 계정의 로그인이 제한되어 있어요. 관리자에게 문의해 주세요.',
         _ when auth.statusCode == 429 => '로그인 시도가 많아요. 잠시 후 다시 시도해 주세요.',
@@ -124,6 +124,36 @@ class DiaryApi {
   }
 
   void signOut() => _token = null;
+
+  Future<Json> _account(String method, [Json? data]) async {
+    final config = await authConfig();
+    final request = http.Request(method, config.project.resolve('/auth/v1/user'))
+      ..followRedirects = false
+      ..headers.addAll({'apikey':config.key, 'Authorization':'Bearer $_token'});
+    if (data != null) {
+      request.headers['Content-Type'] = 'application/json';
+      request.body = jsonEncode({'data':data});
+    }
+    final response = await client.send(request).then(http.Response.fromStream)
+        .timeout(const Duration(seconds:30));
+    if (response.statusCode != 200) {
+      throw ApiFailure(response.statusCode, 'ACCOUNT_FAILED', '계정 정보를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.');
+    }
+    return jsonDecode(utf8.decode(response.bodyBytes)) as Json;
+  }
+
+  // Email sign-up records consent before the account exists. Social accounts
+  // have none until the member agrees on the first profile screen.
+  Future<bool> hasConsent() async {
+    final metadata = (await _account('GET'))['user_metadata'];
+    return metadata is Map && metadata['ageOver14'] == true &&
+        metadata['termsVersion'] is String && metadata['privacyVersion'] is String;
+  }
+
+  Future<void> recordConsent(String legalVersion) => _account('PUT', {
+    'ageOver14':true, 'termsVersion':legalVersion, 'privacyVersion':legalVersion,
+    'consentedAt':DateTime.now().toUtc().toIso8601String(),
+  });
 
   Future<Json> signIn(String token) {
     _token = token;

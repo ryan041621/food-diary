@@ -51,6 +51,20 @@ void main() {
     await t.pumpAndSettle();
   }
 
+  // Without the bundled fallback the web shows boxes until a font download.
+  void hangul(WidgetTester t, List<String> texts) {
+    for (final text in texts) {
+      final line = t.widget<RichText>(
+        find.descendant(
+          of: find.textContaining(text),
+          matching: find.byType(RichText),
+        ).first,
+      );
+      expect(line.text.style?.fontFamilyFallback, contains('DiaryHangul'));
+      expect(line.text.style?.color, Colors.white);
+    }
+  }
+
   for (final width in [320.0, 520.0]) {
     testWidgets(
       'activity from summary through streaks, analysis and selected export $width',
@@ -74,6 +88,7 @@ void main() {
         );
         await t.pumpAndSettle();
         expect(find.text('봄님의 기록'), findsOneWidget);
+        hangul(t, ['봄님의 기록', '관심 음식 ·']);
         expect(find.text('금액과 리뷰 모두 기록 1건 / 2건'), findsOneWidget);
         await tap(t, '보완할 기록 1건 보기');
         expect(find.text('Shop2'), findsOneWidget);
@@ -83,6 +98,7 @@ void main() {
         await t.tap(find.text('연속 기록').first);
         await t.pumpAndSettle();
         expect(find.text('기간 끝 기준 1일 연속 · 최장 1일'), findsOneWidget);
+        hangul(t, ['기간 끝 기준', '달성 ']);
         await tap(t, '전액 입력');
         expect(find.text('기간 끝 기준 0일 연속 · 최장 0일'), findsOneWidget);
         await tap(t, '3일');

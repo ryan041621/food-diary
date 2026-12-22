@@ -23,6 +23,13 @@ void main() {
               );
             case '/auth/v1/token':
               return http.Response('{"access_token":"test-token"}', 200);
+            case '/auth/v1/user':
+              // Email sign-up already recorded consent, so it is not asked again.
+              expect(r.method, 'GET');
+              return http.Response(
+                '{"user_metadata":{"ageOver14":true,"termsVersion":"2026-12-22","privacyVersion":"2026-12-22"}}',
+                200,
+              );
             case '/v1/me':
               expect(r.headers['Authorization'], 'Bearer test-token');
               if (r.method == 'GET')
@@ -57,6 +64,7 @@ void main() {
 
       await tap('로그인');
       expect(find.text('등록된 식당 검색'), findsNothing);
+      expect(find.byType(CheckboxListTile), findsNothing);
       await tap('프로필 저장');
       expect(writes, isEmpty);
       expect(find.text('닉네임을 입력해 주세요.'), findsOneWidget);

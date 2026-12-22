@@ -1,4 +1,5 @@
 import 'personal_map.dart';
+import 'public_store.dart';
 import 'monthly_budget.dart';
 import 'favorite_details.dart';
 import 'monthly_tastes.dart';
@@ -192,8 +193,8 @@ class _DiaryHubState extends State<DiaryHub> {
                 ),
                 Text(
                   widget.saved.remote != null
-                      ? '계정에 저장한 식당입니다. 눌러서 방문을 기록하세요.'
-                      : '이 ${kIsWeb ? '브라우저' : '기기'}에서 저장한 식당입니다. 눌러서 방문을 기록하세요.',
+                      ? '계정에 저장한 식당입니다. 누르면 정보를 볼 수 있어요.'
+                      : '이 ${kIsWeb ? '브라우저' : '기기'}에서 저장한 식당입니다. 누르면 정보를 볼 수 있어요.',
                 ),
               ],
             ),
@@ -215,9 +216,21 @@ class _DiaryHubState extends State<DiaryHub> {
                         ? '식당 다시 불러오기'
                         : '불러오는 중…'),
               ),
-              subtitle: store == null ? null : Text(store['address'] as String),
+              subtitle: store == null
+                  ? null
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(store['address'] as String),
+                        FilledButton.tonalIcon(
+                          icon: const Icon(Icons.edit_calendar_outlined),
+                          label: const Text('방문 기록'),
+                          onPressed: () => Navigator.pop(context, store),
+                        ),
+                      ],
+                    ),
               onTap: store != null
-                  ? () => Navigator.pop(context, store)
+                  ? () => openPublicStore(context, widget.api, id)
                   : s.hasError && !retired
                   ? () => setState(() {
                       details.remove(id);

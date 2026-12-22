@@ -182,7 +182,7 @@ class _ActivityPageState extends State<ActivityPage> {
           color: forest,
           child: Padding(
             padding: const EdgeInsets.all(18),
-            child: DefaultTextStyle(
+            child: DefaultTextStyle.merge(
               style: const TextStyle(color: Colors.white, height: 1.65),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
