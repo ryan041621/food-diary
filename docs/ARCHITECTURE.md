@@ -73,6 +73,7 @@ DEV-099 · 스토어에는 올리지 않은 시험 설치용입니다. [같은 �
 | 촬영 | 브라우저 카메라 | [기기 카메라 앱](../app/lib/capture_stub.dart). 원본은 변환 후 앱 임시 폴더에서 삭제 |
 | 위치 | 브라우저 위치 | [기기 위치](../app/lib/store_position_stub.dart). 사용할 때만 권한 요청 |
 | 지도 | 격리한 iframe의 naver-map.html | [WebView](../app/lib/naver_frame_stub.dart)에서 운영 주소의 같은 페이지를 같은 방식으로 격리 |
+| 메뉴판 글자 인식 | 브라우저의 Web Worker | [별도 프로세스의 보이지 않는 WebView](../app/android/app/src/main/kotlin/io/github/ryan041621/food_diary/MenuBoard.kt)에서 운영 주소의 같은 인식 도구를 실행 |
 | 외부 링크 | 새 탭 | [네이버 지도 앱 또는 브라우저](../app/lib/external_stub.dart) |
 | CSV | 내려받기 | [저장할 위치 선택 창](../app/android/app/src/main/kotlin/io/github/ryan041621/food_diary/MainActivity.kt) |
 

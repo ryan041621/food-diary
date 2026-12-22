@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:food_diary/capture_stub.dart';
 import 'package:food_diary/external_stub.dart';
+import 'package:food_diary/menu_ocr_stub.dart';
 import 'package:food_diary/naver_frame_stub.dart';
 import 'package:food_diary/store_position_stub.dart';
 
@@ -9,6 +10,7 @@ void main() {
     expect(canOpenExternal, isFalse);
     expect(canLocate, isFalse);
     expect(hasNaverMap, isFalse);
+    expect(menuReader, isNull);
     expect(await captureMeal(), isNull);
     expect(await locateStore(), isNull);
     openExternal(Uri.parse('https://map.naver.com/'));
