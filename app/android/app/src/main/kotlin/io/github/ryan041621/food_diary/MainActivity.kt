@@ -11,6 +11,7 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private var csv: String? = null
+    private val menuBoard by lazy { MenuBoardReader(applicationContext) }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -29,6 +30,10 @@ class MainActivity : FlutterActivity() {
                         chooseCsvFile(call.argument("name"))
                         result.success(null)
                     }
+                    "readMenuBoard" ->
+                        menuBoard.read(call.argument("photo")!!, call.argument("origin")!!) { menus, error ->
+                            if (menus != null) result.success(menus) else result.error("MENU_BOARD", error, null)
+                        }
                     else -> result.notImplemented()
                 }
             }
