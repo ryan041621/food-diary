@@ -54,12 +54,24 @@ void main() {
             return http.Response('{"stores":[]}', 200);
           case '/v1/search/public-restaurants':
             searches.add(r.url);
+            // '한옥집'은 1곳(바로 채움), 동네를 넣으면 2곳(회원이 고름).
+            final many = r.url.queryParameters.containsKey('area');
             return http.Response(
               jsonEncode({
                 'source': 'mois_general_restaurants',
                 'attribution': 'x',
-                'total': 1,
+                'total': many ? 2 : 1,
                 'items': [
+                  if (many)
+                    {
+                      'name': '한옥집 본점',
+                      'roadAddress': '서울특별시 금천구 독산로 1',
+                      'lotAddress': '',
+                      'category': '한식',
+                      'permitDate': null,
+                      'lat': 37.47,
+                      'lng': 126.89,
+                    },
                   {
                     'name': '한옥집 숯불갈비',
                     'roadAddress': '서울특별시 금천구 시흥대로141길 71',
@@ -115,16 +127,26 @@ void main() {
       await t.tap(find.byTooltip('등록된 식당 검색'));
       await t.pumpAndSettle();
       await tap('새 식당 등록');
-      expect(value('식당 이름'), '한옥집');
       const button = '공공데이터에서 식당 찾아 채우기';
       if (!enabled) {
+        expect(value('식당 이름'), '한옥집');
         expect(find.text(button), findsNothing);
+        expect(searches, isEmpty);
         return;
       }
-      await tap(button);
+      // 등록을 열면 회원이 입력한 검색어로 바로 찾고, 1곳이면 채운다.
+      expect(searches.single.queryParameters, {'q': '한옥집'});
+      expect(value('식당 이름'), '한옥집 숯불갈비');
+      expect(value('식당 주소'), '서울특별시 금천구 시흥대로141길 71');
+      expect(find.textContaining('1곳을 찾아 채웠어요'), findsOneWidget);
+      expect(find.text('출처: 행정안전부 일반음식점 인허가 정보(공공데이터포털)'), findsOneWidget);
+      // 여러 곳이면 채우지 않고 고르게 한다.
+      await tap('공공데이터에서 다시 찾기');
       await t.enterText(field('동네(선택) · 예: 마포구, 연남동, 시흥대로'), '금천구');
       await tap('검색');
-      expect(searches.single.queryParameters, {'q': '한옥집', 'area': '금천구'});
+      expect(searches.last.queryParameters, {'q': '한옥집', 'area': '금천구'});
+      expect(find.text('한옥집 본점'), findsOneWidget);
+      expect(value('식당 이름'), '한옥집 숯불갈비');
       await tap('한옥집 숯불갈비');
       expect(value('식당 이름'), '한옥집 숯불갈비');
       expect(value('식당 주소'), '서울특별시 금천구 시흥대로141길 71');

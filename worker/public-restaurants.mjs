@@ -103,16 +103,42 @@ export async function searchPublicRestaurants(request, env, error) {
       headers: {apikey: env.SUPABASE_PUBLISHABLE_KEY, authorization}});
     if (user.status === 401 || user.status === 403) return error(401, 'UNAUTHORIZED', '로그인이 필요합니다.');
     if (!user.ok) return unavailable();
-    const url = new URL(endpoint);
-    url.search = new URLSearchParams({serviceKey: env.DATA_GO_KR_KEY, pageNo: '1', numOfRows: '10', returnType: 'json',
-      'cond[BPLC_NM::LIKE]': query, 'cond[SALS_STTS_CD::EQ]': '01', ...(area ? {'cond[ROAD_NM_ADDR::LIKE]': area} : {})});
-    const response = await fetch(url, {redirect: 'manual', signal: AbortSignal.timeout(8000), cache: 'no-store'});
-    if (!response.ok) return unavailable();
-    const body = (await response.json())?.response?.body;
-    if (!body) return unavailable();
-    const rows = body.items?.item ?? [];
-    if (!Array.isArray(rows)) return unavailable();
-    const items = rows.map(publicRestaurant).filter(Boolean).slice(0, 10);
+    // 공공데이터포털은 가끔 연결을 끊는다. 시간 안에서 한 번 더 시도한다.
+    const deadline = Date.now() + 10000;
+    const fetchRows = async (name, rows) => {
+      const url = new URL(endpoint);
+      url.search = new URLSearchParams({serviceKey: env.DATA_GO_KR_KEY, pageNo: '1', numOfRows: String(rows), returnType: 'json',
+        'cond[BPLC_NM::LIKE]': name, 'cond[SALS_STTS_CD::EQ]': '01', ...(area ? {'cond[ROAD_NM_ADDR::LIKE]': area} : {})});
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const left = deadline - Date.now();
+        if (left < 1000) break;
+        try {
+          const response = await fetch(url, {redirect: 'manual', signal: AbortSignal.timeout(Math.min(4500, left)), cache: 'no-store'});
+          if (response.status >= 400 && response.status < 500) return null;
+          if (!response.ok) continue;
+          const body = (await response.json())?.response?.body;
+          const found = body?.items?.item ?? [];
+          if (!body || typeof found !== 'object') return null;
+          return {total: body.totalCount, rows: Array.isArray(found) ? found : [found]};
+        } catch { /* 다음 시도 */ }
+      }
+      return null;
+    };
+    let result = await fetchRows(query, 10);
+    if (!result) return unavailable();
+    // 상호의 띄어쓰기가 달라 못 찾으면(예: ‘어쩌다마주친한’ ↔ ‘어쩌다 마주친 한식당’) 글자 사이를 비워 다시 찾고,
+    // 띄어쓰기를 뺀 상호에 검색어가 그대로 들어 있는 곳만 남긴다.
+    const compact = value => value.replace(/\s+/g, '');
+    const letters = [...compact(query)];
+    if (!result.rows.length && letters.length >= 2) {
+      const loose = await fetchRows(letters.join('%'), 30);
+      if (loose) {
+        const rows = loose.rows.filter(row => compact(text(row?.BPLC_NM)).includes(letters.join('')));
+        result = {total: rows.length, rows};
+      }
+    }
+    const items = result.rows.map(publicRestaurant).filter(Boolean).slice(0, 10);
+    const body = {totalCount: result.total};
     return Response.json({source: 'mois_general_restaurants', attribution: '행정안전부 일반음식점 인허가 정보(공공데이터포털)',
       total: Number.isInteger(body.totalCount) ? body.totalCount : items.length, items},
     {headers: {'cache-control': 'private, no-store'}});

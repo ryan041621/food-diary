@@ -1410,6 +1410,7 @@ class _HostedVisitsState extends State<HostedVisits> {
               name: name, address: address, enabled: !busy),
             if (widget.api.publicRestaurantsEnabled)
               PublicRestaurantSearch(api: widget.api, name: () => name.text, enabled: !busy,
+                autoSearch: true,
                 onPick: (row) => setState(() {
                   name.text = row.name;
                   address.text = row.address;

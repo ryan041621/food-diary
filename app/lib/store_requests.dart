@@ -239,6 +239,7 @@ class _StoreRequestsState extends State<StoreRequests> {
                   api: widget.api,
                   name: () => fields.first.text,
                   enabled: !busy,
+                  autoSearch: widget.initialName?.trim().isNotEmpty == true,
                   onPick: (row) => setState(() {
                     fields[0].text = row.name;
                     fields[1].text = row.address;
