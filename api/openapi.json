@@ -2684,6 +2684,26 @@
               "maxLength": 40
             },
             "description": "도로명 주소 일부(구·동·도로명)"
+          },
+          {
+            "name": "lat",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{2,3}\\.\\d{1,2}$"
+            },
+            "description": "약 1km로 뭉갠 위도(소수 둘째 자리까지). lng와 함께. 근처(약 5km) → 넓게(약 20km) → 전국 순으로 찾음. 저장하지 않음(UI-073)"
+          },
+          {
+            "name": "lng",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{2,3}\\.\\d{1,2}$"
+            },
+            "description": "약 1km로 뭉갠 경도(소수 둘째 자리까지)"
           }
         ],
         "responses": {
@@ -2763,6 +2783,15 @@
                           "lng"
                         ]
                       }
+                    },
+                    "scope": {
+                      "type": "string",
+                      "enum": [
+                        "near",
+                        "wide",
+                        "nationwide"
+                      ],
+                      "description": "위치를 보냈을 때만. near·wide면 근처 결과(최대 100건, 정렬은 앱에서)"
                     }
                   },
                   "required": [

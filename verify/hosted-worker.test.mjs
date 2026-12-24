@@ -592,6 +592,33 @@ test('public restaurant search checks the session, filters open businesses and c
   let drops=1;
   rows=()=>{ if(drops-->0) throw new Error('reset'); return [spaced]; };
   assert.equal((await (await run('q='+encodeURIComponent('어쩌다'))).json()).items.length,1);
+  // UI-073: 약 1km 단위로 뭉갠 위치만 받아 근처(약 5km) → 넓게(약 20km) → 전국 순으로 찾는다.
+  for(const q of ['lat=37.481&lng=126.88','lat=37.48','lat=40.00&lng=126.88','lat=37.48&lng=126.88&lat=37.49','lat=3e1&lng=126.88'])
+    assert.equal((await run('q='+encodeURIComponent('김밥')+'&'+q)).status,400,q);
+  calls.length=0;
+  const kimbap={...spaced,BPLC_NM:'김밥천국',CRD_INFO_X:'190878.96',CRD_INFO_Y:'441548.87'};
+  rows=request=>request.searchParams.get('cond[CRD_INFO_X::GTE]') && Number(request.searchParams.get('cond[CRD_INFO_X::LTE]'))
+    - Number(request.searchParams.get('cond[CRD_INFO_X::GTE]')) > 10000 ? [kimbap] : [];
+  const near=await (await run('q='+encodeURIComponent('김밥천국')+'&lat=37.48&lng=126.88')).json();
+  assert.equal(near.scope,'wide');
+  assert.deepEqual(near.items.map(i=>i.name),['김밥천국']);
+  const boxes=calls.filter(c=>c.url.hostname==='apis.data.go.kr').map(c=>c.url.searchParams);
+  assert.deepEqual(boxes.map(b=>Number(b.get('cond[CRD_INFO_X::LTE]'))-Number(b.get('cond[CRD_INFO_X::GTE]'))),[5000,20000]);
+  assert.deepEqual(boxes.map(b=>b.get('numOfRows')),['100','100']);
+  // 박스 가운데가 보낸 위치(EPSG:5174)와 맞는지
+  const cx=(Number(boxes[0].get('cond[CRD_INFO_X::LTE]'))+Number(boxes[0].get('cond[CRD_INFO_X::GTE]')))/2;
+  const cy=(Number(boxes[0].get('cond[CRD_INFO_Y::LTE]'))+Number(boxes[0].get('cond[CRD_INFO_Y::GTE]')))/2;
+  const {tm5174ToWgs84}=await import('../worker/public-restaurants.mjs');
+  const back=tm5174ToWgs84(cx,cy);
+  assert.ok(Math.abs(back.lat-37.48)<0.0001 && Math.abs(back.lng-126.88)<0.0001, JSON.stringify(back));
+  // 근처에 하나도 없으면 전국 10건(scope=nationwide)
+  calls.length=0;
+  rows=request=>request.searchParams.get('cond[CRD_INFO_X::GTE]') ? [] : [kimbap];
+  const nationwide=await (await run('q='+encodeURIComponent('김밥천국')+'&lat=37.48&lng=126.88')).json();
+  assert.equal(nationwide.scope,'nationwide');
+  assert.equal(calls.filter(c=>c.url.hostname==='apis.data.go.kr').length,3);
+  // 위치 없이 찾으면 scope를 붙이지 않는다
+  assert.equal((await (await run('q='+encodeURIComponent('김밥천국'))).json()).scope,undefined);
 });
 
 test('public restaurant search is unavailable without a key', async t=>{

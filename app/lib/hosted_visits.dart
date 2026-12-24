@@ -35,6 +35,10 @@ import 'withdrawal.dart';
 import 'naver_frame_stub.dart'
     if (dart.library.js_interop) 'naver_frame_web.dart';
 import 'public_restaurant_search.dart';
+import 'public_nearby.dart';
+import 'store_position.dart';
+import 'store_position_stub.dart'
+    if (dart.library.js_interop) 'store_position_web.dart';
 import 'store_map_picker.dart';
 import 'store_requests.dart';
 import 'social_login.dart';
@@ -59,7 +63,10 @@ class SocialFailure implements Exception {
 }
 
 class HostedVisits extends StatefulWidget {
-  const HostedVisits({super.key, required this.api, this.social, this.onRemoteLogout, this.mapBuilder, this.restore = true, this.pickPhoto});
+  const HostedVisits({super.key, required this.api, this.social, this.onRemoteLogout, this.mapBuilder, this.restore = true, this.pickPhoto,
+    this.locateQuiet = locateQuietly, this.locateAsk = locateStore});
+  // UI-073: 허용된 위치만 조용히 읽는 함수와, 누를 때 권한을 묻는 함수.
+  final Future<StorePosition?> Function() locateQuiet, locateAsk;
   final Future<MealPhoto?> Function()? pickPhoto;
   final bool restore;
   final VoidCallback? onRemoteLogout;
@@ -690,6 +697,29 @@ class _HostedVisitsState extends State<HostedVisits> {
     registrationFromPublic = registrationMapNeeded = registrationWrong = false;
   }
 
+  bool registrationPrefilled = false;
+
+  void fillPublic(PublicRestaurant row) {
+    name.text = row.name;
+    address.text = row.address;
+    // UI-072: 공공데이터 좌표가 있으면 핀 없이 그 위치로 등록한다. 틀리면 ‘위치가 달라요’로 알린다.
+    publicPoint = registrationPoint = row.point;
+    registrationFromPublic = row.point != null;
+    registrationWrong = false;
+    registrationMapNeeded = row.point == null && canCheckMap;
+    message = registrationMapNeeded ? '공공데이터에 위치가 없어요. 지도에서 식당 위치를 찍어 주세요.' : '';
+  }
+
+  // UI-073: 홈의 ‘가까운 식당’에서 고르면 채운 채로 등록을 연다.
+  void registerPublic(PublicRestaurant row) {
+    if (!mounted || busy) return;
+    openRegistration(row.name);
+    setState(() {
+      registrationPrefilled = true;
+      fillPublic(row);
+    });
+  }
+
   void openRegistration(String initialName, [StoreReference? reference]) {
     if (!mounted || busy) return;
     if (registering) {
@@ -697,6 +727,7 @@ class _HostedVisitsState extends State<HostedVisits> {
     } else {
       setState(() {
         registering = true;
+        registrationPrefilled = false;
         registrationReference = reference;
         name.text = initialName;
         address.clear();
@@ -1410,18 +1441,10 @@ class _HostedVisitsState extends State<HostedVisits> {
             RegistrationHelp(key: registrationHelp, reference: registrationReference,
               name: name, address: address, enabled: !busy, manual: !registrationFromPublic),
             if (widget.api.publicRestaurantsEnabled)
-              PublicRestaurantSearch(api: widget.api, name: () => name.text, enabled: !busy,
-                autoSearch: true,
-                onPick: (row) => setState(() {
-                  name.text = row.name;
-                  address.text = row.address;
-                  // UI-072: 공공데이터 좌표가 있으면 핀 없이 그 위치로 등록한다. 틀리면 ‘위치가 달라요’로 알린다.
-                  publicPoint = registrationPoint = row.point;
-                  registrationFromPublic = row.point != null;
-                  registrationWrong = false;
-                  registrationMapNeeded = row.point == null && canCheckMap;
-                  message = registrationMapNeeded ? '공공데이터에 위치가 없어요. 지도에서 식당 위치를 찍어 주세요.' : '';
-                })),
+              PublicRestaurantSearch(key: ValueKey(registrationPrefilled), api: widget.api,
+                name: () => name.text, enabled: !busy,
+                autoSearch: true, prefilled: registrationPrefilled, here: widget.locateQuiet,
+                onPick: (row) => setState(() => fillPublic(row))),
             if (registrationFromPublic && registrationPoint != null) ...[
               if (hasNaverMap)
                 SizedBox(height: 170, child: naverFrame([registrationPoint], names: [name.text])),
@@ -1461,6 +1484,9 @@ class _HostedVisitsState extends State<HostedVisits> {
               child:Text('검색 결과 ${stores!.length}곳 · 방문한 식당을 눌러 선택하세요.')),
             for (final store in stores!)
               StoreResult(store,trailing:star(store),onTap:busy?null:()=>pickSearchResult(store)),
+            if (stores!.isEmpty && widget.api.publicRestaurantsEnabled)
+              PublicNearby(key: ObjectKey(stores), api: widget.api, term: query.text.trim(),
+                quiet: widget.locateQuiet, ask: widget.locateAsk, onPick: registerPublic),
             if (stores!.isEmpty)
               if (widget.api.naverEnabled && query.text.trim().isNotEmpty)
                 NaverInline(key:ObjectKey(stores),api:widget.api,term:query.text.trim(),
