@@ -34,8 +34,8 @@ Future<void> main() async {
 
 // A remote sign-out must drop even nested routes and unsaved dialogs. A new
 // navigator and API client keep late responses out of the next session.
-void startHostedSession(Uri origin) {
-  final api = DiaryApi(origin, http.Client());
+void startHostedSession(Uri origin, {bool restore = true}) {
+  final api = DiaryApi(origin, http.Client(), persist: true);
   runApp(MaterialApp(
         locale: const Locale('ko'),
         supportedLocales: const [Locale('ko')],
@@ -47,9 +47,11 @@ void startHostedSession(Uri origin) {
     home: HostedVisits(
       api: api,
       social: browserLogin(),
+      restore: restore,
       onRemoteLogout: () {
         api.client.close();
-        startHostedSession(origin);
+        // Another account may be stored on this device. Do not switch to it.
+        startHostedSession(origin, restore: false);
       },
     ),
   ));

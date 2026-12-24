@@ -51,8 +51,15 @@ import 'visit_reviews.dart';
 
 enum _VisitAction { edit, reviews }
 
+// Tells a failed social return apart from a failure after signing in.
+class SocialFailure implements Exception {
+  const SocialFailure(this.cause);
+  final Object cause;
+}
+
 class HostedVisits extends StatefulWidget {
-  const HostedVisits({super.key, required this.api, this.social, this.onRemoteLogout, this.mapBuilder});
+  const HostedVisits({super.key, required this.api, this.social, this.onRemoteLogout, this.mapBuilder, this.restore = true});
+  final bool restore;
   final VoidCallback? onRemoteLogout;
   final PickerMap? mapBuilder;
   final SocialLogin? social;
@@ -338,7 +345,10 @@ class _HostedVisitsState extends State<HostedVisits> {
 
   String loginEmail = "";
   static const emailKey = 'food-diary.login-email';
+  static const keepKey = 'food-diary.keep-login';
   bool rememberEmail = false;
+  // The stored login is being checked, or could not be checked yet.
+  bool restoring = false;
   bool visiblePassword = false;
 
   void saveEmail(String? value) {
@@ -347,6 +357,15 @@ class _HostedVisitsState extends State<HostedVisits> {
     } catch (_) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('이메일 저장 설정을 변경하지 못했어요. 브라우저 저장소를 확인해 주세요.')));
+    }
+  }
+
+  void saveKeepLogin(bool value) {
+    setState(() => widget.api.keepLogin = value);
+    try {
+      writeSaved(keepKey, value ? null : 'off');
+    } catch (_) {
+      // The choice still applies to the next login on this screen.
     }
   }
 
@@ -380,7 +399,9 @@ class _HostedVisitsState extends State<HostedVisits> {
     password.clear();
     if (!rememberEmail) email.clear();
     widget.social?.discardCallback();
-    widget.api.signOut();
+    // Without notify the login already ended here or in the tab that sent it.
+    widget.api.signOut(revoke: notify);
+    restoring = false;
     signedIn = false;
     nickname.clear();
     food.clear();
@@ -426,23 +447,61 @@ class _HostedVisitsState extends State<HostedVisits> {
         if (mounted) openPublicStore(context, widget.api, id);
       });
     }
-    if (widget.social != null) run(initializeSocial);
+    try {
+      widget.api.keepLogin = readSaved(keepKey) != 'off';
+    } catch (_) {}
+    restoring = widget.restore && widget.api.hasSavedLogin;
+    if (widget.social != null || restoring) run(openSession);
   }
 
-  Future<void> initializeSocial() async {
+  // A returning social login comes first. If it was cancelled or failed, the
+  // login that was already on this device continues.
+  Future<void> openSession() async {
+    Object? failure;
+    if (widget.social != null) {
+      try {
+        if (await initializeSocial()) return;
+      } on SocialFailure catch (error) {
+        failure = error.cause;
+      }
+    }
+    if (!mounted) return;
+    if (restoring) {
+      if (await widget.api.restore()) {
+        if (!mounted) return;
+        restoring = false;
+        loginEmail = widget.api.passwordEmail ?? '';
+        await finishLogin();
+        return;
+      }
+      restoring = false;
+    }
+    if (failure != null) throw failure;
+  }
+
+  Future<bool> initializeSocial() async {
     final social = widget.social!;
-    if (!await social.initialize(widget.api) || !mounted) return;
+    final bool returned;
+    try {
+      returned = await social.initialize(widget.api);
+    } catch (error) {
+      throw SocialFailure(error);
+    }
+    if (!returned || !mounted) return false;
+    restoring = false;
+    loginEmail = widget.api.passwordEmail ?? '';
     if (social.withdrawalChallenge case final String token) {
       // The OAuth return starts a new page. Identify the account before
       // confirmation, without restoring the draft until the user cancels.
-      if (!await readProfile()) return;
-      if (await withdraw(challenge: token)) return;
-      if (!mounted) return;
+      if (!await readProfile()) return true;
+      if (await withdraw(challenge: token)) return true;
+      if (!mounted) return true;
       signedIn = true;
       await showProfile();
-      return;
+      return true;
     }
     await finishLogin();
+    return true;
   }
 
   Future<bool> withdraw({String? challenge}) async {
@@ -977,7 +1036,7 @@ class _HostedVisitsState extends State<HostedVisits> {
             ? '입력 중인 이름과 주소를 지우고 검색 결과로 돌아가요.'
             : draft
                 ? '저장하지 않은 내용이 사라질 수 있어요.'
-                : kIsWeb ? '브라우저의 이전 페이지로 돌아가요.' : '앱을 닫아요. 다음에 열 때 다시 로그인해요.'),
+                : kIsWeb ? '브라우저의 이전 페이지로 돌아가요.' : widget.api.keepLogin ? '앱을 닫아요. 로그인은 그대로 유지돼요.' : '앱을 닫아요. 다음에 열 때 다시 로그인해요.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -1018,6 +1077,21 @@ class _HostedVisitsState extends State<HostedVisits> {
   void openFeed() => Navigator.push(context, MaterialPageRoute<void>(
     builder: (_) => PublicFeed(api: widget.api, viewer: profile?['id'] as String?)));
 
+  Widget restoreView() => Center(child: Padding(padding: const EdgeInsets.all(24),
+    child: Column(mainAxisSize: MainAxisSize.min, children: [
+      if (busy) ...[
+        const CircularProgressIndicator(),
+        const SizedBox(height: 16),
+        const Text('로그인 상태를 확인하고 있어요'),
+      ] else ...[
+        notice(),
+        const SizedBox(height: 12),
+        FilledButton(onPressed: () => run(openSession), child: const Text('다시 시도')),
+        TextButton(onPressed: () => setState(() { logout(); message = ''; }),
+          child: const Text('로그인 화면으로')),
+      ],
+    ])));
+
   Widget homePage() => Scaffold(
     bottomNavigationBar: signedIn && profile!=null && !editing
         ? DiaryNavigation(current:DiarySection.home,record:jumpToRecord,
@@ -1032,7 +1106,7 @@ class _HostedVisitsState extends State<HostedVisits> {
       if (profile != null)
         TextButton(onPressed: busy ? null : openFeed, child: const Text('공개 리뷰')),
     ]),
-    body: !signedIn ? Welcome(fields:[
+    body: !signedIn && restoring ? restoreView() : !signedIn ? Welcome(fields:[
           TextField(controller: email, textInputAction:TextInputAction.next, enabled: !busy, autofillHints: const [AutofillHints.username], keyboardType: TextInputType.emailAddress,
             decoration: const InputDecoration(prefixIcon:Icon(Icons.mail_outline),labelText: '이메일')),
           const SizedBox(height:12),
@@ -1049,10 +1123,14 @@ class _HostedVisitsState extends State<HostedVisits> {
               setState(()=>rememberEmail=checked==true);
               if(!rememberEmail) saveEmail(null);
             }),
+          CheckboxListTile(contentPadding:EdgeInsets.zero,controlAffinity:ListTileControlAffinity.leading,
+            title:const Text('로그인 상태 유지하기'),value:widget.api.keepLogin,
+            subtitle:widget.api.keepLogin?null:const Text(kIsWeb?'이 탭을 닫으면 다시 로그인해요':'앱을 완전히 닫으면 다시 로그인해요'),
+            onChanged:busy?null:(checked)=>saveKeepLogin(checked==true)),
           if(message.isNotEmpty)notice(),
           FilledButton(onPressed: busy ? null : () => run(login), child: busy ? const SizedBox.square(dimension:20,child:CircularProgressIndicator(strokeWidth:2)) : const Text('로그인')),
           if (!busy && widget.social?.retryConfig == true)
-            OutlinedButton(onPressed: () => run(initializeSocial),
+            OutlinedButton(onPressed: () => run(openSession),
               child: const Text('소셜 로그인 다시 시도')),
           for (final provider in widget.social?.providers ?? const <String>[])
             OutlinedButton(onPressed: busy ? null : () => run(() => widget.social!.start(widget.api, provider)),
