@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+
+import 'login_session.dart';
 
 typedef Json = Map<String, dynamic>;
 List<Json> objects(Object? value) => (value as List<dynamic>).cast<Json>();
@@ -24,17 +27,28 @@ class ApiFailure implements Exception {
 typedef AuthConfig = ({Uri project, String key, List<String> providers});
 
 class DiaryApi {
-  DiaryApi(this.origin, this.client);
+  DiaryApi(this.origin, this.client, {this.persist = false});
   final Uri origin;
   final http.Client client;
+  // Only the app's main client stores its login. Re-authentication for a
+  // withdrawal uses a separate client that must not replace it.
+  final bool persist;
+  bool keepLogin = true;
+  // Set only for accounts that can sign in with a password.
+  String? passwordEmail;
   String? _token;
+  DateTime? _expires;
+  LoginSession? _session;
+  Future<void>? _renewing;
+  AuthConfig? _config;
+  int _epoch = 0;
   bool reviewsEnabled = false;
   bool photoPilot = false;
   bool naverEnabled = false;
   bool publicRestaurantsEnabled = false;
 
   Future<AuthConfig> authConfig() async {
-    final response = await _request('GET', origin.resolve('/visit-check/config'));
+    final response = await _request('GET', origin.resolve('/visit-check/config'), auth: false);
     final config = jsonDecode(utf8.decode(response.bodyBytes)) as Json;
     reviewsEnabled = config['reviewsEnabled'] == true;
     photoPilot = reviewsEnabled && config['photoPilot'] == true;
@@ -46,7 +60,7 @@ class DiaryApi {
         project.userInfo.isNotEmpty || !key.startsWith('sb_publishable_')) {
       throw const ApiFailure(503, 'INVALID_CONFIG', '로그인 설정을 확인해 주세요.');
     }
-    return (project:project,key:key,providers:(config['providers'] as List?)?.whereType<String>().toList() ?? <String>[]);
+    return _config=(project:project,key:key,providers:(config['providers'] as List?)?.whereType<String>().toList() ?? <String>[]);
   }
 
   Future<void> exchangeCode(AuthConfig config, String code, String verifier) async {
@@ -58,9 +72,83 @@ class DiaryApi {
     if(response.statusCode!=200) {
       throw const ApiFailure(400,'LOGIN_FAILED','소셜 로그인에 실패했어요. 다시 로그인해 주세요.');
     }
-    final token=(jsonDecode(utf8.decode(response.bodyBytes)) as Json)['access_token'];
-    if(token is! String || token.isEmpty) throw const FormatException();
-    _token=token;
+    _accept(jsonDecode(utf8.decode(response.bodyBytes)) as Json);
+  }
+
+  void _accept(Json data, {LoginSession? renewed}) {
+    final token = data['access_token'];
+    if (token is! String || token.isEmpty) throw const FormatException();
+    _epoch++;
+    _token = token;
+    final seconds = data['expires_in'];
+    _expires = seconds is int ? DateTime.now().add(Duration(seconds: seconds)) : null;
+    final user = data['user'];
+    final id = user is Map ? user['id'] : null;
+    final refresh = data['refresh_token'];
+    if (user is Map) {
+      final app = user['app_metadata'];
+      final providers = app is Map ? app['providers'] : null;
+      passwordEmail = user['email'] is String && providers is List && providers.contains('email')
+          ? user['email'] as String : null;
+    }
+    if (id is! String || refresh is! String || refresh.isEmpty) {
+      _session = null;
+      return;
+    }
+    _session = LoginSession(id, refresh, keep: renewed?.keep ?? keepLogin,
+        at: DateTime.now().millisecondsSinceEpoch);
+    if (persist) _session!.save(login: renewed == null);
+  }
+
+  bool get hasSavedLogin => persist && LoginSession.saved() != null;
+
+  // False when nothing is stored. A connection problem keeps the stored
+  // login so that the member can retry; an ended one is a 401.
+  Future<bool> restore() async {
+    final saved = persist ? LoginSession.saved() : null;
+    if (saved == null) return false;
+    _session = saved;
+    await _renew();
+    return _token != null;
+  }
+
+  // Refresh tokens change on every use, so parallel requests share one renewal.
+  Future<void> _renew() {
+    if (_renewing case final running?) return running;
+    late final Future<void> task;
+    task = _exchangeRefresh().whenComplete(() {
+      if (identical(_renewing, task)) _renewing = null;
+    });
+    return _renewing = task;
+  }
+
+  Future<http.Response> _refreshToken(AuthConfig config, String refresh) {
+    final request = http.Request('POST', config.project.resolve('/auth/v1/token?grant_type=refresh_token'))
+      ..followRedirects = false
+      ..headers.addAll({'apikey': config.key, 'Content-Type': 'application/json'})
+      ..body = jsonEncode({'refresh_token': refresh});
+    return client.send(request).then(http.Response.fromStream).timeout(const Duration(seconds: 30));
+  }
+
+  Future<void> _exchangeRefresh() async {
+    final epoch = _epoch;
+    final config = await authConfig();
+    if (epoch != _epoch) return;
+    // Read as late as possible: another tab may have renewed already.
+    final session = persist ? _session!.latest() : _session!;
+    final response = await _refreshToken(config, session.refresh);
+    // Signed out, or signed in again, while waiting.
+    if (epoch != _epoch) return;
+    if (response.statusCode == 200) {
+      _accept(jsonDecode(utf8.decode(response.bodyBytes)) as Json, renewed: session);
+      return;
+    }
+    if ({400, 401, 403, 404, 422}.contains(response.statusCode)) {
+      if (persist) session.forget(expired: true);
+      _clear();
+      throw const ApiFailure(401, 'SESSION_ENDED', '로그인이 만료되었어요. 다시 로그인해 주세요.');
+    }
+    throw ApiFailure(response.statusCode, 'LOGIN_CHECK_FAILED', '로그인 상태를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.');
   }
 
   // Signup never replaces a session. Return to the login screen even when
@@ -120,22 +208,86 @@ class DiaryApi {
       };
       throw ApiFailure(auth.statusCode, code ?? 'LOGIN_FAILED', message);
     }
-    _token = (jsonDecode(utf8.decode(auth.bodyBytes)) as Json)['access_token'] as String;
+    _accept(jsonDecode(utf8.decode(auth.bodyBytes)) as Json);
   }
 
-  void signOut() => _token = null;
+  void _clear() {
+    _epoch++;
+    _token = null;
+    _expires = null;
+    _session = null;
+    _renewing = null;
+    passwordEmail = null;
+  }
+
+  void signOut({bool revoke = true}) {
+    final session = _session;
+    final token = _token;
+    final expired = _expires?.isBefore(DateTime.now()) ?? false;
+    _clear();
+    if (session == null) return;
+    if (persist) session.forget();
+    if (revoke) unawaited(_revoke(session, expired ? null : token));
+  }
+
+  // Ends this login on the auth server too. The device has already forgotten
+  // it, so a failure here must not keep the member from signing out.
+  Future<void> _revoke(LoginSession session, String? token) async {
+    try {
+      final config = _config ?? await authConfig();
+      if (token == null) {
+        final response = await _refreshToken(config, session.refresh);
+        if (response.statusCode != 200) return;
+        token = (jsonDecode(utf8.decode(response.bodyBytes)) as Json)['access_token'] as String;
+      }
+      final request = http.Request('POST', config.project.resolve('/auth/v1/logout?scope=local'))
+        ..followRedirects = false
+        ..headers.addAll({'apikey': config.key, 'Authorization': 'Bearer $token'});
+      await client.send(request).then(http.Response.fromStream).timeout(const Duration(seconds: 30));
+    } catch (_) {
+      // Offline sign-out.
+    }
+  }
+
+  // Renews shortly before expiry, and once more if the server still answers
+  // 401 (changed device clock). A 401 was never processed, so repeating the
+  // same request is safe.
+  Future<http.Response> _authorized(http.Request Function() build) async {
+    Future<http.Response> send() {
+      final request = build();
+      if (_token case final token?) request.headers['Authorization'] = 'Bearer $token';
+      return client.send(request).then(http.Response.fromStream).timeout(const Duration(seconds: 30));
+    }
+    final user = _session?.user;
+    if (_token != null && user != null &&
+        (_expires?.isBefore(DateTime.now().add(const Duration(minutes: 1))) ?? false)) {
+      await _renew();
+      if (_session?.user != user) {
+        throw const ApiFailure(409, 'SESSION_CHANGED', '로그인 계정이 바뀌었어요. 화면을 다시 열어 주세요.');
+      }
+    }
+    final token = _token;
+    final response = await send();
+    if (response.statusCode != 401 || token == null || user == null || _session?.user != user) {
+      return response;
+    }
+    if (_token == token) await _renew();
+    // Never repeat one member's request with another member's login.
+    return _token != null && _session?.user == user ? send() : response;
+  }
 
   Future<Json> _account(String method, [Json? data]) async {
     final config = await authConfig();
-    final request = http.Request(method, config.project.resolve('/auth/v1/user'))
-      ..followRedirects = false
-      ..headers.addAll({'apikey':config.key, 'Authorization':'Bearer $_token'});
-    if (data != null) {
-      request.headers['Content-Type'] = 'application/json';
-      request.body = jsonEncode({'data':data});
-    }
-    final response = await client.send(request).then(http.Response.fromStream)
-        .timeout(const Duration(seconds:30));
+    final response = await _authorized(() {
+      final request = http.Request(method, config.project.resolve('/auth/v1/user'))
+        ..followRedirects = false
+        ..headers['apikey'] = config.key;
+      if (data != null) {
+        request.headers['Content-Type'] = 'application/json';
+        request.body = jsonEncode({'data':data});
+      }
+      return request;
+    });
     if (response.statusCode != 200) {
       throw ApiFailure(response.statusCode, 'ACCOUNT_FAILED', '계정 정보를 확인하지 못했어요. 잠시 후 다시 시도해 주세요.');
     }
@@ -255,19 +407,25 @@ class DiaryApi {
     Uri url, {
     List<int>? bytes,
     Map<String, String> headers = const {},
+    bool auth = true,
   }) async {
     if (url.origin != origin.origin) {
       throw const ApiFailure(400, 'INVALID_ORIGIN', '요청 주소를 확인해 주세요.');
     }
-    final request = http.Request(method, url)..followRedirects = false;
-    request.headers.addAll(headers);
-    final token = _token;
-    if (token != null) request.headers['Authorization'] = 'Bearer $token';
-    if (bytes != null) request.bodyBytes = bytes;
-    final response = await client
-        .send(request)
-        .then(http.Response.fromStream)
-        .timeout(const Duration(seconds: 30));
+    http.Request build() {
+      final request = http.Request(method, url)..followRedirects = false;
+      request.headers.addAll(headers);
+      if (bytes != null) request.bodyBytes = bytes;
+      return request;
+    }
+    // Renewing a login reads the public configuration, so that read must not
+    // wait for a renewal itself.
+    final response = auth
+        ? await _authorized(build)
+        : await client
+              .send(build())
+              .then(http.Response.fromStream)
+              .timeout(const Duration(seconds: 30));
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return response;
     }
