@@ -115,7 +115,10 @@ def check(browser):
     back(page)
     click(page, "등록 취소")
     page.wait_for_timeout(700)
-    assert "User Road" not in page.locator("body").aria_snapshot()
+    # The search screen lists the same Naver results, so check the form itself.
+    see(page, "네이버 지역 검색에서 따로 보기")
+    snapshot = page.locator("body").aria_snapshot()
+    assert "네이버 지역 검색 · 선택한 식당" not in snapshot and "등록하고 선택" not in snapshot
     assert page.url == home and len(page.context.pages) == 1
     back(page)
     click(page, "나가기")

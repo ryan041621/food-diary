@@ -84,6 +84,8 @@ void main() {
         await t.pumpAndSettle();
         Future<void> tap(String text) async {
           await t.ensureVisible(find.text(text));
+          // 스크롤한 위치를 화면에 반영한 뒤 누른다.
+          await t.pump();
           await t.tap(find.text(text));
           await t.pumpAndSettle();
         }
