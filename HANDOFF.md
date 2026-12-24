@@ -9,6 +9,7 @@
 - **개발 도구 (STEP-030 · 2026-12-19)** — 7일차까지는 Codex, 8일차부터는 **Claude Code**로 개발한다. Claude Code는 `claude/` 브랜치에서 작업하고 `codex/local-worker`로 PR을 열어 병합한다. [결정 이력](DECISIONS.md). 클라우드 환경 변수에 Cloudflare·Supabase 토큰이 있고, DB 조회는 Supabase 관리 API로 한다(5432 직접 접속 차단).
 - 저장소는 [ryan041621/food-diary](https://github.com/ryan041621/food-diary/tree/codex/local-worker), 작업 브랜치는 `codex/local-worker`입니다.
 - ⑤ 실제 개발과 ⑥ 검증을 병행합니다. [운영 웹](https://food-diary-visits.le850828.workers.dev/)에 UI-068–070 코드 `d4101cd`(Cloudflare `3743a241`)를 배포했습니다. [진행 현황](PROGRESS.md)에서 운영 버전과 검증 범위를 확인합니다.
+- **최근 배포 (2026-12-24) · UI-071** — 식당 등록을 열면 회원 검색어로 공공데이터를 바로 찾아 1곳이면 채움, 띄어쓰기가 다른 상호도 찾음(운영 `c83992e1`, 안드로이드 0.1.5). 휴대폰 화면 확인 [QA-138-TC06](docs/acceptance.md#qa-138) 대기.
 - **최근 배포 (2026-12-24) · UI-068–070** — Ryan이 고른 [바로 기록하는 홈](docs/ui-ux.md#바로-기록하는-홈)을 적용했습니다(운영 `3743a241`, 코드 `d4101cd`). 한 화면에서 사진·메뉴·별점까지 한 번에 저장합니다. 남은 확인은 실제 휴대폰 [QA-137-TC08](docs/acceptance.md#qa-137)이며 안드로이드 설치 파일은 이전 화면입니다.
 - **이전 배포 (2026-12-24) · DEV-101** — 새로고침하거나 다시 켜도 [로그인 유지](docs/SECURITY.md#로그인-유지)(운영 `473b7ecb`, 코드 `b78e2dd`). 운영 웹 새로고침·로그아웃·브라우저 재실행은 Ryan이 확인. 남은 확인은 휴대폰 앱 [QA-136-TC09](docs/acceptance.md#qa-136).
 - **최근 확인 (2026-12-24) · QA-123·125·126** — 휴대폰 확인 4건을 로컬 휴대폰 크기 화면에서 [먼저 통과](PROGRESS.md)했습니다. 실제 휴대폰에서는 제스처 뒤로가기, 네이버 지도 앱, 실제 네이버 검색 결과만 남았습니다. 배포 변경 없음.
