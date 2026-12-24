@@ -33,7 +33,7 @@ void main() {
   });
 
   testWidgets(
-    'public data fills the form, opens the map on its point and requires a map check',
+    'public data fills the form and the map stays optional',
     (t) async {
       t.view.physicalSize = const Size(800, 2400);
       t.view.devicePixelRatio = 1;
@@ -97,7 +97,7 @@ void main() {
       await t.pumpAndSettle();
       // 신청 화면을 연 이름으로 바로 찾고, 1곳이면 채운다.
       expect(searches.single.queryParameters, {'q': '한옥집'});
-      expect(find.textContaining('1곳을 찾아 채웠어요'), findsOneWidget);
+      expect(find.text('공공데이터에서 찾아 채웠어요.'), findsOneWidget);
       expect(find.text('출처: 행정안전부 일반음식점 인허가 정보(공공데이터포털)'), findsOneWidget);
       expect(value('식당 이름'), '한옥집 숯불갈비');
       expect(value('식당 주소'), '서울특별시 금천구 시흥대로141길 71');
@@ -109,10 +109,7 @@ void main() {
       );
       await t.tap(find.text('간판 사진 선택'));
       await t.pumpAndSettle();
-      await t.tap(find.text('등록 검토 요청'));
-      await t.pumpAndSettle();
-      expect(posts, isEmpty);
-      expect(find.textContaining('지도에서 위치 선택'), findsWidgets);
+      // 공공데이터 좌표가 있으면 핀 확인 없이 신청된다. 지도로 고치는 것은 선택.
       await t.tap(find.text('지도에서 위치 선택'));
       await t.pumpAndSettle();
       expect(center, (lat: 37.476078, lon: 126.897673));

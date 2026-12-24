@@ -36,6 +36,7 @@
 | `POST /menus/{candidateId}` | 불가 | 처리 | [자기 승인 금지](../db/menu-boards.sql). 결정 완료 후 다른 내용으로 재처리 불가 |
 | `GET /revisits` | 불가 | 조회 | [재방문 검토 목록](../db/location-review.sql) |
 | `PUT /revisits/{visitId}` | 불가 | 처리 | [재방문 결정](../db/verification.sql)과 사유 기록 |
+| `GET /location-reports` | 불가 | 조회 | [‘위치가 달라요’ 알림이 있는 식당](../db/location-reports.sql)의 이름·주소·알림 수만, 알린 회원은 제외 |
 | `GET /store-locations/{storeId}` | 조회 | 조회 | [영업 중 식당의 좌표와 검토 근거](../db/location-review.sql), 회원 위치 후보의 최근 좌표·개수([작성자 제외](../db/store-location-candidates.sql)) |
 | `PUT /store-locations/{storeId}` | 불가 | 처리 | [지역·좌표·버전과 사유 확인](../db/location-review.sql) |
 | `GET /store-submissions` | 처리 이력만 | 이력과 타인 미결 건 | [식당 신청](../db/store-submissions.sql). 제안 좌표와 증거 사진 ID는 담당자 미결 건만 제공 |

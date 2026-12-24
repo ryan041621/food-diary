@@ -259,7 +259,8 @@ class _StoreLocationState extends State<StoreLocation> {
               Text(
                 "회원이 지도에서 확인한 위치 후보 ${candidate['count'] ?? 1}건 · 최근 "
                 "${(candidate['latitude'] as num).toStringAsFixed(6)}, ${(candidate['longitude'] as num).toStringAsFixed(6)}"
-                "${candidate['fromPublic'] == true ? ' (공공데이터 위치에서 시작)' : ''}",
+                "${candidate['fromPublic'] == true ? ' (공공데이터 위치에서 시작)' : ''}"
+                "${(candidate['wrongReports'] as num? ?? 0) > 0 ? '\n‘위치가 달라요’ 알림 ${candidate['wrongReports']}건 · 실제 위치를 확인해 저장해 주세요.' : ''}",
               ),
               TextButton(
                 onPressed: busy
