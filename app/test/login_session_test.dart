@@ -260,7 +260,7 @@ void main() {
     await tester.enterText(find.byType(TextField).at(1), 'secret');
     await tester.tap(find.text('로그인'));
     await tester.pumpAndSettle();
-    expect(find.text('프로필 수정'), findsOneWidget);
+    expect(find.byTooltip('홈 바로가기'), findsOneWidget);
 
     server.hold = Completer();
     await open(tester);
@@ -269,7 +269,7 @@ void main() {
     expect(find.text('비밀번호'), findsNothing);
     server.hold!.complete();
     await tester.pumpAndSettle();
-    expect(find.text('프로필 수정'), findsOneWidget);
+    expect(find.byTooltip('홈 바로가기'), findsOneWidget);
 
     // 다른 탭의 로그아웃 뒤에는 저장된 다른 계정으로 넘어가지 않는다.
     await open(tester, restore: false);
@@ -287,7 +287,7 @@ void main() {
     server.offline = false;
     await tester.tap(find.text('다시 시도'));
     await tester.pumpAndSettle();
-    expect(find.text('프로필 수정'), findsOneWidget);
+    expect(find.byTooltip('홈 바로가기'), findsOneWidget);
 
     server.refreshStatus = 400;
     await open(tester);

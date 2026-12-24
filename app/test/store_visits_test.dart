@@ -183,10 +183,10 @@ void main() {
       ),
     );
     await t.pumpAndSettle();
-    await press(t, find.text('주소 복사'));
+    await press(t, find.byTooltip('주소 복사'));
     expect(copied, 'Seoul');
-    expect(find.text('이 식당 방문 기록하기'), findsNothing);
-    expect(find.text('즐겨찾기 추가'), findsNothing);
+    expect(find.text('여기서 먹었어요'), findsNothing);
+    expect(find.byTooltip('즐겨찾기 추가'), findsNothing);
     expect(f.requests, ['/v1/stores/a']);
   });
   testWidgets(
@@ -210,21 +210,26 @@ void main() {
       expect(find.text('Tea'), findsOneWidget);
       expect(f.requests, contains('/v1/food-photos/private1'));
       expect(f.requests, isNot(contains('/v1/food-photos/wrong')));
-      await press(t, find.text('즐겨찾기 추가'));
+      await t.tap(find.byTooltip('즐겨찾기 추가'));
+      await t.pumpAndSettle();
       expect(f.saved, isTrue);
-      await press(t, find.text('즐겨찾기 해제'));
+      await t.tap(find.byTooltip('즐겨찾기 해제'));
+      await t.pumpAndSettle();
       await t.tap(find.text('취소'));
       await t.pumpAndSettle();
       expect(f.saved, isTrue);
-      await press(t, find.text('즐겨찾기 해제'));
+      await t.tap(find.byTooltip('즐겨찾기 해제'));
+      await t.pumpAndSettle();
       await t.tap(find.text('해제'));
       await t.pumpAndSettle();
       expect(f.saved, isFalse);
-      await press(t, find.text('이 식당 방문 기록하기'));
+      await t.tap(find.text('여기서 먹었어요'));
+      await t.pumpAndSettle();
       await t.tap(find.text('계속 작성'));
       await t.pumpAndSettle();
       expect(f.chosen, isNull);
-      await press(t, find.text('이 식당 방문 기록하기'));
+      await t.tap(find.text('여기서 먹었어요'));
+      await t.pumpAndSettle();
       await t.tap(find.text('작성 취소 후 이동'));
       await t.pumpAndSettle();
       expect(f.chosen, store);
@@ -244,15 +249,17 @@ void main() {
     expect(f.chosen, store);
   });
   testWidgets(
-    'frequent shortcuts load on demand and check the selected store',
+    'frequent stores show on the home and check the selected store',
     (t) async {
       final f = Fixture();
       await f.launch(t, FrequentStores(api: f.api, months: const ['2026-12']));
-      expect(f.requests, isEmpty);
-      await press(t, find.text('자주 방문하는 식당'));
-      expect(find.text('Cafe'), findsOneWidget);
-      await press(t, find.text('Cafe'));
-      expect(f.requests, ['/v1/visits', '/v1/stores/a']);
+      expect(find.text('자주 가는 식당'), findsOneWidget);
+      expect(find.text('Cafe'), findsNWidgets(2));
+      await press(t, find.text('Cafe').first);
+      expect(f.requests.where((p) => !p.contains('photos')), [
+        '/v1/visits',
+        '/v1/stores/a',
+      ]);
       expect(f.chosen, store);
     },
   );

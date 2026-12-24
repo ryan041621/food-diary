@@ -1,11 +1,12 @@
 """QA-136: stored login across reloads, new tabs and browser restarts. All requests are intercepted."""
 
+from re import compile
 from shutil import which
 from urllib.parse import parse_qs, urlparse
 
 from playwright.sync_api import expect, sync_playwright
 
-from check_recovery_web import DRAFT, KEY, Diary, click, see
+from check_recovery_web import go_home, DRAFT, KEY, Diary, click, see
 from web_fixture import HEADERS, open_app
 
 SESSION = "food-diary.session"
@@ -56,7 +57,8 @@ def context(browser, auth, state=None):
 
 
 def home(page):
-    expect(page.get_by_role("button", name="프로필 수정")).to_be_visible(timeout=12000)
+    # A restored draft opens the record screen instead of the home.
+    expect(page.get_by_role("button", name=compile("홈 바로가기|작성 닫기"))).to_be_visible(timeout=12000)
 
 
 def signed_out(page):
@@ -110,8 +112,7 @@ def check_keep(browser):
     home(page)
     open_app(peer)
     home(peer)
-    click(page, "기록하기")
-    page.wait_for_timeout(650)
+    go_home(page)
     page.mouse.move(150, 540)
     page.mouse.wheel(0, 850)
     page.wait_for_timeout(600)

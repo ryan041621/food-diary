@@ -26,7 +26,14 @@ Uri naverDirections(String name, MapPoint point) {
 }
 
 class StoreDirections extends StatefulWidget {
-  const StoreDirections({super.key, required this.api, required this.id});
+  const StoreDirections({
+    super.key,
+    required this.api,
+    required this.id,
+    this.open = false,
+  });
+  // The restaurant page has its own button and opens this directly.
+  final bool open;
   final DiaryApi api;
   final String id;
   @override
@@ -35,6 +42,12 @@ class StoreDirections extends StatefulWidget {
 
 class _StoreDirectionsState extends State<StoreDirections> {
   Future<Json>? lookup;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.open) lookup = widget.api.get('/search/map-stores');
+  }
 
   void load() {
     final result = widget.api.get('/search/map-stores');

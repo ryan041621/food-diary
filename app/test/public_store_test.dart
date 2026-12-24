@@ -67,9 +67,12 @@ void main() {
       await tester.tap(find.text('다시 시도'));
       await tester.pumpAndSettle();
       expect(find.text('★ 4.0 · 공개 리뷰 1개'), findsOneWidget);
-      expect(find.text('0원 · 평점 없음'), findsOneWidget);
-      expect(find.text('가격 미등록 · ★ 4.5'), findsOneWidget);
-      await tester.tap(find.text('식당 링크 복사'));
+      expect(find.text('0원'), findsOneWidget);
+      expect(find.text('평점 없음'), findsOneWidget);
+      expect(find.text('가격 미등록'), findsOneWidget);
+      expect(find.text('★ 4.5'), findsOneWidget);
+      expect(find.text('메뉴 검색'), findsNothing);
+      await tester.tap(find.text('링크 복사'));
       await tester.pump();
       expect(copied, "https://example.org/?store=${id.replaceFirst('1', '2')}");
     },

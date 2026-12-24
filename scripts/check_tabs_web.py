@@ -6,7 +6,7 @@ from urllib.parse import urlparse
 
 from playwright.sync_api import expect, sync_playwright
 
-from check_recovery_web import DRAFT, KEY, Diary, click, see
+from check_recovery_web import DRAFT, KEY, Diary, click, go_home, see
 from web_fixture import open_app
 
 BOB = "food-diary.stores." + sha256(b"bob").hexdigest() + ".visit"
@@ -29,16 +29,24 @@ class Tab(Diary):
             return route.fulfill(status=202, json={"status": "processing"})
         return super().serve(route)
 
-    def start(self):
-        page = self.page
-        open_app(page)
-        page.evaluate("""([key,other,draft]) => {
+    def seed(self):
+        self.page.evaluate("""([key,other,draft]) => {
             for (const id of [key,other]) sessionStorage.setItem(id, JSON.stringify({
                 ...draft, amount: id === key ? '12345' : '9876', expires: Date.now()+3600000
             }));
         }""", [KEY, BOB, DRAFT])
+
+    def start(self):
+        page = self.page
+        open_app(page)
+        self.seed()
         click(page, "로그인")
         see(page, "12,345원" if self.member == "alice" else "9,876원")
+
+    def leave_record(self):
+        go_home(self.page)
+        # Closing clears the draft. Put it back to check that ending the login removes it.
+        self.seed()
 
     def draft(self, key):
         return self.page.evaluate("key => sessionStorage.getItem(key)", key)
@@ -55,7 +63,10 @@ def scenario(browser, withdraw=False):
     try:
         for tab in [source, peer, other]:
             tab.start()
-        click(peer.page, "프로필 수정")
+        peer.leave_record()
+        source.leave_record()
+        click(peer.page, "홈 바로가기")
+        peer.page.get_by_role("menuitem", name="프로필 수정").click(force=True)
         click(peer.page, "회원 탈퇴")
         see(peer.page, "비밀번호로 다시 인증")
         # The camera is a native browser dialog outside Flutter's navigator.
@@ -75,7 +86,8 @@ def scenario(browser, withdraw=False):
         page = source.page
         page.bring_to_front()
         if withdraw:
-            click(page, "프로필 수정")
+            click(page, "홈 바로가기")
+            page.get_by_role("menuitem", name="프로필 수정").click(force=True)
             click(page, "회원 탈퇴")
             see(page, "비밀번호로 다시 인증")
             page.wait_for_timeout(850)
@@ -98,8 +110,6 @@ def scenario(browser, withdraw=False):
             page.wait_for_timeout(650)
             click(page, "회원 탈퇴 확정")
         else:
-            click(page, "기록하기")
-            page.wait_for_timeout(650)
             page.mouse.move(150, 540)
             page.mouse.wheel(0, 850)
             page.wait_for_timeout(600)

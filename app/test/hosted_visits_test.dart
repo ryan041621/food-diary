@@ -91,13 +91,13 @@ void main() {
     expect(find.text('지출 가림'),findsOneWidget);
     expect(find.textContaining('17,000원'),findsNothing);
     await quick('홈 지출 보이기');
-    await quick('성장 카드 접기');
     expect(find.text('다음 레벨까지 1 XP'),findsNothing);
     await quick('성장 카드 펼치기');
-    await tester.tap(find.text('내 활동'));
-    await tester.pumpAndSettle();
+    await quick('내 활동');
     expect(find.text('Ryan님의 기록'),findsOneWidget);
     await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.text('미입력 2건 바로 보기'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('미입력 2건 바로 보기'));
     await tester.pumpAndSettle();
@@ -116,7 +116,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(nearby, findsOneWidget);
     await tester.enterText(find.byType(TextField).first, 'meal');
-    expect(find.text('새 방문 저장'), findsNothing);
+    expect(find.text('방문 저장'), findsNothing);
     await Scrollable.ensureVisible(tester.element(find.byTooltip('등록된 식당 검색')),alignment:0.5);
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('등록된 식당 검색'));
@@ -138,6 +138,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('즐겨찾기 추가'));
     await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('작성 닫기'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('즐겨찾기'));
     await tester.pumpAndSettle();
     expect(find.text('New Seoul'),findsOneWidget);
@@ -147,17 +149,11 @@ void main() {
     await Scrollable.ensureVisible(tester.element(find.textContaining('방문 날짜 ·')),alignment:0.35);
     await tester.pumpAndSettle();
     expect(find.text('New Seoul'),findsOneWidget);
-    Future<void> resetAndRestore() async {
-      await Scrollable.ensureVisible(tester.element(find.byTooltip('홈 바로가기')),alignment:0.35);
+    Future<void> closeAndRestore() async {
+      await tester.tap(find.byTooltip('작성 닫기'));
       await tester.pumpAndSettle();
-      await quick('방문 입력 초기화');
-      await tester.tap(find.text('입력 초기화'));
-      await tester.pumpAndSettle();
-      await Scrollable.ensureVisible(tester.element(find.text('초기화 되돌리기')),alignment:0.4);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('초기화 되돌리기'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('복원'));
+      expect(find.text('오늘 어디서 드셨어요?'),findsOneWidget);
+      await tester.tap(find.text('작성하던 기록 되돌리기'));
       await tester.pumpAndSettle();
     }
     Future<void> shortcut(String tooltip, String label) async {
@@ -180,7 +176,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('3,334원 입력'));
     await tester.pumpAndSettle();
-    await resetAndRestore();
+    await closeAndRestore();
     final yesterday = today.subtract(const Duration(days: 1)).toIso8601String().substring(0, 10);
     expect(find.text('방문 날짜 · ${dayLabel(yesterday)}'), findsOneWidget);
     expect(find.text('저장할 금액 · 3,334원'), findsOneWidget);
@@ -197,16 +193,16 @@ void main() {
     await tester.enterText(find.widgetWithText(TextField, '결제액 (원, 선택)'), '1,000');
     await tester.pumpAndSettle();
     expect(find.text('저장할 금액 · 1,000원'),findsOneWidget);
-    await resetAndRestore();
+    await closeAndRestore();
     expect(find.text('방문 날짜 · ${dayLabel(previousMonth)}'),findsOneWidget);
-    await Scrollable.ensureVisible(tester.element(find.text('새 방문 저장')),alignment:0.4);
+    await Scrollable.ensureVisible(tester.element(find.text('방문 저장')),alignment:0.4);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('새 방문 저장'));
+    await tester.tap(find.text('방문 저장'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('취소'));
     await tester.pumpAndSettle();
     expect(saved,isFalse);
-    await tester.tap(find.text('새 방문 저장'));
+    await tester.tap(find.text('방문 저장'));
     await tester.pumpAndSettle();
     expect(VisitDraft.read(SavedStores(id).key)?.amount,'1,000');
     await tester.tap(find.text('추가 저장'));

@@ -177,12 +177,13 @@ void main() {
     await openSearch();
     await t.tap(find.text('기록하기'));
     await t.pumpAndSettle();
-    expect(find.text('방문 기록하기').hitTestable(), findsOneWidget);
+    expect(find.text('오늘 어디서 드셨어요?').hitTestable(), findsOneWidget);
     await tab('방문 달력');
     await tab('즐겨찾기');
     await tab('나의 식생활');
     await tab('홈');
-    expect(find.text('내 활동').hitTestable(), findsOneWidget);
+    await t.tap(find.byTooltip('홈 바로가기'));
+    await t.pumpAndSettle();
     await t.tap(find.text('내 활동'));
     await t.pumpAndSettle();
     expect(find.text('계산기').hitTestable(), findsOneWidget);

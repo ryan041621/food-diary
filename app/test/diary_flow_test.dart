@@ -223,11 +223,11 @@ void main() {
       await tap(t, '로그인');
       await t.tap(find.text('기록하기'));
       await t.pumpAndSettle();
-      expect(find.text('방문 기록하기').hitTestable(), findsOneWidget);
+      expect(find.text('오늘 어디서 드셨어요?').hitTestable(), findsOneWidget);
       expect(find.text('결제액 (원, 선택)'), findsNothing);
       await search(t);
       await tap(t, 'Cafe');
-      await tap(t, '다른 식당 선택');
+      await tap(t, '식당 바꾸기');
       await search(t);
       await tap(t, 'Cafe');
       final amount = find.widgetWithText(TextField, '결제액 (원, 선택)');
@@ -238,8 +238,8 @@ void main() {
       await t.pumpAndSettle();
       await tap(t, '어제');
       await t.enterText(amount, '15000');
-      await tap(t, '새 방문 저장');
-      expect(find.text('새 방문 저장'), findsNothing);
+      await tap(t, '방문만 저장');
+      expect(find.text('방문만 저장'), findsNothing);
       await tap(t, '사진과 리뷰 남기기');
       expect(find.text('Soup'), findsOneWidget);
       await t.pageBack();
@@ -252,7 +252,7 @@ void main() {
       expect(find.text('방금 저장한 방문 열기'), findsNothing);
       expect(find.text('방문 날짜 · ${dayLabel(today)}'), findsOneWidget);
       expect(saves, 1);
-      await tap(t, '새 방문 저장');
+      await tap(t, '방문만 저장');
       await t.enterText(next, 'Bakery');
       await t.testTextInput.receiveAction(TextInputAction.search);
       await t.pumpAndSettle();
@@ -386,9 +386,12 @@ void main() {
       if (mode == 'direct') {
         await t.binding.handlePopRoute();
         await t.pumpAndSettle();
+        expect(find.text('My Cafe'), findsNothing);
+        expect(find.text('오늘 어디서 드셨어요?'), findsOneWidget);
+        await t.binding.handlePopRoute();
+        await t.pumpAndSettle();
         expect(find.text('푸드다이어리를 나갈까요?'), findsOneWidget);
-        await tap(t, '계속 작성');
-        expect(find.text('My Cafe'), findsOneWidget);
+        await tap(t, '계속 사용');
       }
     });
   }

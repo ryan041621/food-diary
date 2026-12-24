@@ -3,6 +3,7 @@
 from base64 import b64decode
 from datetime import datetime, timedelta, timezone
 from hashlib import sha256
+from re import compile
 from shutil import which
 from time import monotonic
 from urllib.parse import urlparse
@@ -95,10 +96,19 @@ def see(page, text):
         page.wait_for_timeout(120)
 
 
+def go_home(page):
+    # A restored draft opens the record screen, where the home menu is hidden.
+    page.wait_for_timeout(350)
+    if page.get_by_role("button", name="작성 닫기").count():
+        click(page, "작성 닫기")
+    expect(page.get_by_role("button", name="홈 바로가기")).to_be_visible(timeout=6000)
+
+
 def login(page):
     open_app(page)
     click(page, "로그인")
-    expect(page.get_by_role("button", name="프로필 수정")).to_be_visible(timeout=12000)
+    # A restored draft opens the record screen instead of the home.
+    expect(page.get_by_role("button", name=compile("홈 바로가기|작성 닫기"))).to_be_visible(timeout=12000)
 
 
 def check_recovery(browser):
@@ -131,9 +141,7 @@ def check_recovery(browser):
         }))""", [KEY, DRAFT])
         click(page, "로그인")
         see(page, "저장할 금액 · 12,345원")
-        click(page, "기록하기")
-        page.wait_for_timeout(900)
-        click(page, "새 방문 저장")
+        click(page, "방문만 저장")
         see(page, "연결을 확인하고 다시 시도해 주세요.")
         assert diary.visits[0][1] == {"storeId": "cafe", "recordedDate": TODAY, "paidKrw": 12345}
         assert diary.visits[0][0] and page.evaluate(
@@ -143,13 +151,11 @@ def check_recovery(browser):
         login(page)
         snapshot = page.locator("body").aria_snapshot()
         assert "bob님" in snapshot and "FixtureCafe" not in snapshot and "12,345" not in snapshot
-        assert page.get_by_role("button", name="새 방문 저장").count() == 0
+        assert page.get_by_role("button", name="방문만 저장").count() == 0
         diary.member = "alice"
         login(page)
         see(page, "저장할 금액 · 12,345원")
-        click(page, "기록하기")
-        page.wait_for_timeout(900)
-        click(page, "새 방문 저장")
+        click(page, "방문만 저장")
         see(page, "방문을 저장했습니다.")
         assert diary.visits == [diary.visits[0]] * 2
         assert page.evaluate("key => sessionStorage.getItem(key)", KEY) is None
@@ -231,11 +237,9 @@ def check_storage(browser):
         click(page, "로그인")
         see(page, "임시저장 실패")
         see(page, "저장할 금액 · 12,345원")
-        click(page, "기록하기")
-        page.wait_for_timeout(800)
-        click(page, "새 방문 저장")
+        click(page, "방문만 저장")
         see(page, "연결을 확인하고 다시 시도해 주세요.")
-        click(page, "새 방문 저장")
+        click(page, "방문만 저장")
         see(page, "방문을 저장했습니다.")
         assert diary.visits[0][0] and diary.visits == [diary.visits[0]] * 2
         assert page.evaluate("key => sessionStorage.getItem(key)", KEY) is None
