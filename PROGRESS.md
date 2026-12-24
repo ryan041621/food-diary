@@ -10,6 +10,12 @@
 
 ## 재개 지점 · 2026-12-24
 
+### LOG-011 · 11일차 개발일지 · 2026-12-24
+
+- [11일차 개발일지](docs/reports/2026-12-24.md)와 [진척률 비교](docs/reports/2026-12-24-progress.png), [벨로그 표지](docs/reports/2026-12-24-cover.png), [ZIP](docs/reports/food-diary-day11.zip?raw=true)을 추가하고 [보관함](docs/reports/README.md)을 갱신했습니다. 10일차에 담은 `02c1322`(PR #55) 다음부터 `f4fb370`(PR #80)까지를 정리했습니다.
+- **진척률** — 83.25% → 84.85%(+1.60%p). ③ 94→96, ④ 91→92, ⑤ 93→95, ⑥ 81→84, ⑦ 10→12. 실제 휴대폰에서 보지 못한 항목은 일지의 미확인 사항에 적었습니다.
+- 문서만 변경, 운영 배포 불필요(운영 `2eec5bcd` 유지). DB 변경 없음. 다음은 휴대폰 확인 [QA-137-TC08](docs/acceptance.md#qa-137)과 [QA-139-TC07](docs/acceptance.md#qa-139)의 ‘위치가 달라요’입니다.
+
 [작업 번호 안내](docs/numbering.md) · [작업 번호 요약표](docs/numbering.csv) · 실제 개발은 ⑤, 기능은 DEV, 화면은 UI, 분석은 RPT, 검증은 QA, 기획은 STEP, 개발일지는 LOG로 기록합니다. 과거 기록의 숫자는 원래 의미를 유지합니다.
 
 ### UI-073 · QA-140 · 가까운 순 식당 찾기 · 2026-12-24
