@@ -534,7 +534,8 @@ test('public restaurant search checks the session, filters open businesses and c
     outboundService:async request=>{
       calls.push({url:new URL(request.url),headers:request.headers});
       if(request.url.startsWith('https://project.example/')) return Response.json({id:'u'},{status:user});
-      return Response.json({response:{body:{totalCount:3,items:{item:rows}}}});
+      const item=typeof rows==='function'?rows(new URL(request.url)):rows;
+      return Response.json({response:{body:{totalCount:Array.isArray(item)?item.length:1,items:{item}}}});
     }
   });
   t.after(()=>worker.dispose());
@@ -570,8 +571,27 @@ test('public restaurant search checks the session, filters open businesses and c
   assert.equal(api.url.searchParams.get('cond[ROAD_NM_ADDR::LIKE]'),'금천구');
   assert.equal(api.url.searchParams.get('cond[SALS_STTS_CD::EQ]'),'01');
   assert.equal(api.headers.has('authorization'),false);
-  rows={bad:true};
+  rows='bad';
   assert.equal((await run('q=%ED%95%9C%EC%98%A5')).status,503);
+  // 띄어쓰기가 다른 상호: 정확히 못 찾으면 글자 사이를 비워 한 번 더 찾고, 띄어쓰기를 뺀 상호로 거른다.
+  calls.length=0;
+  const spaced={BPLC_NM:'어쩌다 마주친 한식당',ROAD_NM_ADDR:'서울특별시 금천구 가산디지털1로 30, 1층 101호 (가산동)',LOTNO_ADDR:'',
+    SNTTN_BZSTAT_NM:'한식',LCPMT_YMD:'',CRD_INFO_X:'',CRD_INFO_Y:''};
+  rows=request=>request.searchParams.get('cond[BPLC_NM::LIKE]').includes('%')
+    ? [spaced,{...spaced,BPLC_NM:'어쩌다 마주 친구 한잔'}] : [];
+  const loose=await (await run('q='+encodeURIComponent('어쩌다마주친한'))).json();
+  assert.deepEqual(loose.items.map(i=>i.name),['어쩌다 마주친 한식당']);
+  assert.equal(loose.total,1);
+  const lookups=calls.filter(c=>c.url.hostname==='apis.data.go.kr');
+  assert.deepEqual(lookups.map(c=>c.url.searchParams.get('cond[BPLC_NM::LIKE]')),['어쩌다마주친한','어%쩌%다%마%주%친%한']);
+  assert.equal(lookups[1].url.searchParams.get('numOfRows'),'30');
+  // 한 건을 객체로 주는 응답도 받는다
+  rows=()=>spaced;
+  assert.equal((await (await run('q='+encodeURIComponent('어쩌다'))).json()).items.length,1);
+  // 끊긴 연결은 한 번 더 시도한다
+  let drops=1;
+  rows=()=>{ if(drops-->0) throw new Error('reset'); return [spaced]; };
+  assert.equal((await (await run('q='+encodeURIComponent('어쩌다'))).json()).items.length,1);
 });
 
 test('public restaurant search is unavailable without a key', async t=>{

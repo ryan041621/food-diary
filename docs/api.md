@@ -333,6 +333,7 @@ Worker는 음식 사진에만 보조 비교값을 계산합니다. 화면을 가
 - 검색어 2–60자, 동네 40자 이내, 제어문자·`%`·`_` 거절(400). 세션 없음·만료 401. 키 미설정·제공처 오류 503 `PROVIDER_UNAVAILABLE`.
 - 응답은 `source`, `attribution`, `total`, 최대 10개 `items`(name, roadAddress, lotAddress, category, permitDate, lat, lng)입니다. 좌표는 EPSG:5174를 PROJ의 Korean 1985 → WGS 84 Molodensky-Badekas 변환과 같은 식으로 [Worker](../worker/public-restaurants.mjs)에서 바꿉니다. 한국 범위를 벗어나거나 없으면 null입니다.
 - 공공데이터포털 “이용허락범위 제한 없음” 자료라 신청 양식에 채우고 저장할 수 있습니다. [이용 조건 비교](naver-search-terms.md#다른-지도데이터-출처-비교-2026-12-21-추가-조사). 결과는 서버에 캐시·기록하지 않습니다.
+- UI-071: 정확히 0건이면 검색어의 띄어쓰기를 빼고 글자 사이를 `%`로 이어 최대 30건을 한 번 더 찾은 뒤, 띄어쓰기를 뺀 상호에 검색어가 그대로 든 곳만 돌려줍니다(`total`도 거른 수). 공공데이터포털 연결이 끊기면 10초 안에서 요청마다 한 번 더 시도합니다. 앱은 등록을 열 때 회원 검색어로 자동 호출하며, 네이버 결과 값은 검색어로 보내지 않습니다.
 - 운영 Worker 비밀 변수 `DATA_GO_KR_KEY`(공공데이터포털 일반 인증키 Decoding). 설정 응답 `publicRestaurantsEnabled`로 앱 버튼을 켭니다.
 
 ## 네이버 지역 검색

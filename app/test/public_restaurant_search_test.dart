@@ -94,18 +94,11 @@ void main() {
           .widget<TextField>(find.widgetWithText(TextField, label))
           .controller!
           .text;
-      await t.tap(find.text('공공데이터에서 식당 찾아 채우기'));
       await t.pumpAndSettle();
-      await t.enterText(
-        find.widgetWithText(TextField, '동네(선택) · 예: 마포구, 연남동, 시흥대로'),
-        '금천구',
-      );
-      await t.tap(find.text('검색'));
-      await t.pumpAndSettle();
-      expect(searches.single.queryParameters, {'q': '한옥집', 'area': '금천구'});
+      // 신청 화면을 연 이름으로 바로 찾고, 1곳이면 채운다.
+      expect(searches.single.queryParameters, {'q': '한옥집'});
+      expect(find.textContaining('1곳을 찾아 채웠어요'), findsOneWidget);
       expect(find.text('출처: 행정안전부 일반음식점 인허가 정보(공공데이터포털)'), findsOneWidget);
-      await t.tap(find.text('한옥집 숯불갈비'));
-      await t.pumpAndSettle();
       expect(value('식당 이름'), '한옥집 숯불갈비');
       expect(value('식당 주소'), '서울특별시 금천구 시흥대로141길 71');
       expect(value('식당 위도'), '37.476078');
