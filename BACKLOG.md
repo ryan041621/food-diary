@@ -24,7 +24,7 @@
 
 ## 2. SQL 및 휴대폰 확인 대기
 
-운영 SQL 대기 1건: [DEV-102 위치 알림](docs/rollout.md#dev-102-위치-알림-적용)(Ryan 실행, 적용 전에도 등록은 됨). 이전 SQL([UI-055–067 화면 개선](docs/rollout.md#ui-055067-화면-개선-sql-적용)은 12-22 적용, [DEV-097 정기 삭제](docs/rollout.md#dev-097-정기-삭제-적용)는 12-22 적용, [DEV-095 위치 후보](docs/rollout.md#dev-095-바로-등록-위치-후보-적용)는 12-22 적용, 회원 화면 [QA-131-TC07](docs/acceptance.md#qa-131) 확인 중). [DEV-092 실행 기록](docs/DB_CHANGELOG.md)을 확인하고 휴대폰에서는 새로고침 후 아래 7건을 점검합니다.
+운영 SQL 대기 0건([DEV-102 위치 알림](docs/rollout.md#dev-102-위치-알림-적용)은 12-24 적용. 이전 SQL [UI-055–067 화면 개선](docs/rollout.md#ui-055067-화면-개선-sql-적용)은 12-22 적용, [DEV-097 정기 삭제](docs/rollout.md#dev-097-정기-삭제-적용)는 12-22 적용, [DEV-095 위치 후보](docs/rollout.md#dev-095-바로-등록-위치-후보-적용)는 12-22 적용, 회원 화면 [QA-131-TC07](docs/acceptance.md#qa-131) 확인 중). [DEV-092 실행 기록](docs/DB_CHANGELOG.md)을 확인하고 휴대폰에서는 새로고침 후 아래 7건을 점검합니다.
 
 [개별 판정표](docs/acceptance.md#실기기-인수)에 실제 기기·버전·관찰 결과를 기록합니다. 아래 목록은 해당 QA의 모든 필수 확인이 끝나면 갱신합니다.
 
