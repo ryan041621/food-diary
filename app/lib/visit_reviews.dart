@@ -13,6 +13,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import 'diary_api.dart';
+import 'meal_entry.dart';
 import 'meal_photo.dart';
 import 'food_photo.dart';
 
@@ -24,7 +25,10 @@ class VisitReviews extends StatefulWidget {
     this.capture,
     this.showHome = false,
     this.pickPhoto,
+    this.initial,
   });
+  // Fields already filled on the record screen but not saved yet.
+  final MealDraft? initial;
   final Future<({MealPhoto photo, Json? position})?> Function()? capture;
   final bool showHome;
   final DiaryApi api;
@@ -51,6 +55,7 @@ class _VisitReviewsState extends State<VisitReviews> {
   String key = requestKey();
   bool busy = false;
   String message = '';
+  final notice = GlobalKey();
   String? storeNote, gpsStatus;
   bool reload = false;
   final customName = TextEditingController();
@@ -70,6 +75,16 @@ class _VisitReviewsState extends State<VisitReviews> {
   @override
   void initState() {
     super.initState();
+    if (widget.initial case final draft?) {
+      menuId = draft.menuId;
+      typing = draft.typing;
+      customName.text = draft.customName.text;
+      stars = draft.stars;
+      photo = draft.photo;
+      photoId = draft.photoId;
+      key = draft.key;
+      body.text = draft.body.text;
+    }
     run(load);
   }
 
@@ -96,6 +111,15 @@ class _VisitReviewsState extends State<VisitReviews> {
           busy = false;
           phase = '';
         });
+      // A new photo pushes the result text below the screen, so bring it back.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final target = notice.currentContext;
+        if (mounted && target != null)
+          Scrollable.ensureVisible(
+            target,
+            alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+          );
+      });
     }
   }
 
@@ -443,6 +467,8 @@ class _VisitReviewsState extends State<VisitReviews> {
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 480),
         child: ListView(
+          // Keeps the result text built while it is off the screen.
+          scrollCacheExtent: const ScrollCacheExtent.pixels(1500),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.all(16),
           children: spaced([
@@ -569,7 +595,7 @@ class _VisitReviewsState extends State<VisitReviews> {
               Text(
                 stars == 0
                     ? '별점을 눌러 주세요'
-                    : '$stars점 · ${['', '아쉬워요', '조금 아쉬워요', '무난해요', '맛있어요', '또 먹고 싶어요'][stars]}',
+                    : '$stars점 · ${starWords[stars]}',
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               Wrap(
@@ -700,7 +726,11 @@ class _VisitReviewsState extends State<VisitReviews> {
               ),
             ],
             if (message.isNotEmpty)
-              Semantics(liveRegion: true, child: Text(message)),
+              Semantics(
+                key: notice,
+                liveRegion: true,
+                child: Text(message),
+              ),
             if (pendingVerification != null && !busy) ...[
               const Text(
                 '저장한 리뷰의 인증만 다시 시도할 수 있어요. 화면을 나가거나 재시도를 취소하면 임시 위치 정보가 사라져요.',

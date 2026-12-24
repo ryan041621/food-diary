@@ -16,6 +16,27 @@ Uri? naverMapUri(String name) {
   );
 }
 
+void openNaverMap(BuildContext context, Uri uri) {
+  if (canOpenExternal) {
+    openExternal(uri);
+    return;
+  }
+  showDialog<void>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('네이버 지도 링크 복사'),
+      scrollable: true,
+      content: SelectableText(uri.toString()),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('닫기'),
+        ),
+      ],
+    ),
+  );
+}
+
 class NaverMapButton extends StatelessWidget {
   const NaverMapButton(this.name, {super.key});
   final String name;
@@ -26,26 +47,7 @@ class NaverMapButton extends StatelessWidget {
     return TextButton.icon(
       icon: const Icon(Icons.map_outlined),
       label: const ExternalLabel('네이버 지도에서 검색'),
-      onPressed: () {
-        if (canOpenExternal) {
-          openExternal(uri);
-        } else {
-          showDialog<void>(
-            context: context,
-            builder: (context) => AlertDialog(
-              title: const Text('네이버 지도 링크 복사'),
-              scrollable: true,
-              content: SelectableText(uri.toString()),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('닫기'),
-                ),
-              ],
-            ),
-          );
-        }
-      },
+      onPressed: () => openNaverMap(context, uri),
     );
   }
 }

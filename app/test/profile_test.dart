@@ -75,8 +75,12 @@ void main() {
       await tap('프로필 저장');
       expect(writes.first, writes.last);
       expect(find.text('여행자님'), findsOneWidget);
+      await tester.tap(find.textContaining('Lv.'));
+      await tester.pumpAndSettle();
       expect(find.text('칭호 · Writer'), findsOneWidget);
       expect(find.text('First'), findsOneWidget);
+      await tester.tap(find.byTooltip('홈 바로가기'));
+      await tester.pumpAndSettle();
       await tap('프로필 수정');
       await tester.enterText(find.byType(TextField).at(1), '냉면');
       await tester.enterText(find.byType(TextField).at(2), '서울');
@@ -86,6 +90,8 @@ void main() {
         'favoriteFood': '냉면',
         'activityRegion': '서울',
       });
+      await tester.tap(find.byTooltip('홈 바로가기'));
+      await tester.pumpAndSettle();
       await tap('프로필 수정');
       expect(find.text('냉면'), findsOneWidget);
       await tap('취소');

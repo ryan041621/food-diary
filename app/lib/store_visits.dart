@@ -202,7 +202,17 @@ class StoreVisits extends StatelessWidget {
 }
 
 class FrequentStores extends StatefulWidget {
-  const FrequentStores({super.key, required this.api, required this.months});
+  const FrequentStores({
+    super.key,
+    required this.api,
+    required this.months,
+    this.middle,
+    this.version = 0,
+  });
+  // A new number reads the visits again while the old list stays in place.
+  final int version;
+  // Shown between the restaurants and the photos, whatever loads.
+  final Widget? middle;
   final DiaryApi api;
   final List<String> months;
   @override
@@ -230,47 +240,170 @@ class _FrequentStoresState extends State<FrequentStores> {
     }
   }
 
+  late VisitMonths records = VisitMonths(widget.months);
+  bool loading = true, failed = false;
+
   @override
-  Widget build(BuildContext context) => ExpansionTile(
-    title: const Text('자주 방문하는 식당'),
-    leading: const Icon(Icons.history),
-    children: [
-      _History(
-        api: widget.api,
-        months: widget.months,
-        body: (rows, complete) {
-          final groups = <String, List<Json>>{};
-          for (final row in rows) {
-            (groups[row['storeId']] ??= []).add(row);
-          }
-          final stores =
-              groups.entries.where((e) => e.value.length >= 2).toList()
-                ..sort((a, b) {
-                  final cmp = b.value.length.compareTo(a.value.length);
-                  return cmp != 0
-                      ? cmp
-                      : (b.value.first['recordedDate'] as String).compareTo(
-                          a.value.first['recordedDate'],
-                        );
-                });
-          if (stores.isEmpty) return const Text('두 번 이상 방문한 식당이 여기에 표시돼요.');
-          return Column(
-            children: [
-              for (final s in stores.take(5))
-                ListTile(
-                  title: Text(displayStoreName(s.value.first['storeName'])),
-                  subtitle: Text(
-                    '방문 ${s.value.length}회 · 최근 ${dayLabel(s.value.first["recordedDate"] as String)}',
-                  ),
-                  trailing: const Icon(Icons.edit_outlined),
-                  onTap: choosing ? null : () => choose(s.key),
-                ),
-            ],
-          );
-        },
-      ),
-    ],
+  void didUpdateWidget(FrequentStores oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.version != widget.version) load();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    final version = widget.version;
+    final next = VisitMonths(widget.months);
+    var error = false;
+    try {
+      await next.load(widget.api, () => mounted && version == widget.version);
+    } catch (_) {
+      error = true;
+    }
+    if (!mounted || version != widget.version) return;
+    setState(() {
+      loading = false;
+      failed = error;
+      if (!error || records.rows.isEmpty) records = next;
+    });
+  }
+
+  Widget thumbnail(String? photo, String name, double size) => ClipRRect(
+    borderRadius: BorderRadius.circular(14),
+    child: SizedBox(
+      width: size,
+      height: size,
+      child: photo != null && widget.api.reviewsEnabled
+          ? FoodPhoto(
+              key: ValueKey(photo),
+              api: widget.api,
+              id: photo,
+              menuName: name,
+              height: size,
+              thumbnail: true,
+            )
+          : const ColoredBox(
+              color: mint,
+              child: Icon(Icons.restaurant_outlined, color: forest, size: 22),
+            ),
+    ),
   );
+
+  static String? photoOf(Json visit) => objects(visit['reviews'] ?? [])
+      .map((r) => r['foodUploadId'])
+      .whereType<String>()
+      .firstOrNull;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [storeList(), ?widget.middle, photoStrip()],
+  );
+
+  Widget photoStrip() {
+    final photos = [
+      for (final visit in records.rows)
+        for (final review in objects(visit['reviews'] ?? []))
+          if (review['foodUploadId'] case final String id)
+            (id: id, menu: review['menuName'] as String? ?? '음식'),
+    ].take(4).toList();
+    if (photos.isEmpty || !widget.api.reviewsEnabled)
+      return const SizedBox.shrink();
+    return Row(
+      children: [
+        for (var i = 0; i < 4; i++) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(
+            child: i >= photos.length
+                ? const SizedBox.shrink()
+                : ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: FoodPhoto(
+                      key: ValueKey(photos[i].id),
+                      api: widget.api,
+                      id: photos[i].id,
+                      menuName: photos[i].menu,
+                      height: 92,
+                      expandable: true,
+                    ),
+                  ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget storeList() {
+    if (loading)
+      return const Padding(
+        padding: EdgeInsets.symmetric(vertical: 12),
+        child: LinearProgressIndicator(semanticsLabel: '자주 가는 식당 불러오는 중'),
+      );
+    if (failed && records.rows.isEmpty)
+      return TextButton(
+        onPressed: () {
+          setState(() {
+            loading = true;
+            failed = false;
+          });
+          load();
+        },
+        child: const Text('자주 가는 식당 다시 불러오기'),
+      );
+    final groups = <String, List<Json>>{};
+    for (final row in records.rows) {
+      (groups[row['storeId']] ??= []).add(row);
+    }
+    if (groups.isEmpty) return const SizedBox.shrink();
+    final stores = groups.entries.toList()
+      ..sort((a, b) {
+        final cmp = b.value.length.compareTo(a.value.length);
+        return cmp != 0
+            ? cmp
+            : (b.value.first['recordedDate'] as String).compareTo(
+                a.value.first['recordedDate'],
+              );
+      });
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 14),
+        const Text(
+          '자주 가는 식당',
+          style: TextStyle(color: muted, fontWeight: FontWeight.w700),
+        ),
+        for (final (i, s) in stores.take(4).indexed) ...[
+          if (i > 0) const Divider(height: 1),
+          ListTile(
+            contentPadding: EdgeInsets.zero,
+            leading: thumbnail(
+              s.value.map(photoOf).whereType<String>().firstOrNull,
+              displayStoreName(s.value.first['storeName']),
+              52,
+            ),
+            title: Text(
+              displayStoreName(s.value.first['storeName']),
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            subtitle: Text(
+              '${s.value.length}번 방문 · ${recentLabel(s.value.first["recordedDate"] as String)}',
+            ),
+            trailing: const CircleAvatar(
+              radius: 21,
+              backgroundColor: mint,
+              foregroundColor: forest,
+              child: Icon(Icons.add, semanticLabel: '여기서 기록하기'),
+            ),
+            onTap: choosing ? null : () => choose(s.key),
+          ),
+        ],
+      ],
+    );
+  }
 }
 
 class PastMenus extends StatelessWidget {

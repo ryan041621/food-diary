@@ -22,6 +22,7 @@ def check(browser, width, role):
         "/v1/me": {"id": "member", "nickname": "fixture", "moderationRole": role},
         "/v1/visits": {"items": []},
         "/v1/me/progress": {},
+        "/v1/admin/pending": {},
         "/v1/me/favorites": {"ids": [], "details": {}},
     }
 
@@ -53,7 +54,7 @@ def check(browser, width, role):
         return page.get_by_role("button", name=label, exact=True)
 
     button("로그인").click(force=True)
-    expect(button("프로필 수정")).to_be_visible()
+    expect(button("홈 바로가기")).to_be_visible()
     if role is None:
         expect(button("관리 도구")).to_have_count(0)
     else:

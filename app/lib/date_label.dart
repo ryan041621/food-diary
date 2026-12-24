@@ -11,6 +11,19 @@ String dayLabel(String day, {DateTime? now}) {
       '${date.month}월 ${date.day}일 (${_weekdays[date.weekday - 1]})';
 }
 
+/// 오늘·어제·N일 전 within a week, otherwise the usual date.
+String recentLabel(String day, {DateTime? now}) {
+  final date = DateTime.tryParse(day);
+  if (date == null) return day;
+  final today = DateTime.parse(koreanDate(now ?? DateTime.now()));
+  return switch ((today.difference(date).inHours / 24).round()) {
+    0 => '오늘',
+    1 => '어제',
+    final n when n > 1 && n < 7 => '$n일 전',
+    _ => dayLabel(day, now: now),
+  };
+}
+
 /// '2026-12' → '2026년 12월'.
 String monthLabel(String month) {
   final date = DateTime.tryParse('$month-01');

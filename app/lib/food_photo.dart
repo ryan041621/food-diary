@@ -15,7 +15,10 @@ class FoodPhoto extends StatefulWidget {
     this.expandable = false,
     this.publicReview = false,
     this.fit = BoxFit.cover,
+    this.thumbnail = false,
   });
+  // Fills a small box and never shows a retry button inside it.
+  final bool thumbnail;
   final DiaryApi api;
   final String id;
   final String menuName;
@@ -57,6 +60,12 @@ class _FoodPhotoState extends State<FoodPhoto> {
     builder: (_, snapshot) {
       if (snapshot.connectionState != ConnectionState.done)
         return SizedBox(height: widget.height);
+      if (snapshot.hasError && widget.thumbnail) {
+        return const ColoredBox(
+          color: Color(0xffe3f2e8),
+          child: Icon(Icons.restaurant_outlined, size: 22),
+        );
+      }
       if (snapshot.hasError) {
         return TextButton(
           onPressed: () => setState(() {
@@ -77,6 +86,8 @@ class _FoodPhotoState extends State<FoodPhoto> {
       return Image.memory(
         snapshot.requireData,
         height: widget.height,
+        width: widget.thumbnail ? double.infinity : null,
+        fit: widget.thumbnail ? BoxFit.cover : null,
         cacheHeight: (widget.height * MediaQuery.devicePixelRatioOf(context))
             .ceil()
             .clamp(1, 1024),

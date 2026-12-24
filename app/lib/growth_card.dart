@@ -179,3 +179,57 @@ class _GrowthCardState extends State<GrowthCard>
     );
   }
 }
+
+/// Level and XP at a glance; tapping opens or closes the full growth card.
+class LevelChip extends StatefulWidget {
+  const LevelChip({
+    super.key,
+    required this.api,
+    required this.expanded,
+    required this.onTap,
+    this.version = 0,
+  });
+  final DiaryApi api;
+  final bool expanded;
+  final VoidCallback onTap;
+  final int version;
+  @override
+  State<LevelChip> createState() => _LevelChipState();
+}
+
+class _LevelChipState extends State<LevelChip> {
+  late Future<Json> progress = widget.api.get('/me/progress');
+
+  @override
+  void didUpdateWidget(LevelChip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.version != widget.version)
+      progress = widget.api.get('/me/progress');
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<Json>(
+    future: progress,
+    builder: (_, snapshot) {
+      final data = snapshot.hasError ? null : snapshot.data;
+      return Tooltip(
+        message: 'XP · 배지 · 미션 ${widget.expanded ? '접기' : '펼치기'}',
+        child: FilledButton.tonalIcon(
+          onPressed: widget.onTap,
+          iconAlignment: IconAlignment.end,
+          icon: Icon(
+            widget.expanded ? Icons.expand_less : Icons.expand_more,
+            size: 18,
+          ),
+          label: Text(
+            data?['level'] == null
+                ? 'XP · 배지'
+                : 'Lv.${data!['level']} · ${data['xp']} XP',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      );
+    },
+  );
+}
