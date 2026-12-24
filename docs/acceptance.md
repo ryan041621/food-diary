@@ -766,7 +766,13 @@ flutter build apk --release --target-platform android-arm64 \
   --dart-define="NAVER_MAP_KEY_ID=${NAVER_MAP_KEY_ID:?Maps Client ID required}"
 ```
 
-서명 정보는 저장소에 올리지 않습니다. `app/android/key.properties`(git 제외)가 없으면 시험 설치용 debug 키로 서명합니다. 같은 키로 서명하고 [버전 번호](../app/pubspec.yaml)를 올리면 기존 앱 위에 설치됩니다. 빌드한 컴퓨터마다 debug 키가 달라 새 파일이 덮어써지지 않으면 기존 앱을 지우고 설치합니다. 기록은 서버에 있어 사라지지 않습니다.
+서명 정보는 저장소에 올리지 않습니다. `app/android/key.properties`(git 제외)가 없으면 시험 설치용 debug 키로 서명합니다. 빌드한 컴퓨터마다 debug 키가 달라, 전달하기 전에 고정 키로 다시 서명합니다. [버전 번호](../app/pubspec.yaml)도 매번 올려야 기존 앱 위에 업데이트됩니다.
+
+```sh
+scripts/sign_android.sh <서명 폴더> app/build/app/outputs/flutter-apk/app-release.apk food-diary-<버전>.apk
+```
+
+서명 폴더는 저장소 밖 프로젝트 파일의 `android/signing`입니다. 0.1.2만 다른 키로 서명됐지만 [서명 스크립트](../scripts/sign_android.sh)가 두 키를 이어 줘서, Android 9 이상에서는 0.1.0–0.1.2 어느 버전 위에도 설치됩니다. Android 8 이하는 0.1.2 위에만 설치되므로 다른 버전은 지우고 설치합니다. 기록은 서버에 있어 사라지지 않습니다.
 
 아래 기기 기능은 Android 11 가상 기기(API 30, WebView 83)에서 기능별 버튼만 있는 시험 화면으로 앱의 실제 함수를 불러 확인했습니다. 로그인한 뒤의 전체 흐름과 실제 휴대폰은 대기입니다.
 
