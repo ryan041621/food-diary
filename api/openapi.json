@@ -6974,6 +6974,10 @@
                     "stores": {
                       "type": "integer",
                       "minimum": 0
+                    },
+                    "locations": {
+                      "type": "integer",
+                      "minimum": 0
                     }
                   },
                   "required": [
@@ -7870,7 +7874,7 @@
                     "type": "number",
                     "minimum": 33,
                     "maximum": 39,
-                    "description": "지도에서 확인한 식당 위도. lng·fromPublic과 함께 보내며 위치 후보로만 저장(DEV-095)"
+                    "description": "식당 위도. 공공데이터 좌표나 지도에서 찍은 위치. lng·fromPublic과 함께 보내며 위치 후보로만 저장(DEV-095)"
                   },
                   "lng": {
                     "type": "number",
@@ -7880,7 +7884,11 @@
                   },
                   "fromPublic": {
                     "type": "boolean",
-                    "description": "공공데이터 좌표에서 시작한 핀인지 여부"
+                    "description": "공공데이터 좌표를 그대로 쓴 위치인지 여부"
+                  },
+                  "wrongLocation": {
+                    "type": "boolean",
+                    "description": "공공데이터 위치가 실제와 다르다는 회원 알림. fromPublic이 true일 때만. 운영자 위치 검토 대기로 들어감(DEV-102)"
                   }
                 },
                 "required": [
@@ -8513,6 +8521,87 @@
           },
           "503": {
             "description": "식당 목록 준비 중 또는 서비스 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/location-reports": {
+      "get": {
+        "operationId": "adminLocationReports",
+        "summary": "‘위치가 달라요’ 알림이 있는 식당",
+        "responses": {
+          "200": {
+            "description": "성공",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "id",
+                          "name",
+                          "address",
+                          "reports"
+                        ],
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "address": {
+                            "type": "string"
+                          },
+                          "reports": {
+                            "type": "integer",
+                            "minimum": 1
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "인증 필요",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "권한 없음",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "위치 알림 준비 중",
             "content": {
               "application/json": {
                 "schema": {

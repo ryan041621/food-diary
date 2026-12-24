@@ -683,11 +683,11 @@ class _HostedVisitsState extends State<HostedVisits> {
 
   // DEV-095: the public-data point opens the map; only a pin the member confirms is sent.
   MapPoint? publicPoint, registrationPoint;
-  bool registrationFromPublic = false, registrationMapNeeded = false;
+  bool registrationFromPublic = false, registrationMapNeeded = false, registrationWrong = false;
   bool get canCheckMap => hasNaverMap || widget.mapBuilder != null;
   void clearRegistrationPoint() {
     publicPoint = registrationPoint = null;
-    registrationFromPublic = registrationMapNeeded = false;
+    registrationFromPublic = registrationMapNeeded = registrationWrong = false;
   }
 
   void openRegistration(String initialName, [StoreReference? reference]) {
@@ -732,7 +732,8 @@ class _HostedVisitsState extends State<HostedVisits> {
     final point = registrationPoint;
     final store = await widget.api.post('/stores', {
       'name': name.text.trim(), 'address': address.text.trim(),
-      if (point != null) ...{'lat': point.lat, 'lng': point.lon, 'fromPublic': registrationFromPublic},
+      if (point != null) ...{'lat': point.lat, 'lng': point.lon, 'fromPublic': registrationFromPublic,
+        if (registrationFromPublic && registrationWrong) 'wrongLocation': true},
     }, requestKey());
     clearRegistrationPoint();
     if (!mounted) return;
@@ -1407,32 +1408,42 @@ class _HostedVisitsState extends State<HostedVisits> {
           if(stores!=null)const SizedBox(height:10),
           if (registering) ...[
             RegistrationHelp(key: registrationHelp, reference: registrationReference,
-              name: name, address: address, enabled: !busy),
+              name: name, address: address, enabled: !busy, manual: !registrationFromPublic),
             if (widget.api.publicRestaurantsEnabled)
               PublicRestaurantSearch(api: widget.api, name: () => name.text, enabled: !busy,
                 autoSearch: true,
                 onPick: (row) => setState(() {
                   name.text = row.name;
                   address.text = row.address;
-                  publicPoint = row.point;
-                  registrationPoint = null;
+                  // UI-072: 공공데이터 좌표가 있으면 핀 없이 그 위치로 등록한다. 틀리면 ‘위치가 달라요’로 알린다.
+                  publicPoint = registrationPoint = row.point;
                   registrationFromPublic = row.point != null;
-                  registrationMapNeeded = canCheckMap;
-                  message = canCheckMap
-                      ? '공공데이터의 이름과 주소를 채웠어요. 지도에서 위치를 한 번 확인해 주세요.'
-                      : '공공데이터의 이름과 주소를 채웠어요. 간판과 맞는지 확인하고 등록해 주세요.';
+                  registrationWrong = false;
+                  registrationMapNeeded = row.point == null && canCheckMap;
+                  message = registrationMapNeeded ? '공공데이터에 위치가 없어요. 지도에서 식당 위치를 찍어 주세요.' : '';
                 })),
-            StoreMapButton(api: widget.api, storeName: () => name.text, address: () => address.text,
-              mapBuilder: widget.mapBuilder, initial: () => publicPoint,
-              onApply: busy ? null : (point) => setState(() {
-                registrationPoint = point;
-                registrationMapNeeded = false;
-                message = '';
-              })),
-            if (registrationPoint case final point?)
-              Padding(padding: const EdgeInsets.only(bottom: 10),
-                child: Text('지도에서 확인한 위치 · ${point.lat.toStringAsFixed(5)}, ${point.lon.toStringAsFixed(5)}'
-                  ' · 운영자가 확인한 뒤 위치 인증에 쓰여요.')),
+            if (registrationFromPublic && registrationPoint != null) ...[
+              if (hasNaverMap)
+                SizedBox(height: 170, child: naverFrame([registrationPoint], names: [name.text])),
+              Row(children: [
+                Expanded(child: Text(registrationWrong
+                  ? '운영자에게 알려 확인할게요. 등록과 기록은 그대로 돼요.'
+                  : '이 위치로 등록돼요.')),
+                TextButton(onPressed: busy ? null : () => setState(() => registrationWrong = !registrationWrong),
+                  child: Text(registrationWrong ? '알림 취소' : '위치가 달라요')),
+              ]),
+            ] else ...[
+              StoreMapButton(api: widget.api, storeName: () => name.text, address: () => address.text,
+                mapBuilder: widget.mapBuilder, initial: () => publicPoint,
+                onApply: busy ? null : (point) => setState(() {
+                  registrationPoint = point;
+                  registrationMapNeeded = false;
+                  message = '';
+                })),
+              if (registrationPoint case final point?)
+                Padding(padding: const EdgeInsets.only(bottom: 10),
+                  child: Text('지도에서 찍은 위치 · ${point.lat.toStringAsFixed(5)}, ${point.lon.toStringAsFixed(5)}')),
+            ],
             TextField(key: registrationName, controller: name, enabled: !busy, maxLength: 120, buildCounter: lateCounter, textInputAction: TextInputAction.next,
               decoration: const InputDecoration(labelText: '식당 이름')),
             const SizedBox(height:12),
@@ -1441,7 +1452,7 @@ class _HostedVisitsState extends State<HostedVisits> {
             const SizedBox(height:12),
             FilledButton(onPressed: busy ? null : () => run(register), child: const Text('등록하고 선택')),
             TextButton(onPressed: busy ? null : () => setState(cancelRegistration), child: const Text('등록 취소')),
-            if (widget.api.naverEnabled && query.text.trim().isNotEmpty)
+            if (widget.api.naverEnabled && query.text.trim().isNotEmpty && !registrationFromPublic)
               TextButton(onPressed:busy?null:openNaverSearch,
                 child:const Text('네이버 지역 검색에서 따로 보기')),
           ],

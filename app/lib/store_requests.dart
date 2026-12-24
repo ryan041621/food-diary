@@ -246,11 +246,12 @@ class _StoreRequestsState extends State<StoreRequests> {
                     fields[2].text = row.point?.lat.toStringAsFixed(6) ?? '';
                     fields[3].text = row.point?.lon.toStringAsFixed(6) ?? '';
                     publicPoint = row.point;
-                    mapCheckNeeded = true;
+                    // UI-072: 공공데이터 좌표가 있으면 핀 확인 없이 신청한다(운영자가 검토).
+                    mapCheckNeeded = row.point == null;
                     key = requestKey();
                     message = row.point == null
-                        ? '이름과 주소를 채웠어요. 지도에서 위치를 지정해 주세요.'
-                        : '이름·주소·위치를 채웠어요. 지도에서 위치를 한 번 확인해 주세요.';
+                        ? '공공데이터에 위치가 없어요. 지도에서 위치를 지정해 주세요.'
+                        : '';
                   }),
                 ),
               if (widget.correctionOf == null)

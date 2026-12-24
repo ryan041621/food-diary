@@ -142,6 +142,7 @@ export const terms = {
     latitude: '후보 위도(도, 국내 범위)',
     longitude: '후보 경도(도, 국내 범위)',
     from_public: '공공데이터 좌표에서 시작했는지 여부',
+    wrong_reported: '회원이 ‘위치가 달라요’로 공공데이터 위치가 실제와 다르다고 알렸는지 여부(운영자 검토 대기, DEV-102)',
     created_at: '후보 저장·갱신 시각',
   }},
   location_history: {group: '식당과 지역', purpose: '식당 위치 검토 버전마다 남긴 근거', fields: {

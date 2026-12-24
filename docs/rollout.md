@@ -1,5 +1,11 @@
 # 운영 반영과 사용자 확인 목록
 
+## DEV-102 위치 알림 적용
+
+1. 새 Worker와 웹 앱을 먼저 배포합니다. SQL 적용 전에는 ‘위치가 달라요’를 눌러도 Worker가 알림 없이 위치 후보로 등록합니다. 등록은 막히지 않습니다.
+2. Supabase SQL Editor에서 [location-reports.sql](../db/location-reports.sql) 전체만 한 번 실행합니다. 열 `wrong_reported`, 함수 `food_diary_register_store_at`(선택 인자 추가), `food_diary_location_reports`, `food_diary_location`, `food_diary_admin_pending`을 한 트랜잭션으로 반영하고 PostgREST 스키마를 갱신합니다. 다시 실행해도 기존 후보는 유지됩니다.
+3. 적용을 확인한 뒤 `scripts/db_backup.mjs`의 `schemaFiles`에 `location-reports`를 추가합니다. [QA-139](acceptance.md#qa-139)를 확인합니다.
+
 ## UI-055–067 화면 개선 SQL 적용
 
 **2026-12-22 운영 적용 완료.** 다시 실행할 필요가 없습니다. 아래는 적용 기록입니다. [retention.sql](../db/retention.sql)을 나중에 다시 실행하면 제재 대상 표시가 사라지므로 이 파일도 이어서 실행해야 합니다.

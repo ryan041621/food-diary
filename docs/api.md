@@ -46,12 +46,13 @@ Authorization: Bearer <사용자 액세스 토큰>
 <!-- api-index:start -->
 ## 운영 Worker API 목록
 
-경로 54개 · HTTP 메서드별 요청 73개
+경로 55개 · HTTP 메서드별 요청 74개
 
 | 요청 | 기능 | 접근 | 성공 코드 |
 |---|---|---|---|
 | `GET /v1/admin/appeals` | 검토 대기 이의 신청 | 관리자 | 200 |
 | `POST /v1/admin/appeals/{appealId}/actions` | 이의 신청 승인 또는 기각 | 관리자 | 200 |
+| `GET /v1/admin/location-reports` | ‘위치가 달라요’ 알림이 있는 식당 | 관리자 | 200 |
 | `GET /v1/admin/menus` | 검토 대기 중인 타인의 메뉴 제안 최대 20건 | 관리자 | 200 |
 | `POST /v1/admin/menus/{candidateId}` | 메뉴 승인 또는 반려 | 관리자 | 200 |
 | `GET /v1/admin/pending` | 관리 화면 대기 건수 | 관리자 | 200 |

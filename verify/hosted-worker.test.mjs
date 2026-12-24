@@ -629,7 +629,8 @@ test('direct registration sends a map-confirmed point as a candidate and falls b
   const post=body=>worker.dispatchFetch('http://localhost/v1/stores',{method:'POST',
     headers:{Authorization:'Bearer user','content-type':'application/json','idempotency-key':crypto.randomUUID()},body:JSON.stringify(body)});
   for(const bad of [{lat:37.4},{lat:37.4,lng:126.9},{lat:'37',lng:126.9,fromPublic:true},{lat:40,lng:126.9,fromPublic:false},
-    {lat:37.4,lng:133,fromPublic:true},{lat:37.4,lng:126.9,fromPublic:'yes'}])
+    {lat:37.4,lng:133,fromPublic:true},{lat:37.4,lng:126.9,fromPublic:'yes'},{wrongLocation:true},
+    {lat:37.4,lng:126.9,fromPublic:false,wrongLocation:true},{lat:37.4,lng:126.9,fromPublic:true,wrongLocation:1}])
     assert.equal((await post({name:'A',address:'B',...bad})).status,400,JSON.stringify(bad));
   assert.equal(calls.length,0);
   assert.equal((await (await post({name:'A',address:'B'})).json()).locationCandidate,undefined);
@@ -639,7 +640,12 @@ test('direct registration sends a map-confirmed point as a candidate and falls b
   assert.equal((await saved.json()).locationCandidate,true);
   assert.deepEqual(calls.pop(),{path:'/rest/v1/rpc/food_diary_register_store_at',
     body:{name_input:'A',address_input:'B',lat_input:37.476078,lng_input:126.897673,public_input:true}});
+  assert.equal((await post({name:'A',address:'B',lat:37.476078,lng:126.897673,fromPublic:true,wrongLocation:true})).status,200);
+  assert.deepEqual(calls.pop().body,{name_input:'A',address_input:'B',lat_input:37.476078,lng_input:126.897673,public_input:true,wrong_input:true});
   missing=true;
+  // SQL 적용 전: 알림 없이 후보, 그것도 없으면 이름·주소만 등록
+  assert.equal((await post({name:'A',address:'B',lat:37.476078,lng:126.897673,fromPublic:true,wrongLocation:true})).status,200);
+  assert.deepEqual(calls.splice(-3).map(c=>Object.keys(c.body).length),[6,5,2]);
   const fallback=await post({name:'A',address:'B',lat:37.476078,lng:126.897673,fromPublic:false});
   assert.equal(fallback.status,200);
   assert.equal((await fallback.json()).locationCandidate,undefined);

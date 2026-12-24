@@ -13,7 +13,10 @@ class RegistrationHelp extends StatelessWidget {
     required this.address,
     required this.enabled,
     this.onChanged,
+    this.manual = true,
   });
+  // 공공데이터로 채웠으면 직접 입력 안내를 숨긴다(UI-072).
+  final bool manual;
 
   final StoreReference? reference;
   final TextEditingController name, address;
@@ -58,15 +61,17 @@ class RegistrationHelp extends StatelessWidget {
             ],
           ),
         ),
-      const Text('간판이나 영수증에서 직접 확인한 이름과 주소를 입력해 주세요.'),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: TextButton.icon(
-          onPressed: enabled ? () => enterPair(context) : null,
-          icon: const Icon(Icons.content_paste),
-          label: const Text('이름과 주소 한 번에 입력'),
+      if (manual) ...[
+        const Text('간판이나 영수증에서 직접 확인한 이름과 주소를 입력해 주세요.'),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: enabled ? () => enterPair(context) : null,
+            icon: const Icon(Icons.content_paste),
+            label: const Text('이름과 주소 한 번에 입력'),
+          ),
         ),
-      ),
+      ],
       const SizedBox(height: 8),
     ],
   );

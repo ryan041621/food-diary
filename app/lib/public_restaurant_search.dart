@@ -77,9 +77,7 @@ class _PublicRestaurantSearchState extends State<PublicRestaurantSearch> {
     setState(() {
       open = false;
       results = const [];
-      autoNote = auto
-          ? '공공데이터에서 ‘${row.name}’ 1곳을 찾아 채웠어요. 다른 곳이면 다시 찾아 주세요.'
-          : null;
+      autoNote = '공공데이터에서 찾아 채웠어요.';
     });
   }
 
@@ -145,7 +143,7 @@ class _PublicRestaurantSearchState extends State<PublicRestaurantSearch> {
                 })
               : null,
           icon: const Icon(Icons.manage_search),
-          label: Text(autoNote == null ? '공공데이터에서 식당 찾아 채우기' : '공공데이터에서 다시 찾기'),
+          label: Text(autoNote == null ? '공공데이터에서 식당 찾아 채우기' : '다른 식당 찾기'),
         ),
       );
       if (autoNote == null) return button;

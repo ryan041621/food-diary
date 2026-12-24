@@ -8,6 +8,7 @@ import 'menu_queue.dart';
 import 'page_layout.dart';
 import 'store_management.dart';
 import 'location_review.dart';
+import 'location_reports.dart';
 
 class AdminTools extends StatefulWidget {
   const AdminTools({
@@ -101,6 +102,11 @@ class _AdminToolsState extends State<AdminTools> {
                     },
                     child: Text(role == 'moderator' ? '식당 정보 관리' : '식당 변경 이력'),
                   ),
+                  if (role == 'moderator')
+                    OutlinedButton(
+                      onPressed: () => open(LocationReports(api: api)),
+                      child: Text(waitingLabel('식당 위치 알림', 'locations')),
+                    ),
                   if (role == 'moderator')
                     OutlinedButton(
                       onPressed: () => open(RevisitQueue(api: api)),

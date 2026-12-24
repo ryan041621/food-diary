@@ -99,6 +99,7 @@ export default {
     const adminList = request.method==='GET' && path==='/v1/admin/reports';
     const moderate = request.method==='POST' && /^\/v1\/admin\/reports\/([^/]+)\/actions$/.exec(path)?.[1];
     const pendingCounts=request.method==='GET' && path==='/v1/admin/pending';
+    const locationReports=request.method==='GET' && path==='/v1/admin/location-reports';
     const notices=request.method==='GET' && ['/v1/me/sanctions','/v1/admin/appeals'].includes(path);
     const appeal=request.method==='POST' && path==='/v1/appeals';
     const resolveAppeal=request.method==='POST' && /^\/v1\/admin\/appeals\/([^/]+)\/actions$/.exec(path)?.[1];
@@ -110,7 +111,7 @@ export default {
     const favoriteDetails=request.method==='PUT' && path==='/v1/me/favorite-details';
     const favorites=['GET','PUT'].includes(request.method) && path==='/v1/me/favorites';
     const changeVisit=['PUT','DELETE'].includes(request.method) && path==='/v1/visits/'+id && uuid.test(id);
-    if (!favoriteDetails && !budget && !favorites && !changeVisit && !withdraw && !beginWithdrawal && !evidence && !submitStore && !requests && !decideStore && !location && !revisits && !decideRevisit && !storeDetail && !storeAction && !history && !receipt && !expense && !board && !submitMenu && !menuQueue && !decideMenu && !ranking && !regions && !uuid.test(capture || verify) && !notices && !appeal && !resolveAppeal && !adminList && !pendingCounts && !moderate && !social && !publicRead && !blocks && !block && !profile && !progress && !reviews && !saveReview && !changeReview && !photo && !menus && !register && !create && !mapStores && !search && !list && !read) return error(404, 'NOT_FOUND', '경로를 확인해 주세요.');
+    if (!favoriteDetails && !budget && !favorites && !changeVisit && !withdraw && !beginWithdrawal && !evidence && !submitStore && !requests && !decideStore && !location && !revisits && !decideRevisit && !storeDetail && !storeAction && !history && !receipt && !expense && !board && !submitMenu && !menuQueue && !decideMenu && !ranking && !regions && !uuid.test(capture || verify) && !notices && !appeal && !resolveAppeal && !adminList && !pendingCounts && !locationReports && !moderate && !social && !publicRead && !blocks && !block && !profile && !progress && !reviews && !saveReview && !changeReview && !photo && !menus && !register && !create && !mapStores && !search && !list && !read) return error(404, 'NOT_FOUND', '경로를 확인해 주세요.');
     const authorization = request.headers.get('authorization');
     if (((!mapStores && !search && !storeDetail && !ranking && !regions && !publicRead && !listComments) || authorization !== null) && !/^Bearer \S+$/i.test(authorization ?? '')) return error(401, 'UNAUTHORIZED', '로그인이 필요합니다.');
     if(pilot && (evidence || submitStore)) return error(503,'PHOTO_DISABLED','식당 사진 심사는 준비 중입니다.');
@@ -228,6 +229,7 @@ export default {
       payload={status_input:status,cursor_input:cursor};
     }
     if (pendingCounts) { rpc='food_diary_admin_pending'; payload={}; }
+    if (locationReports) { rpc='food_diary_location_reports'; payload={}; }
     if (notices) {
       rpc='food_diary_sanctions';
       payload={admin_input:path==='/v1/admin/appeals'};
@@ -383,14 +385,16 @@ export default {
       }
       payload = {name_input:name, address_input:address};
       // DEV-095: a map-confirmed point is kept only as a location candidate for review.
-      const {lat, lng, fromPublic} = data;
-      if (lat !== undefined || lng !== undefined || fromPublic !== undefined) {
+      // DEV-102: wrongLocation only flags a public-data point for moderator review.
+      const {lat, lng, fromPublic, wrongLocation} = data;
+      if (lat !== undefined || lng !== undefined || fromPublic !== undefined || wrongLocation !== undefined) {
         if (![lat,lng].every(v => typeof v === 'number' && Number.isFinite(v))
-          || lat < 33 || lat > 39 || lng < 124 || lng > 132 || typeof fromPublic !== 'boolean') {
+          || lat < 33 || lat > 39 || lng < 124 || lng > 132 || typeof fromPublic !== 'boolean'
+          || (wrongLocation !== undefined && (typeof wrongLocation !== 'boolean' || (wrongLocation && !fromPublic)))) {
           return error(400, 'VALIDATION_ERROR', '식당 위치를 지도에서 다시 선택해 주세요.');
         }
         rpc = 'food_diary_register_store_at';
-        payload = {...payload, lat_input:lat, lng_input:lng, public_input:fromPublic};
+        payload = {...payload, lat_input:lat, lng_input:lng, public_input:fromPublic, ...(wrongLocation ? {wrong_input:true} : {})};
       }
     }
     if (mapStores) {
@@ -584,6 +588,12 @@ export default {
         body:JSON.stringify(payload),
       });
       let response = await call();
+      if (register && rpc === 'food_diary_register_store_at' && response.status === 404 && 'wrong_input' in payload) {
+        // Before location-reports.sql is applied, keep the candidate without the flag.
+        const {wrong_input, ...rest} = payload;
+        payload = rest;
+        response = await call();
+      }
       if (register && rpc === 'food_diary_register_store_at' && response.status === 404) {
         // Before store-location-candidates.sql is applied, register without the candidate.
         rpc = 'food_diary_register_store';
@@ -632,6 +642,7 @@ export default {
       if (moderate && response.status===404) return error(404,'NOT_FOUND','신고를 찾을 수 없어요.');
       if (changeReview && response.status===424)
         return error(409,'MENU_PENDING','메뉴 승인 전에는 비공개로만 남길 수 있어요. 메뉴가 승인되면 공개로 바꿀 수 있어요.');
+      if (locationReports && response.status===404) return error(503,'LOCATION_REPORTS_PENDING','위치 알림 목록을 준비하고 있어요.');
       if (pendingCounts && response.status===404) return error(503,'COUNTS_PENDING','대기 건수를 준비하고 있어요.');
       if(changeReview && response.status===409)return error(409,'REVIEW_CHANGED','다른 곳에서 변경된 리뷰예요. 최신 내용을 확인해 주세요.');
       if (response.status === 409 && saveReview)
