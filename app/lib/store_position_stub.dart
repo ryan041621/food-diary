@@ -34,3 +34,35 @@ Future<StorePosition?> locateStore() async {
     return null;
   }
 }
+
+/// UI-073: 이미 허용된 경우에만 위치를 읽는다. 권한을 새로 묻지 않는다.
+Future<StorePosition?> locateQuietly() async {
+  if (!canLocate) return null;
+  final locator = GeolocatorAndroid();
+  try {
+    final allowed = await locator.checkPermission();
+    if (allowed != LocationPermission.whileInUse &&
+        allowed != LocationPermission.always) {
+      return null;
+    }
+    Position? here;
+    try {
+      here = await locator.getCurrentPosition(
+        locationSettings: AndroidSettings(
+          accuracy: LocationAccuracy.medium,
+          timeLimit: const Duration(seconds: 5),
+        ),
+      );
+    } catch (_) {
+      here = await locator.getLastKnownPosition();
+    }
+    if (here == null) return null;
+    return (
+      latitude: here.latitude,
+      longitude: here.longitude,
+      accuracy: here.accuracy,
+    );
+  } catch (_) {
+    return null;
+  }
+}

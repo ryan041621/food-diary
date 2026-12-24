@@ -69,6 +69,17 @@ export function tm5174ToWgs84(x, y) {
   return {lat: Math.round(lat * 1e6) / 1e6, lng: Math.round(lng * 1e6) / 1e6};
 }
 
+// WGS84 → EPSG:5174. 위의 역변환을 고정점 반복으로 되돌린다(근처 범위 검색에만 쓰므로 1m 이내면 충분).
+export function wgs84ToTm5174(lat, lng) {
+  let x = 200000 + (lng - 127.00289) * 111320 * Math.cos(lat * rad), y = 500000 + (lat - 38) * 110950;
+  for (let i = 0; i < 6; i++) {
+    const back = tm5174ToWgs84(x, y);
+    x += (lng - back.lng) * 111320 * Math.cos(lat * rad);
+    y += (lat - back.lat) * 110950;
+  }
+  return {x, y};
+}
+
 const text = value => typeof value === 'string' ? value.trim() : '';
 
 export function publicRestaurant(row) {
@@ -95,6 +106,16 @@ export async function searchPublicRestaurants(request, env, error) {
   if (terms.length !== 1 || areas.length > 1 || !query || query.length < 2 || query.length > 60 || invalid(query)
     || area.length > 40 || invalid(area))
     return error(400, 'VALIDATION_ERROR', '식당 이름은 2–60자, 동네는 40자 이내로 입력해 주세요.');
+  // UI-073: 앱이 약 1km 단위로 뭉갠 위치(소수 둘째 자리)를 보내면 그 근처만 찾는다. 위치는 저장하지 않는다.
+  const lats = params.getAll('lat'), lngs = params.getAll('lng');
+  let near = null;
+  if (lats.length || lngs.length) {
+    const lat = Number(lats[0]), lng = Number(lngs[0]);
+    if (lats.length !== 1 || lngs.length !== 1 || !/^\d{2,3}\.\d{1,2}$/.test(lats[0]) || !/^\d{2,3}\.\d{1,2}$/.test(lngs[0])
+      || lat < 33 || lat > 39 || lng < 124 || lng > 132)
+      return error(400, 'VALIDATION_ERROR', '위치를 다시 확인해 주세요.');
+    near = wgs84ToTm5174(lat, lng);
+  }
   try {
     const project = new URL(env.SUPABASE_URL);
     if (project.protocol !== 'https:' || !env.SUPABASE_PUBLISHABLE_KEY) return unavailable();
@@ -105,10 +126,12 @@ export async function searchPublicRestaurants(request, env, error) {
     if (!user.ok) return unavailable();
     // 공공데이터포털은 가끔 연결을 끊는다. 시간 안에서 한 번 더 시도한다.
     const deadline = Date.now() + 10000;
-    const fetchRows = async (name, rows) => {
+    const fetchRows = async (name, rows, half = 0) => {
       const url = new URL(endpoint);
+      const box = near && half ? {'cond[CRD_INFO_X::GTE]': String(Math.round(near.x - half)), 'cond[CRD_INFO_X::LTE]': String(Math.round(near.x + half)),
+        'cond[CRD_INFO_Y::GTE]': String(Math.round(near.y - half)), 'cond[CRD_INFO_Y::LTE]': String(Math.round(near.y + half))} : {};
       url.search = new URLSearchParams({serviceKey: env.DATA_GO_KR_KEY, pageNo: '1', numOfRows: String(rows), returnType: 'json',
-        'cond[BPLC_NM::LIKE]': name, 'cond[SALS_STTS_CD::EQ]': '01', ...(area ? {'cond[ROAD_NM_ADDR::LIKE]': area} : {})});
+        'cond[BPLC_NM::LIKE]': name, 'cond[SALS_STTS_CD::EQ]': '01', ...(area ? {'cond[ROAD_NM_ADDR::LIKE]': area} : {}), ...box});
       for (let attempt = 0; attempt < 2; attempt++) {
         const left = deadline - Date.now();
         if (left < 1000) break;
@@ -124,7 +147,16 @@ export async function searchPublicRestaurants(request, env, error) {
       }
       return null;
     };
-    let result = await fetchRows(query, 10);
+    // 근처(가로세로 약 5km) → 없으면 넓게(약 20km) → 없으면 전국. 가까운 순 정렬과 거리는 앱이 계산한다.
+    let result = null, scope = 'nationwide';
+    if (near) {
+      for (const [half, name] of [[2500, 'near'], [10000, 'wide']]) {
+        result = await fetchRows(query, 100, half);
+        if (!result) return unavailable();
+        if (result.rows.length) { scope = name; break; }
+      }
+    }
+    if (!result?.rows.length) result = await fetchRows(query, 10);
     if (!result) return unavailable();
     // 상호의 띄어쓰기가 달라 못 찾으면(예: ‘어쩌다마주친한’ ↔ ‘어쩌다 마주친 한식당’) 글자 사이를 비워 다시 찾고,
     // 띄어쓰기를 뺀 상호에 검색어가 그대로 들어 있는 곳만 남긴다.
@@ -137,10 +169,10 @@ export async function searchPublicRestaurants(request, env, error) {
         result = {total: rows.length, rows};
       }
     }
-    const items = result.rows.map(publicRestaurant).filter(Boolean).slice(0, 10);
+    const items = result.rows.map(publicRestaurant).filter(Boolean).slice(0, scope === 'nationwide' ? 10 : 100);
     const body = {totalCount: result.total};
     return Response.json({source: 'mois_general_restaurants', attribution: '행정안전부 일반음식점 인허가 정보(공공데이터포털)',
-      total: Number.isInteger(body.totalCount) ? body.totalCount : items.length, items},
+      total: Number.isInteger(body.totalCount) ? body.totalCount : items.length, ...(near ? {scope} : {}), items},
     {headers: {'cache-control': 'private, no-store'}});
   } catch { return unavailable(); }
 }
